@@ -411,6 +411,13 @@ def _census(session, params: dict) -> list[dict]:
         r = session.get(CENSUS, params={**params, "key": CENSUS_KEY}, timeout=180)
         if r.status_code == 204:  # no data for this query
             return []
+        # A bad key is answered with a redirect to an HTML page, not an error status.
+        if "invalid_key" in r.url:
+            raise RuntimeError("Census rejected CENSUS_KEY (invalid or not yet activated from the sign-up email)")
+        if "missing_key" in r.url:
+            raise RuntimeError("Census says the key is missing")
+        if "json" not in r.headers.get("content-type", "") and not r.text.lstrip().startswith("["):
+            raise RuntimeError(f"Census returned non-JSON (HTTP {r.status_code}, {r.headers.get('content-type')})")
         r.raise_for_status()
         rows = r.json()
     except Exception as e:  # noqa: BLE001
