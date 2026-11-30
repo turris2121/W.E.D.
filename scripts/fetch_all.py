@@ -38,6 +38,7 @@ import taxes  # scripts/taxes.py (tax revenue and structure, top rates, wealth t
 import crypto  # scripts/crypto.py (30 largest crypto-assets, Fear & Greed)
 import housing  # scripts/housing.py (house prices, affordability, correlations)
 import grid  # scripts/grid.py (grid structure, reliability, transition; reuses Energy outputs)
+import internet  # scripts/internet.py (mobile vs fixed, technologies, data use, submarine cables)
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -79,6 +80,7 @@ MAX_AGE_HOURS = {
     "crypto": 20,          # daily: CoinGecko markets + 10 price histories + Fear & Greed
     "housing": 24 * 7,     # BIS property prices (quarterly), OECD, World Bank
     "grid": 24 * 7,        # World Bank grid indicators (annual); structure in scripts/grid_rules.json
+    "internet": 24 * 30,   # ITU via World Bank, OECD broadband, submarine cables (~700 small requests, cached)
 }
 
 SOURCE_URLS = {
@@ -111,6 +113,7 @@ SOURCE_URLS = {
     "crypto": "https://www.coingecko.com + https://alternative.me/crypto/fear-and-greed-index/",
     "housing": "https://data.bis.org (property prices, household credit) + https://data-explorer.oecd.org + https://data.worldbank.org",
     "grid": "https://data.worldbank.org + Energy tab sources (Ember, OWID, Global Energy Monitor)",
+    "internet": "https://data.worldbank.org (ITU) + https://data-explorer.oecd.org (broadband) + https://www.submarinecablemap.com",
 }
 
 # Wikidata items that have no ISO3 code (P298) but should be matched.
@@ -418,6 +421,9 @@ FETCHERS = {
         json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [], taxes.N)),
     "crypto": lambda: crypto.fetch_crypto(SESSION),
     "housing": lambda: housing.fetch_housing(SESSION, json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else []),
+    "internet": lambda: internet.fetch_internet(SESSION, fiscal.top_economies(
+        json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [], fiscal.N),
+        (load_cache("internet") or {}).get("data")),
     "grid": lambda: grid.fetch_grid(SESSION, fiscal.top_economies(
         json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [], fiscal.N)),
     "materials": lambda: materials.fetch_materials(SESSION, json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else []),
@@ -1058,6 +1064,11 @@ def main() -> int:
         gd = grid.build_grid(src["grid"], countries, OUT, fiscal.top_economies(countries, fiscal.N))
         (OUT / "grid.json").write_text(json.dumps(gd, ensure_ascii=False, separators=(",", ":")))
         log(f"Wrote grid data for {len(gd['countries'])} economies")
+
+    if src.get("internet"):
+        inet = internet.build_internet(src["internet"], countries, fiscal.top_economies(countries, fiscal.N))
+        (OUT / "internet.json").write_text(json.dumps(inet, ensure_ascii=False, separators=(",", ":")))
+        log(f"Wrote internet data for {len(inet['countries'])} countries, {inet['cables_total']} submarine cables")
 
     log(f"\nWrote {len(countries)} countries to {OUT / 'countries.json'}")
     log("Coverage (% of countries with field):")

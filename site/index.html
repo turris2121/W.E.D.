@@ -41,6 +41,7 @@
     <button role="tab" id="tab-crypto" aria-controls="pane-crypto" data-tab="crypto" aria-selected="false">Crypto</button>
     <button role="tab" id="tab-housing" aria-controls="pane-housing" data-tab="housing" aria-selected="false">Housing</button>
     <button role="tab" id="tab-grid" aria-controls="pane-grid" data-tab="grid" aria-selected="false">Grid &amp; transition</button>
+    <button role="tab" id="tab-internet" aria-controls="pane-internet" data-tab="internet" aria-selected="false">Internet</button>
   </nav>
 
   <!-- ===================== Elections ===================== -->
@@ -865,6 +866,45 @@
     </section>
   </div>
 
+  <!-- ===================== Internet ===================== -->
+  <div class="pane" id="pane-internet" role="tabpanel" aria-labelledby="tab-internet" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>How the world connects to the internet</h2>
+        <div class="legend"><span><span class="sw" style="background:var(--p2)"></span>Mobile subscriptions per 100</span><span><span class="sw" style="background:var(--p1)"></span>Fixed broadband per 100</span><span><span class="sw" style="background:var(--p3)"></span>% using the internet</span></div></div>
+      <p class="muted intro">In Sub-Saharan Africa there are about 90 mobile subscriptions but only about one fixed broadband line for every 100 people: almost everyone online connects through a phone mast. Rich countries have both.</p>
+      <div id="it-regions"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Countries</h2><span class="muted">Largest economies and Africa's main ones · click a country</span></div>
+      <div class="table-scroll so-table" id="it-table"></div>
+      <p class="caption">"+n" after submarine cables = cables planned or under construction. Fibre share, mobile data and 5G come from the OECD and cover its members only.</p>
+    </section>
+    <section class="panel" id="it-detail" aria-live="polite"></section>
+    <section class="panel">
+      <h2>The technologies, compared</h2>
+      <div class="table-scroll"><table class="tech-tbl"><thead><tr><th>Technology</th><th>How the data travels</th><th>Typical download speed</th><th>Delay (latency)</th><th>Where it fits</th></tr></thead><tbody>
+        <tr><td><strong>Fibre optic</strong></td><td>Light through glass fibre to the building</td><td>300 Mbps – 10 Gbps</td><td>1–10 ms</td><td>Cities and towns; the future of fixed lines. Spain, Korea, Japan and France are mostly fibre.</td></tr>
+        <tr><td><strong>Cable TV (coaxial)</strong></td><td>Copper TV cable, fibre to the neighbourhood</td><td>100 Mbps – 1 Gbps</td><td>10–20 ms</td><td>Where cable TV was common: US, Canada, Belgium.</td></tr>
+        <tr><td><strong>Copper phone line (DSL)</strong></td><td>Old telephone wires</td><td>10 – 100 Mbps</td><td>15–40 ms</td><td>Being replaced; still most of Germany's fixed lines.</td></tr>
+        <tr><td><strong>4G / 5G mobile</strong></td><td>Radio to a nearby mast, which links to fibre or microwave</td><td>4G 20–100 Mbps · 5G 100 Mbps – 1 Gbps+</td><td>10–50 ms</td><td>Everywhere with masts; the main way Africa and South Asia are online.</td></tr>
+        <tr><td><strong>Fixed wireless / 5G home</strong></td><td>A mobile signal to a box at home</td><td>50 – 500 Mbps</td><td>15–40 ms</td><td>Quick to deploy where digging fibre is too costly.</td></tr>
+        <tr><td><strong>Satellite, high orbit (GEO)</strong></td><td>To a satellite 36,000 km up and back</td><td>25 – 100 Mbps</td><td>about 600 ms</td><td>Remote areas, ships; too slow a response for video calls or gaming.</td></tr>
+        <tr><td><strong>Satellite, low orbit (LEO: Starlink, Amazon Leo, OneWeb)</strong></td><td>To one of thousands of satellites about 550 km up, linked by lasers</td><td>50 – 250 Mbps</td><td>25–60 ms</td><td>Rural areas, disaster zones, planes, ships; capacity per area is limited, so it cannot carry a dense city's traffic.</td></tr>
+        <tr><td><strong>Submarine cables</strong></td><td>Fibre on the sea floor between continents</td><td>Hundreds of terabits per second per cable</td><td>~70 ms across the Atlantic</td><td>The backbone: nearly all intercontinental data travels this way.</td></tr>
+      </tbody></table></div>
+      <p class="caption">Typical ranges; real speeds depend on the plan, distance, congestion and equipment.</p>
+    </section>
+    <section class="panel about">
+      <h2>Where it is heading: rockets, or something else?</h2>
+      <div class="how-grid">
+        <div><h3>Satellites are growing fast…</h3><p>SpaceX's Starlink had about 11,200 satellites in orbit (November 2026) and about 13.6 million subscribers in roughly 170 markets (September 2026). Amazon's network (Amazon Leo, formerly Project Kuiper) has a few hundred satellites up. Satellites are also starting to connect ordinary phones directly ("direct to cell").</p></div>
+        <div><h3>…but cables and masts carry the weight</h3><p>A low-orbit satellite shares its capacity across a wide area, so it suits places with few people. Cities, data centres and continents are still linked by fibre: new submarine cables such as 2Africa (45,000 km around Africa, in service since 2024) and land fibre to mobile masts, which then serve phones over 4G/5G.</p></div>
+        <div><h3>For Africa specifically</h3><p>The likely path is more fibre to masts plus cheaper smartphones and 4G/5G, with satellites filling rural gaps. The main barriers are the cost of devices and data, electricity for masts, and licensing: satellite internet needs a licence in each country.</p></div>
+        <div><h3>How it is measured</h3><p><strong>ITU</strong> statistics via the World Bank (users, subscriptions); <strong>OECD</strong> broadband database (technologies, data use, 5G, advertised speeds); <strong>TeleGeography</strong> Submarine Cable Map (cables and landing countries); satellite figures from company filings and independent trackers (Jonathan McDowell).</p></div>
+      </div>
+    </section>
+  </div>
+
   <!-- ===================== Costs of life: insurance, accidents and having a baby ===================== -->
   <div class="pane" id="pane-costs" role="tabpanel" aria-labelledby="tab-costs" hidden>
     <section class="panel">
@@ -1008,6 +1048,7 @@
 <script src="crypto.js"></script>
 <script src="housing.js"></script>
 <script src="grid.js"></script>
+<script src="internet.js"></script>
 <script src="tabs.js"></script>
 <script src="trade.js"></script>
 <script src="labour.js"></script>
