@@ -38,6 +38,8 @@ jobs:
         env:
           COMTRADE_KEY: ${{ secrets.COMTRADE_KEY }}   # optional; free key from comtradedeveloper.un.org
           CENSUS_KEY: ${{ secrets.CENSUS_KEY }}       # optional; free key from api.census.gov/data/key_signup.html
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}   # optional; alerts via @BotFather bot
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}       # optional; your chat id with the bot
         run: python scripts/fetch_all.py ${{ inputs.force && '--force' || '' }}
 
       - name: Commit updated data

@@ -1,0 +1,20 @@
+{
+  "_comment": "Settings for Telegram alerts (scripts/alerts.py). Edit freely. Countries are ISO3 codes. Thresholds are the levels at which a warning sign 'flashes'; you get a message when a sign starts flashing or a number moves by more than the 'change' amounts, never the same alert twice in a row.",
+  "priority": ["MEX"],
+  "watch": ["USA", "CHN", "DEU", "JPN", "IND", "GBR", "FRA", "ITA", "CAN", "BRA", "RUS", "KOR", "MEX", "AUS", "ESP", "NLD", "SAU", "VNM", "CHE", "TUR", "URY", "ARG"],
+  "currency_watch_all_countries": true,
+  "thresholds": {
+    "debt_levels_emerging": [60, 70, 90, 100],
+    "debt_levels_advanced": [90, 100, 120],
+    "debt_projection_revision_pp": 1.0,
+    "interest_share_of_revenue_pct": 25,
+    "r_minus_g_pp": 0,
+    "risk_premium_pp": 5.0,
+    "risk_premium_jump_pp": 0.75,
+    "current_account_deficit_pct_gdp": 3.0,
+    "reserves_ara_min": 1.0,
+    "rate_gap_vs_fed_min_pp": 2.0,
+    "currency_drop_1m_pct": 5.0,
+    "currency_drop_1m_pct_any_country": 10.0
+  }
+}

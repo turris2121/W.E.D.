@@ -25,6 +25,7 @@ import labour  # scripts/labour.py (harmonised unemployment, definition changes,
 import food  # scripts/food.py (FAOSTAT diets, self-sufficiency, food import partners)
 import energy  # scripts/energy.py (Ember, OWID, GEM pipeline, World Bank energy prices)
 import health  # scripts/health.py (WHO outcomes, causes of death, health systems, spending, risks)
+import alerts  # scripts/alerts.py (daily Telegram alerts: debt, interest, premium, reserves, currency)
 import banking  # scripts/banking.py (private banks: structure, deposit insurance, run-risk lights)
 import debt  # scripts/debt.py (government debt, r - g, yields, balance of payments, reserves)
 
@@ -970,6 +971,12 @@ def main() -> int:
     bad = [k for k, s in status.items() if s["status"] in ("error", "stale")]
     if bad:
         log(f"Sources with problems: {', '.join(bad)} (see site/data/meta.json)")
+
+    # Telegram alerts: compare today's outputs with the last run. Never allowed to break the build.
+    try:
+        alerts.run_alerts(SESSION, log)
+    except Exception as e:  # noqa: BLE001
+        log(f"Alerts skipped: {e}")
     return 0
 
 

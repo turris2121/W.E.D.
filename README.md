@@ -63,3 +63,19 @@ Wikidata is crowd-edited and doesn't record every detail (how a head of state is
 - The "Next (estimated)" legislative date is the last election year plus the term length. Snap elections can make it wrong. Dates from Wikidata take priority.
 - GitHub turns off scheduled workflows in repos with no activity for 60 days. The daily data commits normally count as activity.
 - IPU data is licensed CC BY-NC-SA 4.0 (non-commercial).
+
+## Telegram alerts
+
+Every daily run compares the new data with the last run and sends a Telegram message when something changes:
+a warning sign starts flashing (debt crossing 60/70/90/100% of GDP, interest above 25% of revenue, risk premium
+above 5 pp, current-account deficit above 3% of GDP, reserves below the IMF adequacy level, rate gap vs the Fed
+below 2 pp, currency down 5%+ in a month), the IMF debt projection is revised up by 1 pp or more, or the risk
+premium jumps. Mexico is a priority country (also tells you when a sign eases). Edit `scripts/alerts_config.json`
+to change countries and thresholds.
+
+Setup (once):
+1. In Telegram, open **@BotFather**, send `/newbot`, pick a name and a username ending in `bot`, and copy the token.
+2. Open your new bot and press **Start**.
+3. In a browser, open `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy the number after `"chat":{"id":`.
+4. In GitHub: **Settings → Secrets and variables → Actions → New repository secret**: add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`.
+5. **Actions → Update dashboard → Run workflow**. The first run sends a summary of what is flashing today.
