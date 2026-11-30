@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-30T06:49:21+00:00",
+  "generated_at": "2026-11-30T15:58:39+00:00",
   "count": 197,
   "sources": {
     "countries": {
@@ -14,8 +14,8 @@
     },
     "fx": {
       "url": "https://www.exchangerate-api.com (open.er-api.com)",
-      "status": "cached",
-      "fetched_at": "2026-11-30T00:36:23+00:00"
+      "status": "ok",
+      "fetched_at": "2026-11-30T15:58:39+00:00"
     },
     "politics": {
       "url": "https://www.wikidata.org",
@@ -109,8 +109,13 @@
     },
     "supply": {
       "url": "https://www.newyorkfed.org/research/policy/gscpi + https://portwatch.imf.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-11-30T06:49:21+00:00"
+    },
+    "materials": {
+      "url": "https://ourworldindata.org/metals-minerals (USGS, BGS) + https://www.fao.org/faostat/",
+      "status": "cached",
+      "fetched_at": "2026-11-30T06:58:41+00:00"
     },
     "production": {
       "url": "https://data.worldbank.org + https://data-explorer.oecd.org",
