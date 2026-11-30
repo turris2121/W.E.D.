@@ -70,12 +70,17 @@ def _get(session, url, params=None, as_json=True, tries=3, timeout=120):
 def fetch_debt(session) -> dict:
     year = dt.date.today().year
     imf = {}
+    core = {"debt", "balance", "primary", "revenue", "current_account", "real_growth", "inflation"}
     for key, ind in IMF_IND.items():
         try:
             vals = _get(session, IMF.format(ind=ind)).get("values", {}).get(ind, {})
         except RuntimeError as e:
+            if key in core:  # fail the whole source so fetch_all keeps the previous (complete) cache
+                raise RuntimeError(f"IMF DataMapper {ind} unavailable: {e}") from None
             print(f"    debt: IMF {ind} unavailable ({e})", flush=True)
             continue
+        if key in core and not vals:
+            raise RuntimeError(f"IMF DataMapper returned no values for {ind}")
         for iso in COUNTRIES:
             if iso in vals:
                 imf.setdefault(iso, {})[key] = {y: round(v, 2) for y, v in vals[iso].items()
@@ -91,7 +96,7 @@ def fetch_debt(session) -> dict:
         for d in yields.values():
             for s in d.values():
                 s.sort()
-    except RuntimeError as e:
+    except RuntimeError as e:  # keep the source; yields are optional, but say so
         print(f"    debt: OECD yields unavailable ({e})", flush=True)
     wb = {}
     for key, ind in WB_IND.items():
