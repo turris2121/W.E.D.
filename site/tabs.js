@@ -1,12 +1,23 @@
 "use strict";
-/* Tab bar: Elections / Countries / Trade / Central banks.
+/* Tab bar, grouped in bundles (Government / Industry / Citizens).
    The active tab lives in the URL hash so links work: #trade, #trade/CHN, #trade/USA-CHN, #banks/JP.
    Country detail links (#FRA, upper case) are handled by app.js and keep working on any tab.
    Load order: banks.js, then this file. banks.js has its own 3-tab versions of initTabs/tabHash;
    these later declarations replace them, and activateTab() below keeps banks.js's calls working. */
 
-const TAB_NAMES = ["elections", "countries", "trade", "labour", "food", "energy", "health", "banks", "banking", "debt", "costs", "mood", "education", "happiness", "unhappiness"];
-const tabState = { active: "elections", sub: "" };
+const TAB_NAMES = ["elections", "countries", "trade", "labour", "food", "energy", "health", "banks", "banking", "debt", "costs", "mood", "education", "happiness", "unhappiness", "fiscal"];
+const tabState = { active: "countries", sub: "" };
+
+// Two-level navigation: bundles (top row) group the tabs (second row). Tab ids and #hash links are unchanged;
+// opening a tab from any link selects its bundle. A tab not listed in a bundle goes to the last bundle.
+const BUNDLES = [
+  { id: "government", label: "Government", hint: "Politics, money and the state", tabs: ["countries", "elections", "trade", "debt", "banks", "banking", "fiscal"] },
+  { id: "industry", label: "Industry", hint: "Energy and production", tabs: ["energy"] },
+  { id: "citizens", label: "Citizens", hint: "How people live", tabs: ["food", "health", "labour", "costs", "education", "mood", "happiness", "unhappiness"] },
+];
+const DEFAULT_TAB = "countries";
+const bundleState = { active: "government", last: {} };
+const bundleOf = (tab) => (BUNDLES.find((b) => b.tabs.includes(tab)) || BUNDLES[BUNDLES.length - 1]).id;
 
 const hasBanks = () => typeof bankState !== "undefined";
 
@@ -29,9 +40,11 @@ function setTabSub(sub) {
 }
 
 function showTab(name, sub = "") {
-  if (!TAB_NAMES.includes(name)) name = "elections";
+  if (!TAB_NAMES.includes(name)) name = DEFAULT_TAB;
   const btn = document.getElementById("tab-" + name);
-  if (!btn || btn.hidden) name = "elections";
+  if (!btn || btn.hidden) name = DEFAULT_TAB;
+  showBundle(bundleOf(name));
+  bundleState.last[bundleOf(name)] = name;
   tabState.active = name;
   tabState.sub = sub;
   if (hasBanks()) {
@@ -50,7 +63,45 @@ function showTab(name, sub = "") {
   document.dispatchEvent(new CustomEvent("tabshow", { detail: { name, sub } }));
 }
 
+function showBundle(id) {
+  bundleState.active = id;
+  const tabs = BUNDLES.find((b) => b.id === id)?.tabs || [];
+  document.querySelectorAll(".bundles [data-bundle]").forEach((b) => b.setAttribute("aria-selected", b.dataset.bundle === id ? "true" : "false"));
+  document.querySelectorAll('.tabs [role="tab"]').forEach((b) => {
+    const inB = bundleOf(b.dataset.tab) === id;
+    b.classList.toggle("off", !inB);
+    b.setAttribute("aria-hidden", inB ? "false" : "true");
+  });
+  const nav = document.querySelector(".tabs");
+  if (nav) nav.setAttribute("aria-label", (BUNDLES.find((b) => b.id === id)?.label || "") + " sections");
+}
+
+function buildBundles() {
+  const nav = document.querySelector(".tabs");
+  if (!nav || document.querySelector(".bundles")) return;
+  // Put the tab buttons in bundle order (any tab not listed keeps its place at the end).
+  const order = BUNDLES.flatMap((b) => b.tabs);
+  [...nav.querySelectorAll('[role="tab"]')]
+    .sort((a, b) => (order.indexOf(a.dataset.tab) + 1 || 999) - (order.indexOf(b.dataset.tab) + 1 || 999))
+    .forEach((b) => nav.appendChild(b));
+  const bar = document.createElement("nav");
+  bar.className = "bundles";
+  bar.setAttribute("role", "tablist");
+  bar.setAttribute("aria-label", "Dashboard areas");
+  bar.innerHTML = BUNDLES.map((b) => {
+    const n = b.tabs.filter((t) => document.getElementById("tab-" + t)).length;
+    return `<button role="tab" data-bundle="${b.id}" aria-selected="false"><span class="b-l">${b.label}</span><span class="b-h">${b.hint} · ${n} tab${n === 1 ? "" : "s"}</span></button>`;
+  }).join("");
+  nav.parentNode.insertBefore(bar, nav);
+  bar.querySelectorAll("[data-bundle]").forEach((b) => b.addEventListener("click", () => {
+    const B = BUNDLES.find((x) => x.id === b.dataset.bundle);
+    const target = bundleState.last[B.id] || B.tabs.find((t) => document.getElementById("tab-" + t) && !document.getElementById("tab-" + t).hidden);
+    if (target) { showTab(target); history.replaceState(null, "", tabHash()); }
+  }));
+}
+
 function initTabs() {
+  buildBundles();
   // The Central banks view (banks.js) is optional: hide its tab until that script is present.
   if (typeof initBanks !== "function") {
     const b = document.getElementById("tab-banks");
@@ -61,7 +112,7 @@ function initTabs() {
     b.addEventListener("click", () => { showTab(b.dataset.tab); history.replaceState(null, "", tabHash()); });
     b.addEventListener("keydown", (ev) => {
       if (ev.key !== "ArrowRight" && ev.key !== "ArrowLeft") return;
-      const vis = buttons.filter((x) => !x.hidden);
+      const vis = buttons.filter((x) => !x.hidden && !x.classList.contains("off"));
       const i = vis.indexOf(b) + (ev.key === "ArrowRight" ? 1 : -1);
       const next = vis[(i + vis.length) % vis.length];
       next.focus();
@@ -70,5 +121,5 @@ function initTabs() {
   });
   const [name, ...rest] = location.hash.slice(1).split("/");
   if (TAB_NAMES.includes(name)) showTab(name, rest.join("/"));
-  else showTab("elections");
+  else showTab(DEFAULT_TAB);
 }

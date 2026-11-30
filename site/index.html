@@ -32,6 +32,7 @@
     <button role="tab" id="tab-education" aria-controls="pane-education" data-tab="education" aria-selected="false">Education</button>
     <button role="tab" id="tab-happiness" aria-controls="pane-happiness" data-tab="happiness" aria-selected="false">Happiness</button>
     <button role="tab" id="tab-unhappiness" aria-controls="pane-unhappiness" data-tab="unhappiness" aria-selected="false">Unhappiness</button>
+    <button role="tab" id="tab-fiscal" aria-controls="pane-fiscal" data-tab="fiscal" aria-selected="false">Fiscal policy</button>
   </nav>
 
   <!-- ===================== Elections ===================== -->
@@ -630,6 +631,31 @@
     </section>
   </div>
 
+  <!-- ===================== Fiscal policy ===================== -->
+  <div class="pane" id="pane-fiscal" role="tabpanel" aria-labelledby="tab-fiscal" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>Fiscal policy of the 25 largest economies, <span class="fi-year"></span></h2><span class="muted">IMF Fiscal Monitor · World Bank · OECD · click a country · click a column to sort</span></div>
+      <p class="muted intro">How much each government collects and spends, whether this year's budget adds demand to the economy or takes it out, and what taxes are made of. All budget figures are for general government (central, regional, local and social security) as % of GDP.</p>
+      <div class="table-scroll so-table" id="fi-table"></div>
+      <p class="caption">Fiscal impulse = minus the change in the cyclically adjusted primary balance; above +0.3 pp of GDP = expansionary, below −0.3 = consolidating. Net interest = primary balance − overall balance.</p>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Who is stepping on the gas, who on the brake?</h2>
+        <div class="legend"><span><span class="sw" style="background:var(--k-leg)"></span>Expansionary (adds demand)</span><span><span class="sw" style="background:var(--k-pres)"></span>Consolidating (removes demand)</span></div></div>
+      <div id="fi-impulse" class="div-list"></div>
+    </section>
+    <section class="panel" id="fi-detail" aria-live="polite"></section>
+    <section class="panel about">
+      <h2>How it is measured, and who measures it</h2>
+      <div class="how-grid">
+        <div><h3>Budgets</h3><p><strong>IMF Fiscal Monitor</strong> (published each April and October): general-government revenue, spending, overall and primary balance and gross debt, from national accounts and finance ministries, harmonised to the IMF's Government Finance Statistics standard. Figures for this year and later are IMF projections based on announced policies.</p></div>
+        <div><h3>Fiscal stance</h3><p>The <em>cyclically adjusted primary balance</em> removes interest payments and the automatic effect of booms and recessions on taxes and benefits, leaving what governments decide. A worsening of that balance is a fiscal <em>impulse</em> that adds to demand. Reading: above +0.3 pp of GDP expansionary, below −0.3 consolidating.</p></div>
+        <div><h3>Taxes and spending mix</h3><p><strong>IMF Government Finance Statistics</strong> via the World Bank: shares of central-government revenue (income and profit taxes, VAT and excises, social contributions, trade taxes) and of expense (wages, goods and services, transfers, interest). Central government only, so federal countries (US, Germany, Canada…) look smaller here than in the general-government totals.</p></div>
+        <div><h3>Rates and defence</h3><p>Statutory corporate income tax rate, combined central and sub-national: <strong>OECD Corporate Tax Statistics</strong>. Military spending: <strong>SIPRI</strong> via the World Bank.</p></div>
+      </div>
+    </section>
+  </div>
+
   <!-- ===================== Costs of life: insurance, accidents and having a baby ===================== -->
   <div class="pane" id="pane-costs" role="tabpanel" aria-labelledby="tab-costs" hidden>
     <section class="panel">
@@ -764,6 +790,7 @@
 <script src="banking.js"></script>
 <script src="debt.js"></script>
 <script src="society.js"></script>
+<script src="fiscal.js"></script>
 <script src="tabs.js"></script>
 <script src="trade.js"></script>
 <script src="labour.js"></script>

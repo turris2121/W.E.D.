@@ -645,3 +645,28 @@ td .sw, .pw-pipe-l .sw { display: inline-block; width: 10px; height: 10px; borde
 #so-mood-scatter .hdot.sel { stroke: var(--text); stroke-width: 2; }
 #so-mood-scatter .small-l { font-size: 11px; font-weight: 600; fill: var(--text-2); }
 @media (max-width: 560px) { .stack-row { grid-template-columns: 1fr 44px; } .stack-row .stack { grid-column: 1 / -1; grid-row: 2; } }
+
+/* ---------- Bundles (two-level navigation) + Fiscal ---------- */
+.bundles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 6px; }
+.bundles [role=tab] { font: inherit; text-align: left; cursor: pointer; color: var(--text-2); background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 10px 14px; display: grid; gap: 2px; }
+.bundles [role=tab]:hover { color: var(--text); border-color: var(--text-2); }
+.bundles [role=tab][aria-selected="true"] { color: var(--text); border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
+.bundles [role=tab]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bundles .b-l { font-size: 16px; font-weight: 650; }
+.bundles .b-h { font-size: 12px; color: var(--muted); }
+.tabs [role=tab].off { display: none; }
+@media (max-width: 560px) { .bundles .b-h { display: none; } .bundles [role=tab] { padding: 8px 10px; text-align: center; } }
+.fi-up { border-color: var(--k-leg); } .fi-up span[aria-hidden] { color: var(--k-leg); }
+.fi-down { border-color: var(--k-pres); } .fi-down span[aria-hidden] { color: var(--k-pres); }
+.fi-flat span[aria-hidden] { color: var(--muted); }
+#fi-table tr.on { background: var(--surface-2); }
+.div-list { display: grid; gap: 3px; }
+.div-row { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(160px, 3fr) 52px; gap: 8px; align-items: center; font: inherit; font-size: 13px;
+  color: inherit; background: none; border: 0; border-radius: 6px; padding: 3px 4px; cursor: pointer; text-align: left; width: 100%; }
+.div-row:hover, .div-row.on { background: var(--surface-2); }
+.div-track { position: relative; height: 12px; }
+.div-mid { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--text-2); }
+.div-bar { position: absolute; top: 0; height: 100%; border-radius: 3px; }
+.div-bar.up { background: var(--k-leg); } .div-bar.down { background: var(--k-pres); }
+.stack.big { height: 22px; }
