@@ -10,9 +10,12 @@ const tabState = { active: "elections", sub: "" };
 
 // Two-level navigation: bundles (top row) group the tabs (second row). Tab ids and #hash links are unchanged;
 // opening a tab from any link selects its bundle. A tab not listed in a bundle goes to the last bundle.
+// A bundle may split its tabs into labelled sub-groups ("groups"), each on its own row with a label.
 const BUNDLES = [
   { id: "government", label: "Government", hint: "Politics, money and the state", tabs: ["countries", "elections", "trade", "debt", "currencies", "banks", "banking", "fiscal", "taxes"] },
-  { id: "industry", label: "Industry", hint: "Energy, production, materials, companies and crypto", tabs: ["energy", "grid", "internet", "production", "supply", "materials", "commodities", "earnings", "stocks", "crypto"] },
+  { id: "industry", label: "Industry", hint: "Infrastructure, production and markets", tabs: ["energy", "grid", "internet", "production", "supply", "materials", "earnings", "stocks", "commodities", "crypto"],
+    groups: [{ label: "Infrastructure & production", tabs: ["energy", "grid", "internet", "production", "supply", "materials"] },
+             { label: "Markets", tabs: ["earnings", "stocks", "commodities", "crypto"] }] },
   { id: "society", label: "Society", hint: "How people live", tabs: ["food", "health", "labour", "costs", "housing", "education", "mood", "happiness", "unhappiness"] },
   { id: "model", label: "Econometric model", hint: "Projections, recession risk and scenarios", tabs: ["forecast", "recession", "scenario", "modeldata"] },
 ];
@@ -68,6 +71,8 @@ function showBundle(id) {
   bundleState.active = id;
   const tabs = BUNDLES.find((b) => b.id === id)?.tabs || [];
   document.querySelectorAll(".bundles [data-bundle]").forEach((b) => b.setAttribute("aria-selected", b.dataset.bundle === id ? "true" : "false"));
+  document.querySelectorAll(".tabs .tab-group, .tabs .tab-break").forEach((g) => g.classList.toggle("off", g.dataset.bundle !== id));
+  document.querySelector(".tabs")?.classList.toggle("grouped", !!BUNDLES.find((b) => b.id === id)?.groups);
   document.querySelectorAll('.tabs [role="tab"]').forEach((b) => {
     const inB = bundleOf(b.dataset.tab) === id;
     b.classList.toggle("off", !inB);
@@ -85,6 +90,25 @@ function buildBundles() {
   [...nav.querySelectorAll('[role="tab"]')]
     .sort((a, b) => (order.indexOf(a.dataset.tab) + 1 || 999) - (order.indexOf(b.dataset.tab) + 1 || 999))
     .forEach((b) => nav.appendChild(b));
+  // Sub-group labels: one before the first tab of each group.
+  for (const B of BUNDLES) for (const [i, g] of (B.groups || []).entries()) {
+    const first = g.tabs.map((t) => document.getElementById("tab-" + t)).find(Boolean);
+    if (!first) continue;
+    const lab = document.createElement("span");
+    lab.className = "tab-group" + (i ? "" : " first");
+    lab.dataset.bundle = B.id;
+    lab.setAttribute("aria-hidden", "true");
+    lab.textContent = g.label;
+    if (i) { // each later group starts on its own row
+      const br = document.createElement("span");
+      br.className = "tab-break";
+      br.dataset.bundle = B.id;
+      br.setAttribute("aria-hidden", "true");
+      nav.insertBefore(br, first);
+    }
+    nav.insertBefore(lab, first);
+    g.tabs.forEach((t) => { const b = document.getElementById("tab-" + t); if (b) b.title = g.label; });
+  }
   const bar = document.createElement("nav");
   bar.className = "bundles";
   bar.setAttribute("role", "tablist");

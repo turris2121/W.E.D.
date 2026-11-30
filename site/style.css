@@ -782,3 +782,17 @@ a.pick { text-decoration: none; }
 .fx-conv input, .fx-conv select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
 .fx-conv input { width: 120px; }
 .fx-conv select { max-width: 220px; }
+
+/* Sub-groups inside a bundle's tab row (Industry: Infrastructure & production / Markets): a grid, one row
+   per group, so tab names line up in columns. Hidden tabs (display: none) take no cell. */
+.tabs.grouped { display: grid; grid-template-columns: repeat(7, auto); justify-content: start; align-items: center; column-gap: 2px; overflow-x: auto; }
+.tabs.grouped [role=tab] { padding: 6px 14px; text-align: left; }
+.tabs .tab-group { grid-column: 1; white-space: nowrap; font-size: 11px; font-weight: 650; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--muted); padding: 0 16px 0 2px; }
+.tabs .tab-break { grid-column: 1 / -1; height: 0; border-top: 1px dashed var(--border); }
+.tabs .tab-group.off, .tabs .tab-break.off { display: none; }
+@media (max-width: 760px) {
+  .tabs.grouped { display: flex; flex-wrap: wrap; }
+  .tabs .tab-group { flex-basis: 100%; padding-top: 4px; }
+  .tabs .tab-break { flex-basis: 100%; }
+}
