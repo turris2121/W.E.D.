@@ -99,7 +99,7 @@ def run_alerts(session, log=print) -> dict:
     cfg = _load(CONFIG, {})
     th = cfg.get("thresholds", {})
     state = _load(STATE, {})
-    first_run = not state
+    first_run = not state.get("welcomed")  # summary on the first run where Telegram actually delivers
     debt = {c["iso3"]: c for c in (_load(OUT / "debt.json", {}).get("countries") or [])}
     banks = _load(OUT / "central_banks.json", [])
     bank_of = {iso: b for b in banks for iso in b.get("countries", [])}
@@ -212,7 +212,8 @@ def run_alerts(session, log=print) -> dict:
     status = results[0] if results else "nothing new"
     log(f"Alerts: {len(alerts)} new; Telegram: {status}")
 
-    state = {"signs": new_signs, "values": new_vals, "fx": fxh, "misc": state.get("misc", {}), "updated": TODAY}
+    state = {"signs": new_signs, "values": new_vals, "fx": fxh, "misc": state.get("misc", {}), "updated": TODAY,
+             "welcomed": bool(state.get("welcomed")) or (first_run and status == "sent")}
     STATE.write_text(json.dumps(state, ensure_ascii=False, separators=(",", ":")))
     hist = _load(OUT / "alerts.json", {}).get("recent", [])
     hist = [{"date": TODAY, "text": html.unescape(t.replace("<b>", "").replace("</b>", ""))} for _, t in alerts] + hist
