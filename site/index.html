@@ -38,6 +38,7 @@
     <button role="tab" id="tab-materials" aria-controls="pane-materials" data-tab="materials" aria-selected="false">Key materials</button>
     <button role="tab" id="tab-earnings" aria-controls="pane-earnings" data-tab="earnings" aria-selected="false">Company earnings</button>
     <button role="tab" id="tab-taxes" aria-controls="pane-taxes" data-tab="taxes" aria-selected="false">Taxes</button>
+    <button role="tab" id="tab-stocks" aria-controls="pane-stocks" data-tab="stocks" aria-selected="false">Stock markets</button>
     <button role="tab" id="tab-crypto" aria-controls="pane-crypto" data-tab="crypto" aria-selected="false">Crypto</button>
     <button role="tab" id="tab-housing" aria-controls="pane-housing" data-tab="housing" aria-selected="false">Housing</button>
     <button role="tab" id="tab-grid" aria-controls="pane-grid" data-tab="grid" aria-selected="false">Grid &amp; transition</button>
@@ -827,6 +828,31 @@
     </section>
   </div>
 
+  <!-- ===================== Stock markets ===================== -->
+  <div class="pane" id="pane-stocks" role="tabpanel" aria-labelledby="tab-stocks" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>Stock market indices</h2><span class="muted">Daily: FRED · click an index</span></div>
+      <div class="sk-cards" id="sk-cards"></div>
+      <div id="sk-daily-detail" style="margin-top:12px"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Markets around the world</h2>
+        <div class="seg" id="sk-scope" role="group" aria-label="Markets"><button data-sks="top" class="on">25 largest economies</button><button data-sks="all">All ~48</button></div></div>
+      <p class="muted intro">Price change of each country's broad share index, in its own currency and converted to US dollars (what a foreign investor actually earned). Dividends are not included. Click a market; click a column to sort.</p>
+      <div class="table-scroll so-table" id="sk-table"></div>
+    </section>
+    <section class="panel" id="sk-detail" aria-live="polite"></section>
+    <section class="panel about">
+      <h2>How it is measured, and who measures it</h2>
+      <div class="how-grid">
+        <div><h3>Daily indices</h3><p><strong>FRED</strong> (Federal Reserve Bank of St. Louis) republishes the closing values of the S&amp;P 500, Dow Jones, Nasdaq indices, Nikkei 225 and the VIX, licensed from S&amp;P Dow Jones Indices, Nasdaq, Nikkei and Cboe. History shown here: about six years.</p></div>
+        <div><h3>National indices</h3><p>The <strong>OECD</strong> collects a broad share-price index for each country from stock exchanges and central banks, as monthly averages (2015 = 100). It is usually wider than the famous headline index, so returns differ slightly from the S&amp;P 500, DAX or Nikkei.</p></div>
+        <div><h3>Dollar returns</h3><p>Converted with <strong>BIS</strong> monthly exchange rates (G20 economies only). In countries with high inflation (Türkiye, Argentina) prices soar in local currency while the dollar value grows far less.</p></div>
+        <div><h3>Not investment advice</h3><p>Past returns say little about future ones. Price indices leave out dividends, which add roughly 1.5–4% a year depending on the market.</p></div>
+      </div>
+    </section>
+  </div>
+
   <!-- ===================== Housing ===================== -->
   <div class="pane" id="pane-housing" role="tabpanel" aria-labelledby="tab-housing" hidden>
     <section class="panel">
@@ -1126,6 +1152,7 @@
 <script src="grid.js"></script>
 <script src="internet.js"></script>
 <script src="model.js"></script>
+<script src="stocks.js"></script>
 <script src="tabs.js"></script>
 <script src="trade.js"></script>
 <script src="labour.js"></script>

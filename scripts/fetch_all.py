@@ -41,6 +41,7 @@ import grid  # scripts/grid.py (grid structure, reliability, transition; reuses 
 import internet  # scripts/internet.py (mobile vs fixed, technologies, data use, submarine cables)
 import model_data  # scripts/model_data.py (long quarterly history for the Econometric model bundle)
 import model  # scripts/model.py (BVAR forecasts, scenarios, recession risk, track record)
+import stocks  # scripts/stocks.py (daily indices from FRED, monthly national indices from the OECD)
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -84,6 +85,7 @@ MAX_AGE_HOURS = {
     "grid": 24 * 7,        # World Bank grid indicators (annual); structure in scripts/grid_rules.json
     "internet": 24 * 30,   # ITU via World Bank, OECD broadband, submarine cables (~700 small requests, cached)
     "model": 24 * 7,       # OECD quarterly GDP, BIS, OECD, World Bank oil, IMF/OECD forecasts
+    "stocks": 20,          # daily: FRED index closes + OECD monthly share prices
 }
 
 SOURCE_URLS = {
@@ -118,6 +120,7 @@ SOURCE_URLS = {
     "grid": "https://data.worldbank.org + Energy tab sources (Ember, OWID, Global Energy Monitor)",
     "internet": "https://data.worldbank.org (ITU) + https://data-explorer.oecd.org (broadband) + https://www.submarinecablemap.com",
     "model": "https://data-explorer.oecd.org + https://data.bis.org + https://www.imf.org/external/datamapper + World Bank Pink Sheet",
+    "stocks": "https://fred.stlouisfed.org + https://data-explorer.oecd.org",
 }
 
 # Wikidata items that have no ISO3 code (P298) but should be matched.
@@ -426,6 +429,7 @@ FETCHERS = {
     "crypto": lambda: crypto.fetch_crypto(SESSION),
     "housing": lambda: housing.fetch_housing(SESSION, json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else []),
     "model": lambda: model_data.fetch_model(SESSION),
+    "stocks": lambda: stocks.fetch_stocks(SESSION),
     "internet": lambda: internet.fetch_internet(SESSION, fiscal.top_economies(
         json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [], fiscal.N),
         (load_cache("internet") or {}).get("data")),
@@ -1079,6 +1083,11 @@ def main() -> int:
         mdl = model.build_model(src["model"], src.get("housing"), src.get("trade"), countries, OUT)
         (OUT / "model.json").write_text(json.dumps(mdl, ensure_ascii=False, separators=(",", ":")))
         log(f"Wrote econometric model for {len(mdl['countries'])} economies")
+
+    if src.get("stocks"):
+        stk = stocks.build_stocks(src["stocks"], countries, src.get("model"))
+        (OUT / "stocks.json").write_text(json.dumps(stk, ensure_ascii=False, separators=(",", ":")))
+        log(f"Wrote stock data ({len(stk['daily'])} daily indices, {len(stk['countries'])} markets)")
 
     log(f"\nWrote {len(countries)} countries to {OUT / 'countries.json'}")
     log("Coverage (% of countries with field):")

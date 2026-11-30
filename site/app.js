@@ -102,6 +102,7 @@ async function load() {
   if (typeof initGrid === "function") initGrid();
   if (typeof initInternet === "function") initInternet();
   if (typeof initModel === "function") initModel();
+  if (typeof initStocks === "function") initStocks();
   if (typeof initPower === "function") initPower();
   if (typeof initHealth === "function") initHealth();
 }
