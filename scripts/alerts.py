@@ -193,7 +193,7 @@ def run_alerts(session, log=print) -> dict:
 
     # first run: one summary of what is flashing now, instead of individual alerts
     if first_run:
-        lines = ["<b>World Politics Dashboard alerts are on.</b>", "Warning signs flashing today:"]
+        lines = ["<b>World Economic Dashboard alerts are on.</b>", "Warning signs flashing today:"]
         for iso in sorted(new_signs, key=lambda i: (i not in priority, i)):
             c = debt[iso]
             on = flashing.get(iso, [])

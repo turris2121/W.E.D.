@@ -1,4 +1,4 @@
-# World Politics Dashboard
+# World Economic Dashboard (W.E.D.)
 
 A self-updating dashboard covering about 195 countries:
 
