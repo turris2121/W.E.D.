@@ -65,6 +65,8 @@ def fetch_bis(session) -> dict:
 OECD_EO = ("https://sdmx.oecd.org/public/rest/data/OECD.ECO.MAD,DSD_EO@DF_EO,/{areas}.NLGQ+GGFLQ.A"
            "?startPeriod={start}&format=csvfilewithlabels")
 DBNOMICS = "https://api.db.nomics.world/v22/series"
+IMF_DM = "https://www.imf.org/external/datamapper/api/v1/{ind}"
+IMF_BALANCE, IMF_DEBT = "GGXCNL_G01_GDP_PT", "G_XWDG_G01_GDP_PT"  # Fiscal Monitor: overall balance, gross debt (% of GDP)
 # BIS area -> OECD Economic Outlook area / ISO3 used by the IMF and World Bank
 OECD_AREA = {"US": "USA", "XM": "EA17", "CN": "CHN", "JP": "JPN", "GB": "GBR", "KR": "KOR",
              "AU": "AUS", "CA": "CAN", "CH": "CHE", "IN": "IND", "BR": "BRA", "RU": "RUS", "MX": "MEX"}
@@ -87,23 +89,39 @@ def fetch_macro(session) -> dict:
                 fiscal[a][key][row["TIME_PERIOD"]] = round(v, 2)
                 fiscal[a]["source"][key] = "OECD Economic Outlook"
 
-    # 2) IMF World Economic Outlook (via DBnomics) for anything the OECD lacks
+    # 2) IMF Fiscal Monitor (IMF DataMapper API, current edition) for anything the OECD lacks.
+    #    Same series as the Debt tab. If it fails, fall back to the IMF WEO copy on DBnomics (older edition);
+    #    if both leave a gap, fail the source so the last complete cache is kept.
     need = [a for a in OECD_AREA if a != "XM" and (not fiscal[a]["balance"] or not fiscal[a]["debt"])]
     if need:
-        dims = json.dumps({"weo-country": [OECD_AREA[a] for a in need],
-                           "weo-subject": ["GGXCNL_NGDP", "GGXWDG_NGDP"]})
-        r = session.get(f"{DBNOMICS}/IMF/WEO:latest", params={"dimensions": dims, "observations": 1, "limit": 100}, timeout=120)
-        r.raise_for_status()
-        edition = None
-        for s in r.json()["series"]["docs"]:
-            iso, subj = s["series_code"].split(".")[:2]
-            a = inv.get(iso)
-            key = "balance" if subj == "GGXCNL_NGDP" else "debt"
-            edition = s.get("dataset_code", "WEO")
-            if a and not fiscal[a][key]:
-                fiscal[a][key] = {p: round(v, 2) for p, v in zip(s["period"], s["value"])
-                                  if v not in (None, "NA") and str(p) >= str(year - 2) and str(p) <= str(year + 2)}
-                fiscal[a]["source"][key] = f"IMF World Economic Outlook ({edition.replace('WEO:', '')})"
+        try:
+            for key, ind in (("balance", IMF_BALANCE), ("debt", IMF_DEBT)):
+                vals = session.get(IMF_DM.format(ind=ind), timeout=120).json()["values"][ind]
+                for a in need:
+                    s = vals.get(OECD_AREA[a]) or {}
+                    if not fiscal[a][key] and s:
+                        fiscal[a][key] = {y: round(v, 2) for y, v in s.items() if year - 2 <= int(y) <= year + 2}
+                        fiscal[a]["source"][key] = "IMF Fiscal Monitor (DataMapper)"
+        except Exception:  # noqa: BLE001 - fall back to the older WEO copy below
+            pass
+        still = [a for a in need if not fiscal[a]["balance"] or not fiscal[a]["debt"]]
+        if still:
+            dims = json.dumps({"weo-country": [OECD_AREA[a] for a in still],
+                               "weo-subject": ["GGXCNL_NGDP", "GGXWDG_NGDP"]})
+            r = session.get(f"{DBNOMICS}/IMF/WEO:latest", params={"dimensions": dims, "observations": 1, "limit": 100}, timeout=120)
+            r.raise_for_status()
+            for s in r.json()["series"]["docs"]:
+                iso, subj = s["series_code"].split(".")[:2]
+                a = inv.get(iso)
+                key = "balance" if subj == "GGXCNL_NGDP" else "debt"
+                edition = s.get("dataset_code", "WEO")
+                if a and not fiscal[a][key]:
+                    fiscal[a][key] = {p: round(v, 2) for p, v in zip(s["period"], s["value"])
+                                      if v not in (None, "NA") and str(p) >= str(year - 2) and str(p) <= str(year + 2)}
+                    fiscal[a]["source"][key] = f"IMF World Economic Outlook ({edition.replace('WEO:', '')}, older edition)"
+        gaps = [a for a in need if not fiscal[a]["balance"] or not fiscal[a]["debt"]]
+        if gaps:
+            raise RuntimeError(f"macro: no budget data for {', '.join(gaps)}; keeping the last complete cache")
 
     # 3) Energy prices: EIA Short-Term Energy Outlook (history + EIA projection), via DBnomics
     energy = {}
