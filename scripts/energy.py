@@ -23,6 +23,9 @@ GEM_SHEET = "1a1s9hHB9bw-WX_RgUDseTwq6ALqu3M_4P7iMkKHxlEA"  # by country/area an
 GEM_INDEX_GID = "42360804"
 GEM_CSV = "https://docs.google.com/spreadsheets/d/{sheet}/export?format=csv&gid={gid}"
 WB_PAGE = "https://www.worldbank.org/en/research/commodity-markets"
+# GEM Global Oil and Gas Plant Tracker summary workbook (oil vs gas is not split by country; this gives
+# the plant-technology mix of what is under construction worldwide).
+GOGPT_XLSX = "https://docs.google.com/spreadsheets/d/1l2hLNc__FSa_lDdcm_g3p1kbyydLCxy6/export?format=xlsx"
 
 SOURCES = ["Coal", "Gas", "Other fossil", "Nuclear", "Hydro", "Wind", "Solar", "Bioenergy", "Other renewables"]
 TOTALS = ["Total generation", "Demand", "Net imports", "Fossil", "Clean", "Wind and solar", "Renewables"]
@@ -94,7 +97,7 @@ OWID_FIELDS = ["primary_energy_consumption", "energy_per_capita", "electricity_g
                "hydro_share_energy", "wind_share_energy", "solar_share_energy", "biofuel_share_energy",
                "other_renewables_share_energy", "fossil_share_energy", "low_carbon_share_energy",
                "coal_production", "coal_consumption", "gas_production", "gas_consumption",
-               "oil_production", "oil_consumption"]
+               "oil_production", "oil_consumption", "oil_electricity", "oil_share_elec"]
 
 
 def _fetch_owid(session) -> dict:
@@ -138,7 +141,39 @@ def _fetch_gem(session) -> dict:
                 continue
             vals = {t: _num(r[3 + i]) or 0 for i, t in enumerate(techs)}
             out.setdefault(r[2], {})[status] = vals
-    return {"compiled": compiled, "technologies": techs, "countries": out}
+    return {"compiled": compiled, "technologies": techs, "countries": out, "gas_tech": _fetch_gas_tech(session)}
+
+
+def _fetch_gas_tech(session) -> dict | None:
+    """Share of oil-and-gas capacity under construction that is combined-cycle (CC) or gas turbine (GT),
+    plant types that mainly burn natural gas. Optional: returns None if GEM changes the workbook."""
+    try:
+        import openpyxl
+        r = session.get(GOGPT_XLSX, timeout=120)
+        r.raise_for_status()
+        tmp = tempfile.NamedTemporaryFile(suffix=".xlsx")
+        tmp.write(r.content)
+        tmp.flush()
+        ws = openpyxl.load_workbook(tmp.name, read_only=True, data_only=True)["Oil & Gas by Technology (MW)"]
+        hdr = None
+        updated = None
+        for row in ws.iter_rows(values_only=True, max_row=20):
+            cells = [c for c in row if c is not None]
+            if cells and isinstance(cells[0], str) and "updated" in cells[0]:
+                m = re.search(r"updated ([A-Z][a-z]+ \d{4})", cells[0])
+                updated = m.group(1) if m else None
+            if cells and cells[0] == "CC":
+                hdr = [str(c) for c in row]
+            elif hdr and cells and cells[0] == "Construction":
+                vals = dict(zip(hdr, row))
+                cc, gt = _num(vals.get("CC")) or 0, _num(vals.get("GT")) or 0
+                total = _num(next((v for k, v in vals.items() if k.startswith("Total")), None))
+                if total:
+                    return {"cc_gt_share": round(100 * (cc + gt) / total), "construction_gw": round(total / 1000), "updated": updated}
+                break
+    except Exception:  # noqa: BLE001
+        return None
+    return None
 
 
 def _fetch_prices(session) -> dict:
@@ -268,6 +303,52 @@ def brent_for_macro(prices: dict | None, macro_energy: dict | None) -> dict | No
 # --------------------------------------------------------------------------- #
 # Build per-country view
 # --------------------------------------------------------------------------- #
+def _owid_at(ow: dict, year: str, field: str, back: int = 2):
+    """OWID value for `year`, or up to `back` years earlier (OWID can lag Ember by a year)."""
+    for k in range(back + 1):
+        v = (ow.get(str(int(year) - k)) or {}).get(field)
+        if v is not None:
+            return v
+    return None
+
+
+def _split_oil(mix: list[dict], ow: dict, y: str, y10: str) -> list[dict]:
+    """Ember has no separate oil category: oil-fired power is inside "Other fossil" (with waste, peat, etc.).
+    Use Our World in Data's oil-fired electricity to show Oil on its own; capacity cannot be split."""
+    of = next((m for m in mix if m["source"] == "Other fossil"), None)
+    if not of:
+        return mix
+    oil_share = _owid_at(ow, y, "oil_share_elec")
+    oil_twh = _owid_at(ow, y, "oil_electricity")
+    oil_share_10 = _owid_at(ow, y10, "oil_share_elec", back=0)
+    if oil_share is None:
+        of["note"] = "includes oil"
+        return mix
+    o_sh = min(oil_share, of["share"])
+    o_tw = min(oil_twh if oil_twh is not None else of["twh"], of["twh"])
+    oil = {"source": "Oil", "twh": round(o_tw, 3), "share": round(o_sh, 3), "gw": None, "gw_5y": None, "gw_added_5y": None,
+           "share_10y": min(oil_share_10, of["share_10y"]) if oil_share_10 is not None and of["share_10y"] is not None else None,
+           "note": "oil-fired plants (diesel, fuel oil); capacity not reported separately"}
+    rest = dict(of)
+    rest["twh"] = round(max(0.0, of["twh"] - o_tw), 3)
+    rest["share"] = round(max(0.0, of["share"] - o_sh), 3)
+    if rest["share_10y"] is not None and oil["share_10y"] is not None:
+        rest["share_10y"] = round(max(0.0, rest["share_10y"] - oil["share_10y"]), 3)
+    rest["note"] = "waste, peat, gases from industry; capacity shown here includes oil plants"
+    if rest["share"] < 0.05 and rest["twh"] < 0.05:
+        # "Other fossil" is all oil here: one Oil row that also carries the capacity figure.
+        oil.update({"gw": of["gw"], "gw_5y": of["gw_5y"], "gw_added_5y": of["gw_added_5y"],
+                    "note": "oil-fired plants (diesel, fuel oil)"})
+        rest = None
+    out = []
+    for m in mix:
+        if m["source"] == "Other fossil":
+            out += [oil] + ([rest] if rest else [])
+        else:
+            out.append(m)
+    return out
+
+
 def _latest_year(d: dict, need: str) -> str | None:
     ys = [y for y, v in d.items() if need in v]
     return max(ys) if ys else None
@@ -301,6 +382,7 @@ def build_energy(raw: dict, countries: list[dict], eia: dict | None = None) -> d
                     "gw_5y": (em.get(y5, {}).get(s) or {}).get("gw")} for s in SOURCES]
             for m in mix:
                 m["gw_added_5y"] = round(m["gw"] - m["gw_5y"], 2) if m["gw"] is not None and m["gw_5y"] is not None else None
+            mix = _split_oil(mix, ow or {}, y, y10)
             tot = yr.get("Total generation", {})
             rec["electricity"] = {
                 "year": int(y), "generation_twh": tot.get("twh"), "demand_twh": (yr.get("Demand") or {}).get("twh"),
@@ -369,5 +451,5 @@ def build_energy(raw: dict, countries: list[dict], eia: dict | None = None) -> d
     summary.sort(key=lambda r: r["gdp_rank"] or 999)
     prices = summarize_prices(raw["prices"], eia) if raw.get("prices") else []
     return {"prices": prices, "prices_updated": (raw.get("prices") or {}).get("updated"),
-            "gem_compiled": gem.get("compiled"), "countries": summary, "details": details,
+            "gem_compiled": gem.get("compiled"), "gas_tech": gem.get("gas_tech"), "countries": summary, "details": details,
             "errors": raw.get("errors") or {}}

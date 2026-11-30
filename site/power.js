@@ -7,7 +7,7 @@ const pwState = { data: null, cache: {}, sel: null, sort: { k: "rank", asc: true
 
 // One colour per source, used in every chart and table of this tab.
 const PW_COLORS = {
-  Coal: "var(--en-coal)", Gas: "var(--en-gas)", "Other fossil": "var(--en-oil)", Nuclear: "var(--en-nuclear)",
+  Coal: "var(--en-coal)", Gas: "var(--en-gas)", Oil: "var(--en-oil)", "Other fossil": "var(--en-ofossil)", Nuclear: "var(--en-nuclear)",
   Hydro: "var(--en-hydro)", Wind: "var(--en-wind)", Solar: "var(--en-solar)", Bioenergy: "var(--en-bio)",
   "Other renewables": "var(--en-other)",
   // GEM technology names / primary-energy keys
@@ -19,8 +19,10 @@ const PW_COLORS = {
 const PW_LABEL = { oil: "Oil", gas: "Gas", coal: "Coal", nuclear: "Nuclear", hydro: "Hydro", wind: "Wind", solar: "Solar",
   biofuel: "Biofuels", other_renewables: "Other renewables" };
 // Ember source -> GEM technology (for "under construction" next to today's capacity)
-const PW_GEM = { Coal: "Coal", Gas: "Oil and gas", "Other fossil": null, Nuclear: "Nuclear", Hydro: "Hydropower",
+const PW_GEM = { Coal: "Coal", Gas: "Oil and gas", Oil: null, "Other fossil": null, Nuclear: "Nuclear", Hydro: "Hydropower",
   Wind: "Wind", Solar: "Utility-scale solar", Bioenergy: "Bioenergy", "Other renewables": "Geothermal" };
+const PW_TECH_LABEL = { "Oil and gas": "Gas & oil plants (mostly gas)" };
+const pwTech = (t) => PW_TECH_LABEL[t] || t;
 const pwPct = (v, d = 0) => (v == null ? "—" : `${(+v).toFixed(d)}%`);
 const pwNum = (v, d = 1) => (v == null ? "—" : (+v).toLocaleString("en", { maximumFractionDigits: d }));
 const pwChg = (v) => (v == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v).toFixed(0)}%`);
@@ -157,11 +159,11 @@ function renderPowerDetail(c) {
         <tbody>${el.mix.filter((m) => m.twh || m.gw).map((m) => {
           const gem = PW_GEM[m.source];
           const uc = pp && gem ? pp.gw.construction[gem] : null;
-          return `<tr><td><span class="sw" style="background:${PW_COLORS[m.source]}"></span>${esc(m.source)}</td>
+          return `<tr><td><span class="sw" style="background:${PW_COLORS[m.source]}"></span>${esc(m.source)}${m.note ? `<br><span class="muted small">${esc(m.note)}</span>` : ""}</td>
             <td class="num">${pwNum(m.twh)}</td><td class="num">${pwPct(m.share, 1)}</td><td class="num">${pwPct(m.share_10y, 1)}</td>
             <td class="num">${pwNum(m.gw)}</td>
             <td class="num">${m.gw_added_5y != null ? (m.gw_added_5y > 0 ? "+" : "") + pwNum(m.gw_added_5y) + " GW" : "—"}</td>
-            <td class="num">${uc ? pwNum(uc) + " GW" + (m.source === "Gas" ? " <span class='muted'>(oil + gas)</span>" : "") : "—"}</td></tr>`;
+            <td class="num">${uc ? pwNum(uc) + " GW" + (m.source === "Gas" ? " <span class='muted'>(gas + oil plants)</span>" : "") : "—"}</td></tr>`;
         }).join("")}</tbody></table></div>
     </section>`;
   }
@@ -176,12 +178,15 @@ function renderPowerDetail(c) {
         : `No large plants under construction in GEM's data; ${pwNum(pp.pre_construction_gw)} GW in pre-construction and ${pwNum(pp.announced_gw)} GW announced.`}</p>
       ${techs.length ? `<div class="pw-pipe">${techs.sort((a, b) => (pp.gw.construction[b] - pp.gw.construction[a])).map((t) => {
         const cn = pp.gw.construction[t], pc = pp.gw.pre_construction[t], an = pp.gw.announced[t];
-        return `<div class="pw-pipe-row"><span class="pw-pipe-l"><span class="sw" style="background:${PW_COLORS[t]}"></span>${esc(t)}</span>
+        return `<div class="pw-pipe-row"><span class="pw-pipe-l"><span class="sw" style="background:${PW_COLORS[t]}"></span>${esc(pwTech(t))}</span>
           <span class="pw-pipe-bar" role="img" aria-label="${esc(t)}: ${cn.toFixed(1)} GW under construction, ${pc.toFixed(1)} pre-construction, ${an.toFixed(1)} announced">
             <span class="cn" style="width:${(100 * cn) / max}%;background:${PW_COLORS[t]}"></span><span class="pc" style="width:${(100 * pc) / max}%"></span><span class="an" style="width:${(100 * an) / max}%"></span></span>
           <span class="pw-pipe-v">${pwNum(cn)} <span class="muted">/ ${pwNum(pc)} / ${pwNum(an)}</span></span></div>`;
       }).join("")}</div>
       <div class="legend"><span><span class="sw" style="background:var(--text-2)"></span>Under construction</span><span><span class="sw pw-sw-pc"></span>Pre-construction</span><span><span class="sw pw-sw-an"></span>Announced</span></div>` : ""}
+      ${techs.includes("Oil and gas") ? `<p class="muted small">Global Energy Monitor reports gas- and oil-fired plants together and does not split them by country.${
+        pwState.data.gas_tech ? ` Worldwide, ${pwState.data.gas_tech.cc_gt_share}% of the ${pwState.data.gas_tech.construction_gw} GW of such plants under construction are combined-cycle or gas-turbine plants, which mainly burn natural gas (GEM, ${esc(pwState.data.gas_tech.updated || "")}).` : ""}
+        Oil-fired power is mostly diesel and fuel-oil plants on islands and in some oil producers.</p>` : ""}
     </section>`;
   }
 
@@ -238,6 +243,6 @@ function renderPowerTable() {
     <td class="num">${pwPct(c.oil_self)}</td>
     <td class="num">${pwPct(c.gas_self)}</td>
     <td class="num">${c.construction_gw ? pwNum(c.construction_gw) : "—"}</td>
-    <td>${c.top_construction ? `<span class="sw" style="background:${PW_COLORS[c.top_construction]}"></span>${esc(c.top_construction)}` : "—"}</td>
+    <td>${c.top_construction ? `<span class="sw" style="background:${PW_COLORS[c.top_construction]}"></span>${esc(pwTech(c.top_construction))}` : "—"}</td>
   </tr>`).join("");
 }

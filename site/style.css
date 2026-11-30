@@ -531,13 +531,13 @@ table.fd-foods td.sup { font-size: 13px; color: var(--text-2); min-width: 200px;
 
 /* ---------- Energy ---------- */
 :root { --en-coal: #4a4945; --en-gas: #eb6834; --en-oil: #e34948; --en-nuclear: #6250d6; --en-hydro: #2a78d6;
-  --en-wind: #1baf7a; --en-solar: #eda100; --en-bio: #008300; --en-other: #e87ba4; }
+  --en-wind: #1baf7a; --en-solar: #eda100; --en-bio: #008300; --en-other: #e87ba4; --en-ofossil: #9a9993; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { --en-coal: #a3a29b; --en-gas: #d95926; --en-oil: #e66767; --en-nuclear: #9085e9; --en-hydro: #3987e5;
-    --en-wind: #199e70; --en-solar: #c98500; --en-bio: #0ca30c; --en-other: #d55181; }
+    --en-wind: #199e70; --en-solar: #c98500; --en-bio: #0ca30c; --en-other: #d55181; --en-ofossil: #6e6d68; }
 }
 :root[data-theme="dark"] { --en-coal: #a3a29b; --en-gas: #d95926; --en-oil: #e66767; --en-nuclear: #9085e9; --en-hydro: #3987e5;
-  --en-wind: #199e70; --en-solar: #c98500; --en-bio: #0ca30c; --en-other: #d55181; }
+  --en-wind: #199e70; --en-solar: #c98500; --en-bio: #0ca30c; --en-other: #d55181; --en-ofossil: #6e6d68; }
 #pw-detail > .panel { margin-bottom: 16px; }
 .pw-price-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-bottom: 10px; }
 .pw-pc { display: grid; gap: 2px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
