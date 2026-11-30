@@ -602,3 +602,19 @@ td .sw, .pw-pipe-l .sw { display: inline-block; width: 10px; height: 10px; borde
 .checklist strong { color: var(--text); }
 .case .lesson { margin-top: 6px; color: var(--text); font-size: 13px; }
 .case h4 .badge { font-weight: 500; margin-left: 4px; }
+
+/* ---------- Health ---------- */
+#hl-detail > .panel { margin-bottom: 16px; }
+.hl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.hl-m { display: grid; gap: 3px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.hl-m .l { font-size: 12px; color: var(--text-2); }
+.hl-m .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.cmp { font-size: 12px; font-variant-numeric: tabular-nums; }
+.cmp.good { color: var(--text); } .cmp.good span { color: var(--k-pres); }
+.cmp.bad { color: var(--text); } .cmp.bad span { color: var(--k-leg); }
+.cmp.same { color: var(--text-2); }
+.hl-causes { display: grid; gap: 6px; }
+.hl-cause { display: grid; grid-template-columns: 22px minmax(160px, 300px) 1fr 150px; gap: 10px; align-items: center; }
+.hl-rank { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.hl-cause-v { font-size: 13px; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .hl-cause { grid-template-columns: 22px 1fr; } .hl-cause .fd-bar-track, .hl-cause-v { grid-column: 2; } }

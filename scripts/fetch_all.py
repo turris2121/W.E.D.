@@ -24,6 +24,7 @@ import trade  # scripts/trade.py (trade flows, tariffs, taxes)
 import labour  # scripts/labour.py (harmonised unemployment, definition changes, minimum wages)
 import food  # scripts/food.py (FAOSTAT diets, self-sufficiency, food import partners)
 import energy  # scripts/energy.py (Ember, OWID, GEM pipeline, World Bank energy prices)
+import health  # scripts/health.py (WHO outcomes, causes of death, health systems, spending, risks)
 import banking  # scripts/banking.py (private banks: structure, deposit insurance, run-risk lights)
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,6 +54,7 @@ MAX_AGE_HOURS = {
     "labour": 24 * 7,      # ILOSTAT updates monthly at most; weekly is plenty
     "food": 24 * 7,        # FAOSTAT bulk files; re-downloaded only when FAO publishes a new version
     "energy": 24,          # World Bank prices monthly, Ember/OWID/GEM a few times a year; ~25 MB, daily is fine
+    "health": 24 * 7,      # WHO data change a few times a year
     "banking": 24 * 7,     # World Bank GFDD (annual) + IMF FSI (quarterly)
 }
 
@@ -73,6 +75,7 @@ SOURCE_URLS = {
     "labour": "https://ilostat.ilo.org (SDMX API)",
     "food": "https://www.fao.org/faostat/ (bulk downloads)",
     "energy": "https://ember-energy.org + https://ourworldindata.org/energy + https://globalenergymonitor.org + https://www.worldbank.org/en/research/commodity-markets",
+    "health": "https://www.who.int/data/gho (GHO API + Global Health Estimates)",
     "banking": "https://data.worldbank.org (GFDD) + https://data.imf.org (FSI, via db.nomics.world)",
 }
 
@@ -368,6 +371,7 @@ FETCHERS = {
     "labour": lambda: labour.fetch_labour(SESSION),
     "food": lambda: food.fetch_food(SESSION, (load_cache("food") or {}).get("data")),
     "energy": lambda: energy.fetch_energy(SESSION),
+    "health": lambda: health.fetch_health(SESSION, (load_cache("health") or {}).get("data")),
     "banking": lambda: banking.fetch_banking(
         SESSION, {k: v.get("iso2") for k, v in ((load_cache("countries") or {}).get("data") or {}).items()}),
 }
@@ -933,6 +937,15 @@ def main() -> int:
         for iso, d in details.items():
             (OUT / "power" / f"{iso}.json").write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")))
         log(f"Wrote energy data for {len(details)} countries" + (f" (source errors: {en['errors']})" if en["errors"] else ""))
+
+    if src.get("health"):
+        hl = health.build_health(src["health"], countries)
+        details = hl.pop("details")
+        (OUT / "health.json").write_text(json.dumps(hl, ensure_ascii=False, separators=(",", ":")))
+        (OUT / "health").mkdir(exist_ok=True)
+        for iso, d in details.items():
+            (OUT / "health" / f"{iso}.json").write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")))
+        log(f"Wrote health data for {len(details)} countries" + (f" (source errors: {hl['errors']})" if hl["errors"] else ""))
 
     if src.get("banking"):
         cb_path = OUT / "central_banks.json"

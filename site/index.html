@@ -23,6 +23,7 @@
     <button role="tab" id="tab-labour" aria-controls="pane-labour" data-tab="labour" aria-selected="false">Labour</button>
     <button role="tab" id="tab-food" aria-controls="pane-food" data-tab="food" aria-selected="false">Food</button>
     <button role="tab" id="tab-energy" aria-controls="pane-energy" data-tab="energy" aria-selected="false">Energy</button>
+    <button role="tab" id="tab-health" aria-controls="pane-health" data-tab="health" aria-selected="false">Health</button>
     <button role="tab" id="tab-banks" aria-controls="pane-banks" data-tab="banks" aria-selected="false">Central banks</button>
     <button role="tab" id="tab-banking" aria-controls="pane-banking" data-tab="banking" aria-selected="false">Private banks</button>
   </nav>
@@ -402,6 +403,57 @@
     </section>
   </div>
 
+  <!-- ===================== Health ===================== -->
+  <div class="pane" id="pane-health" role="tabpanel" aria-labelledby="tab-health" hidden>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Health: how long people live, what they die of, and the health system</h2>
+        <span class="muted" id="hl-asof"></span>
+      </div>
+      <p class="muted intro">Pick a country to compare it with the world average: life expectancy, causes of death, doctors and hospitals,
+        who pays for care, and the main risk factors.</p>
+      <div class="filters"><select id="hl-country" aria-label="Country"></select></div>
+    </section>
+
+    <section id="hl-detail" aria-live="polite"></section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>All countries</h2><span class="muted" id="hl-count"></span></div>
+      <div class="filters">
+        <input id="hl-q" type="search" placeholder="Search country…" aria-label="Search country">
+        <select id="hl-region" aria-label="Region"><option value="">All regions</option></select>
+      </div>
+      <div class="table-scroll">
+        <table id="hl-tbl">
+          <thead><tr>
+            <th data-k="name">Country</th>
+            <th data-k="life_exp" class="num">Life expectancy</th>
+            <th data-k="hale" class="num">Healthy years</th>
+            <th data-k="infant" class="num">Infant deaths /1,000</th>
+            <th data-k="doctors" class="num">Doctors /10,000</th>
+            <th data-k="uhc" class="num">Coverage index</th>
+            <th data-k="spend_gdp" class="num">Spending % GDP</th>
+            <th data-k="spend_pc" class="num">Spending per person</th>
+            <th data-k="oop_share" class="num">Paid out of pocket</th>
+            <th data-k="obesity" class="num">Obesity</th>
+            <th data-k="top_cause">Leading cause of death</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel about">
+      <h2>How to read this tab</h2>
+      <p><strong>Healthy life expectancy</strong>: years a newborn can expect to live in full health; the gap to life expectancy is the average time lived in poor health.
+        <strong>Causes of death</strong>: WHO Global Health Estimates, share of all deaths; "chronic diseases" are non-communicable diseases such as heart disease, cancer, diabetes and lung disease.
+        <strong>Coverage index</strong>: WHO universal health coverage service index (0–100), based on 14 services such as vaccination, maternal care, and treatment of HIV, TB and hypertension.
+        <strong>Paid out of pocket</strong>: share of health spending paid directly by patients; high values mean illness can push families into poverty.</p>
+      <p class="muted">Data: <a href="https://www.who.int/data/gho" target="_blank" rel="noopener">WHO Global Health Observatory</a> and
+        <a href="https://www.who.int/data/global-health-estimates" target="_blank" rel="noopener">WHO Global Health Estimates</a>. Each figure shows its own year; WHO updates indicators at different times.</p>
+    </section>
+  </div>
+
   <!-- ===================== Central banks ===================== -->
   <div class="pane" id="pane-banks" role="tabpanel" aria-labelledby="tab-banks" hidden>
     <section class="panel">
@@ -538,5 +590,6 @@
 <script src="labour.js"></script>
 <script src="food.js"></script>
 <script src="power.js"></script>
+<script src="health.js"></script>
 </body>
 </html>

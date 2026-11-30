@@ -24,6 +24,7 @@ Every day at 06:00 UTC a GitHub Action runs `scripts/fetch_all.py`, commits the 
 | [Ember](https://ember-energy.org/data/) + [Our World in Data](https://ourworldindata.org/energy) | electricity generation and capacity by source; full energy mix; oil, gas and coal production vs use | daily check |
 | [Global Energy Monitor](https://globalenergymonitor.org/projects/global-integrated-power-tracker/) | power plants announced, in pre-construction and under construction, by country and technology | daily check |
 | [World Bank Pink Sheet](https://www.worldbank.org/en/research/commodity-markets) | monthly oil, gas and coal prices (also used as the actual oil price in the Central banks tab) | daily check |
+| [WHO Global Health Observatory](https://www.who.int/data/gho) + [Global Health Estimates](https://www.who.int/data/global-health-estimates) | life expectancy, child and maternal deaths, causes of death, doctors, nurses, beds, coverage, health spending, risk factors | weekly |
 
 If a source fails, the previous copy in `data/raw/` is used and the page shows a warning.
 
