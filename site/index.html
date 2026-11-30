@@ -27,6 +27,11 @@
     <button role="tab" id="tab-banks" aria-controls="pane-banks" data-tab="banks" aria-selected="false">Central banks</button>
     <button role="tab" id="tab-banking" aria-controls="pane-banking" data-tab="banking" aria-selected="false">Private banks</button>
     <button role="tab" id="tab-debt" aria-controls="pane-debt" data-tab="debt" aria-selected="false">Debt &amp; capital flows</button>
+    <button role="tab" id="tab-costs" aria-controls="pane-costs" data-tab="costs" aria-selected="false">Costs of life</button>
+    <button role="tab" id="tab-mood" aria-controls="pane-mood" data-tab="mood" aria-selected="false">Anger vs reality</button>
+    <button role="tab" id="tab-education" aria-controls="pane-education" data-tab="education" aria-selected="false">Education</button>
+    <button role="tab" id="tab-happiness" aria-controls="pane-happiness" data-tab="happiness" aria-selected="false">Happiness</button>
+    <button role="tab" id="tab-unhappiness" aria-controls="pane-unhappiness" data-tab="unhappiness" aria-selected="false">Unhappiness</button>
   </nav>
 
   <!-- ===================== Elections ===================== -->
@@ -625,6 +630,121 @@
     </section>
   </div>
 
+  <!-- ===================== Costs of life: insurance, accidents and having a baby ===================== -->
+  <div class="pane" id="pane-costs" role="tabpanel" aria-labelledby="tab-costs" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>Costs of life: insurance, accidents and having a baby</h2><span class="muted">22 largest economies · click a country · click a column to sort</span></div>
+      <p class="muted intro">What people spend on insurance and on health bills from their own pocket, the injuries most likely to kill them, and what it costs to have and raise a small child.</p>
+      <div class="table-scroll so-table" id="so-costs-table"></div>
+      <p class="caption">Insurance spend counts all gross premiums (life plus non-life, including private health insurance where it exists), divided by population. Childcare: a couple with two toddlers, both on the average wage.</p>
+    </section>
+    <section class="panel" id="so-costs-detail" aria-live="polite"></section>
+
+    <section class="panel about">
+      <h2>How it is measured, and who measures it</h2>
+      <div class="how-grid">
+        <div><h3>Insurance</h3><p><strong>OECD Global Insurance Statistics</strong>, reported by national insurance supervisors. <em>Density</em> = gross premiums written per person (US$); <em>penetration</em> = premiums as % of GDP. The US figure is high partly because private health insurance is counted as insurance there, while in Europe health is mostly paid through taxes and social contributions.</p></div>
+        <div><h3>Health bills</h3><p>From the Health tab (<strong>WHO Global Health Expenditure Database</strong>): total health spending per person and the share paid directly by patients (out of pocket). Their product is what a typical person pays themselves each year.</p></div>
+        <div><h3>Accidents and injuries</h3><p><strong>WHO Global Health Estimates</strong>: deaths by cause for every country, built from death registrations, hospital and police data, and statistical models where registration is incomplete. Rates are per 100,000 people (not age-standardised). Self-harm, violence and war are shown separately from accidents.</p></div>
+        <div><h3>Cost of road crashes</h3><p>An estimate, not an official figure: road deaths × a value per life of 70 times income per person (the "value of a statistical life" rule of thumb used by the World Bank and iRAP), as % of GDP. Injuries, disability and damage roughly double the total in most studies.</p></div>
+        <div><h3>Having a baby</h3><p>Childcare: <strong>OECD tax-benefit model</strong>, full-time centre-based care for two children aged 2 and 3, after childcare benefits and tax credits, as % of the family's net income. Maternity leave: <strong>World Bank Women, Business and the Law</strong> (2019). Birth costs in the US: <strong>Peterson-KFF Health System Tracker</strong> (2025, employer insurance). Most other countries here cover birth through public health systems; the out-of-pocket share shows how much patients pay in general.</p></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===================== Anger vs reality: are people angrier than their country's situation explains? ===================== -->
+  <div class="pane" id="pane-mood" role="tabpanel" aria-labelledby="tab-mood" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>Anger vs reality: are people angrier than their country's situation explains?</h2><span class="muted">22 largest economies · click a country · click a column to sort</span></div>
+      <p class="muted intro">Distrust in the national government compared with what you would expect from the country's income, jobs, inflation and corruption. A positive gap means people are angrier than the numbers suggest; a negative one, calmer.</p>
+      <div class="table-scroll so-table" id="so-mood-table"></div>
+      <p class="caption">Misery index = unemployment rate + inflation (Arthur Okun). Governance scores: World Bank Worldwide Governance Indicators, from about −2.5 (worst) to +2.5 (best).</p>
+    </section>
+    <section class="panel" id="so-mood-detail" aria-live="polite"></section>
+    <section class="panel">
+      <div class="panel-head"><h2>Actual vs expected distrust</h2><div class="legend"><span><span class="sw" style="background:var(--k-leg)"></span>Angrier than expected</span><span><span class="sw" style="background:var(--k-pres)"></span>Calmer than expected</span><span><span class="sw" style="background:var(--k-other)"></span>Other countries</span></div></div>
+      <div class="chart" id="so-mood-scatter"></div>
+    </section>
+    <section class="panel about">
+      <h2>How it is measured, and who measures it</h2>
+      <p><strong>Distrust</strong>: the <strong>Wellcome Global Monitor 2020</strong>, run by Gallup as part of its World Poll (about 119,000 people in 113 countries, interviewed by phone or in person), asked "How much do you trust the national government in this country: a lot, some, not much, or not at all?". Distrust here = "not much" + "not at all". It was asked during the pandemic, which raised trust in some countries.</p>
+      <p><strong>Expected distrust</strong>: a simple regression across all ~100 surveyed countries of distrust on income per person (log, PPP), unemployment, inflation and the World Bank's control-of-corruption score. The gap is the difference between what people say and what the model predicts. These four outcomes explain only a small part of the differences (the R² is shown under each country), so a large gap is a prompt to look for other causes (polarisation, inequality, scandals, media, or limits on free speech), not a verdict.</p>
+      <p class="muted">Other ways anger is measured, not included because no free, comparable, current data exists: protest counts (ACLED, GDELT news), the Edelman Trust Barometer, Ipsos "country is on the wrong track" polls, the OECD Trust Survey (OECD members only), and swings against incumbents in elections (see the Elections tab).</p>
+    </section>
+  </div>
+
+  <!-- ===================== Education: how much countries invest, and how much children learn ===================== -->
+  <div class="pane" id="pane-education" role="tabpanel" aria-labelledby="tab-education" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>Education: how much countries invest, and how much children learn</h2><span class="muted">22 largest economies · click a country · click a column to sort</span></div>
+      <p class="muted intro">Years in school are not the same as learning. The World Bank's learning-adjusted years show how many years of school a child gets once you account for how much they actually learn.</p>
+      <div class="table-scroll so-table" id="so-education-table"></div>
+      <p class="caption">Harmonised test scores put PISA, TIMSS, PIRLS and regional tests on one scale: 625 = advanced, 300 = minimum.</p>
+    </section>
+    <section class="panel" id="so-education-detail" aria-live="polite"></section>
+    <section class="panel">
+      <div class="panel-head"><h2>Years in school vs years of real learning</h2><div class="legend"><span><span class="sw" style="background:var(--conc5)"></span>Expected years of school</span><span><span class="sw" style="background:var(--conc3)"></span>Learning-adjusted years</span></div></div>
+      <div id="so-edu-gap"></div>
+      <p class="caption">A child expected to stay 13 years in school but who learns as much as in 10 years of top-performing systems "loses" 3 years. World Bank Human Capital Index 2020.</p>
+    </section>
+    <section class="panel about">
+      <h2>How it is measured, and who measures it</h2>
+      <div class="how-grid">
+        <div><h3>Spending, enrolment, teachers</h3><p><strong>UNESCO Institute for Statistics</strong>, from ministries of education, via the World Bank. Spending is public (government) only; private tuition is not included.</p></div>
+        <div><h3>Learning</h3><p><strong>World Bank Human Capital Index</strong> (2020): expected years of school from enrolment rates; harmonised test scores converting international assessments (OECD <strong>PISA</strong>, IEA <strong>TIMSS</strong> and <strong>PIRLS</strong>, regional tests) to one scale; learning-adjusted years = expected years × score ÷ 625.</p></div>
+        <div><h3>Learning poverty</h3><p>World Bank and UNESCO: share of 10-year-olds who cannot read and understand a simple text, combining test results with out-of-school children.</p></div>
+        <div><h3>Adults and youth</h3><p>Years of schooling of adults: Barro-Lee and Wittgenstein Centre estimates via Our World in Data. Degrees: national labour-force surveys via UNESCO. Young people neither in employment, education nor training (NEET): <strong>ILO</strong>.</p></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===================== Happiness: who is happiest, and how it is measured ===================== -->
+  <div class="pane" id="pane-happiness" role="tabpanel" aria-labelledby="tab-happiness" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>Happiness: who is happiest, and how it is measured</h2><span class="muted">22 largest economies · click a country · click a column to sort</span></div>
+      <p class="muted intro">Two different questions: the World Happiness Report asks people to rate their life as a whole (0–10); the World Values Survey asks whether they feel happy. They often rank countries differently.</p>
+      <div class="table-scroll so-table" id="so-happiness-table"></div>
+      <p class="caption">Ranks are out of all countries in the World Happiness Report 2026 (three-year average of survey years 2023–2025).</p>
+    </section>
+    <section class="panel" id="so-happiness-detail" aria-live="polite"></section>
+    <section class="panel">
+      <div class="panel-head"><h2>What makes up each country's score</h2></div>
+      <div class="legend" id="so-hap-legend"></div>
+      <div id="so-hap-stack" class="stack-list"></div>
+      <p class="caption">Each bar is the life-evaluation score split into the parts explained by six factors, plus a common baseline and the part no factor explains. Bars are drawn on a 0–10 scale.</p>
+    </section>
+    <section class="panel about">
+      <h2>How it is measured, and who measures it</h2>
+      <div class="how-grid">
+        <div><h3>The question (Cantril ladder)</h3><p>"Please imagine a ladder, with steps numbered from 0 at the bottom to 10 at the top. The top of the ladder represents the best possible life for you and the bottom the worst possible life. On which step would you say you personally feel you stand at this time?" This is a <em>life evaluation</em>, not a mood.</p></div>
+        <div><h3>Who asks it</h3><p><strong>Gallup World Poll</strong>: about 1,000 adults (15+) per country each year, nationally representative, by phone or face to face. The <strong>World Happiness Report</strong> is published by the Wellbeing Research Centre at the University of Oxford with Gallup and the UN Sustainable Development Solutions Network; rankings use a three-year average, and the whiskers show the 95% confidence range.</p></div>
+        <div><h3>What explains it</h3><p>The report regresses the ladder on six factors across countries: income (log GDP per person), social support ("If you were in trouble, do you have relatives or friends you can count on?"), healthy life expectancy (WHO), freedom to make life choices, generosity (donating, net of income) and perceived corruption. "Dystopia" is an imaginary country with the world's lowest value on every factor; the baseline + unexplained part is what is left.</p></div>
+        <div><h3>Feeling happy (World Values Survey)</h3><p>"Taking all things together, would you say you are very happy, rather happy, not very happy or not at all happy?" Face-to-face interviews with about 1,200+ people per country, in waves every ~5 years (latest wave 2017–2022), run by the <strong>World Values Survey Association</strong>. Others: OECD How's Life (national statistics offices), the Ipsos Happiness Index (online panels).</p></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===================== Unhappiness: signs of distress, and who measures them ===================== -->
+  <div class="pane" id="pane-unhappiness" role="tabpanel" aria-labelledby="tab-unhappiness" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>Unhappiness: signs of distress, and who measures them</h2><span class="muted">22 largest economies · click a country · click a column to sort</span></div>
+      <p class="muted intro">Unhappiness is not just low happiness. These measures capture people who say they are unhappy, the most extreme sign of distress (suicide), violence, economic pain and anger at government.</p>
+      <div class="table-scroll so-table" id="so-unhappiness-table"></div>
+      <p class="caption">Suicide rates are age-standardised so countries with older or younger populations can be compared.</p>
+    </section>
+    <section class="panel" id="so-unhappiness-detail" aria-live="polite"></section>
+
+    <section class="panel about">
+      <h2>How it is measured, and who measures it</h2>
+      <div class="how-grid">
+        <div><h3>Saying you are unhappy</h3><p><strong>World Values Survey</strong>: share answering "not very happy" or "not at all happy" (same question as on the Happiness tab).</p></div>
+        <div><h3>Suicide</h3><p><strong>WHO Global Health Estimates</strong>, age-standardised deaths per 100,000, from death registrations corrected for under-reporting, and models where registration is weak. Stigma and legal penalties mean the true number is often higher.</p></div>
+        <div><h3>Violence and economic pain</h3><p>Homicides: <strong>UNODC</strong> via the World Bank. Misery index: unemployment + inflation, proposed by economist Arthur Okun in the 1970s (ILO and IMF data via the World Bank). Distrust: Wellcome Global Monitor 2020 (Gallup), see the Anger tab.</p></div>
+        <div><h3>What is measured but not shown here</h3><p><strong>Gallup's Negative Experience Index</strong> asks whether yesterday you felt physical pain, worry, sadness, stress or anger; country results are sold by subscription (headline findings are in Gallup's Global Emotions report). <strong>Depression and anxiety rates</strong> come from IHME's Global Burden of Disease, whose licence does not allow republishing; WHO estimates about 5% of adults live with depression worldwide. The World Happiness Report also tracks "negative affect" (worry, sadness, anger) from the same Gallup data.</p></div>
+      </div>
+    </section>
+  </div>
+
   <div class="tip" id="tip" hidden></div>
   <footer class="foot" id="foot"></footer>
 </div>
@@ -643,6 +763,7 @@
 <script src="banks.js"></script>
 <script src="banking.js"></script>
 <script src="debt.js"></script>
+<script src="society.js"></script>
 <script src="tabs.js"></script>
 <script src="trade.js"></script>
 <script src="labour.js"></script>

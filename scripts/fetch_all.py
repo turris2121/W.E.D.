@@ -28,6 +28,7 @@ import health  # scripts/health.py (WHO outcomes, causes of death, health system
 import alerts  # scripts/alerts.py (daily Telegram alerts: debt, interest, premium, reserves, currency)
 import banking  # scripts/banking.py (private banks: structure, deposit insurance, run-risk lights)
 import debt  # scripts/debt.py (government debt, r - g, yields, balance of payments, reserves)
+import society  # scripts/society.py (costs of life, mood vs reality, education, happiness, unhappiness)
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -59,6 +60,7 @@ MAX_AGE_HOURS = {
     "health": 24 * 7,      # WHO data change a few times a year
     "banking": 24 * 7,     # World Bank GFDD (annual) + IMF FSI (quarterly)
     "debt": 24,            # IMF DataMapper (twice a year) + OECD monthly yields
+    "society": 24 * 7,     # WHR, OWID, WHO GHE, World Bank, OECD: annual data
 }
 
 SOURCE_URLS = {
@@ -81,6 +83,7 @@ SOURCE_URLS = {
     "health": "https://www.who.int/data/gho (GHO API + Global Health Estimates)",
     "banking": "https://data.worldbank.org (GFDD) + https://data.imf.org (FSI, via db.nomics.world)",
     "debt": "https://www.imf.org/external/datamapper + https://data-explorer.oecd.org + https://data.worldbank.org",
+    "society": "https://worldhappiness.report + https://ourworldindata.org + https://www.who.int/data/global-health-estimates + https://data.worldbank.org + https://data-explorer.oecd.org",
 }
 
 # Wikidata items that have no ISO3 code (P298) but should be matched.
@@ -379,6 +382,7 @@ FETCHERS = {
     "banking": lambda: banking.fetch_banking(
         SESSION, {k: v.get("iso2") for k, v in ((load_cache("countries") or {}).get("data") or {}).items()}),
     "debt": lambda: debt.fetch_debt(SESSION),
+    "society": lambda: society.fetch_society(SESSION),
 }
 
 
@@ -963,6 +967,12 @@ def main() -> int:
         dbt = debt.build_debt(src["debt"], countries, src.get("macro"))
         (OUT / "debt.json").write_text(json.dumps(dbt, ensure_ascii=False, separators=(",", ":")))
         log(f"Wrote debt data for {len(dbt['countries'])} countries")
+
+    if src.get("society"):
+        hp = OUT / "health.json"
+        soc = society.build_society(src["society"], countries, json.loads(hp.read_text()) if hp.exists() else None)
+        (OUT / "society.json").write_text(json.dumps(soc, ensure_ascii=False, separators=(",", ":")))
+        log(f"Wrote society data for {len(soc['countries'])} countries" + (f" (source errors: {list(soc['errors'])})" if soc["errors"] else ""))
 
     log(f"\nWrote {len(countries)} countries to {OUT / 'countries.json'}")
     log("Coverage (% of countries with field):")

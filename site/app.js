@@ -90,6 +90,7 @@ async function load() {
   if (typeof initFood === "function") initFood();
   if (typeof initBanking === "function") initBanking();
   if (typeof initDebt === "function") initDebt();
+  if (typeof initSociety === "function") initSociety();
   if (typeof initPower === "function") initPower();
   if (typeof initHealth === "function") initHealth();
 }
