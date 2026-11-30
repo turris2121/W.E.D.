@@ -78,6 +78,8 @@ SOURCE_URLS = {
 
 # Wikidata items that have no ISO3 code (P298) but should be matched.
 QID_TO_ISO3 = {"Q1246": "XKX", "Q865": "TWN", "Q219060": "PSE", "Q756617": "DNK"}
+ISO_NUM_FALLBACK = {"DNK": "208"}  # ISO 3166-1 numeric, used by FAO and the world map
+NAME_FIX = {"DNK": "Denmark"}
 
 NOW = dt.datetime.now(dt.timezone.utc)
 TODAY = NOW.date().isoformat()
@@ -176,6 +178,11 @@ def fetch_countries():
         if not c.get("iso2") and w.get("iso2Code"):
             c["iso2"] = w["iso2Code"]
     for iso3, c in out.items():
+        # Gaps in Wikidata: Denmark is stored as "Kingdom of Denmark" without a numeric ISO code,
+        # which FAO data and the world map need.
+        if not c.get("iso_num") and iso3 in ISO_NUM_FALLBACK:
+            c["iso_num"] = ISO_NUM_FALLBACK[iso3]
+        c["name"] = NAME_FIX.get(iso3, c["name"])
         c["flag"] = flag_emoji(c.get("iso2"))
         if not c.get("region"):
             c["region"] = first(c["continents"])
