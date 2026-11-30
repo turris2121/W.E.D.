@@ -34,6 +34,8 @@ import production  # scripts/production.py (value added by sector, GDP by spendi
 import supply  # scripts/supply.py (supply-chain pressure, chokepoints, import dependence)
 import materials  # scripts/materials.py (who produces critical minerals and rare farm products)
 import earnings  # scripts/earnings.py (earnings calendar, record and lean for the 50 largest US companies)
+import taxes  # scripts/taxes.py (tax revenue and structure, top rates, wealth taxes)
+import crypto  # scripts/crypto.py (30 largest crypto-assets, Fear & Greed)
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -71,6 +73,8 @@ MAX_AGE_HOURS = {
     "supply": 24 * 7,      # NY Fed GSCPI (monthly) + IMF PortWatch (daily, throttled: many small requests)
     "materials": 24 * 30,  # USGS/BGS via OWID (annual) + FAOSTAT crops (annual, ~35 MB zip)
     "earnings": 20,        # daily: Finnhub calendar/estimates + the daily price log (~250 calls, ~5 min)
+    "taxes": 24 * 30,      # OECD Revenue Statistics (annual) + top income tax rates
+    "crypto": 20,          # daily: CoinGecko markets + 10 price histories + Fear & Greed
 }
 
 SOURCE_URLS = {
@@ -99,6 +103,8 @@ SOURCE_URLS = {
     "supply": "https://www.newyorkfed.org/research/policy/gscpi + https://portwatch.imf.org",
     "materials": "https://ourworldindata.org/metals-minerals (USGS, BGS) + https://www.fao.org/faostat/",
     "earnings": "https://finnhub.io",
+    "taxes": "https://data-explorer.oecd.org (Revenue Statistics, Taxing Wages)",
+    "crypto": "https://www.coingecko.com + https://alternative.me/crypto/fear-and-greed-index/",
 }
 
 # Wikidata items that have no ISO3 code (P298) but should be matched.
@@ -402,6 +408,9 @@ FETCHERS = {
         json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [], fiscal.N + 3)),
     "supply": lambda: supply.fetch_supply(SESSION),
     "earnings": lambda: earnings.fetch_earnings(SESSION, (load_cache("earnings") or {}).get("data")),
+    "taxes": lambda: taxes.fetch_taxes(SESSION, taxes.top_economies(
+        json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [], taxes.N)),
+    "crypto": lambda: crypto.fetch_crypto(SESSION),
     "materials": lambda: materials.fetch_materials(SESSION, json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else []),
     "production": lambda: production.fetch_production(SESSION, production.top_economies(
         json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [], production.N + 3)),
@@ -1020,6 +1029,16 @@ def main() -> int:
         ern = earnings.build_earnings(src["earnings"])
         (OUT / "earnings.json").write_text(json.dumps(ern, ensure_ascii=False, separators=(",", ":")))
         log(f"Wrote earnings data for {len(ern['companies'])} companies ({len(ern['upcoming'])} with a date)")
+
+    if src.get("taxes"):
+        txs = taxes.build_taxes(src["taxes"], countries, src.get("fiscal"))
+        (OUT / "taxes.json").write_text(json.dumps(txs, ensure_ascii=False, separators=(",", ":")))
+        log(f"Wrote tax data for {len(txs['countries'])} economies")
+
+    if src.get("crypto"):
+        cry = crypto.build_crypto(src["crypto"])
+        (OUT / "crypto.json").write_text(json.dumps(cry, ensure_ascii=False, separators=(",", ":")))
+        log(f"Wrote crypto data for {len(cry['coins'])} assets")
 
     log(f"\nWrote {len(countries)} countries to {OUT / 'countries.json'}")
     log("Coverage (% of countries with field):")

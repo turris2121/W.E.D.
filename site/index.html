@@ -37,6 +37,8 @@
     <button role="tab" id="tab-supply" aria-controls="pane-supply" data-tab="supply" aria-selected="false">Supply chains</button>
     <button role="tab" id="tab-materials" aria-controls="pane-materials" data-tab="materials" aria-selected="false">Key materials</button>
     <button role="tab" id="tab-earnings" aria-controls="pane-earnings" data-tab="earnings" aria-selected="false">Company earnings</button>
+    <button role="tab" id="tab-taxes" aria-controls="pane-taxes" data-tab="taxes" aria-selected="false">Taxes</button>
+    <button role="tab" id="tab-crypto" aria-controls="pane-crypto" data-tab="crypto" aria-selected="false">Crypto</button>
   </nav>
 
   <!-- ===================== Elections ===================== -->
@@ -765,6 +767,59 @@
     </section>
   </div>
 
+  <!-- ===================== Taxes ===================== -->
+  <div class="pane" id="pane-taxes" role="tabpanel" aria-labelledby="tab-taxes" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>Taxes in the 25 largest economies</h2><span class="muted">OECD Revenue Statistics · click a country · click a column to sort</span></div>
+      <p class="muted intro">How much each country collects in taxes, from whom, and how much comes from wealth and inheritance. All levels of government, as % of GDP. India, Russia and Saudi Arabia are not covered by the OECD dataset.</p>
+      <div class="table-scroll so-table" id="tx-table"></div>
+    </section>
+    <section class="panel" id="tx-detail" aria-live="polite"></section>
+    <section class="panel">
+      <h2>The EU's new rules on where Europeans keep their money</h2>
+      <div class="how-grid">
+        <div><h3>Banks need an EU branch (CRD VI, from 11 January 2027)</h3><p>The Capital Requirements Directive (EU) 2024/1619 says a bank from outside the EU may take deposits from, lend to or give guarantees to people living in the EU only through a licensed <strong>branch inside the EU</strong>. The obligation is on the bank, not the saver: owning an account abroad stays legal. Contracts signed before 11 July 2026 are grandfathered, clients who approach a foreign bank entirely on their own initiative are exempt, and investment services (brokerage, portfolios) are not covered.</p></div>
+        <div><h3>How it is enforced</h3><p>National supervisors license the branches and can fine or stop banks that serve EU residents without one; banks enforce it through where a customer lives (their address and tax residence), so a US citizen living in Spain counts as an EU resident. Swiss, UK and US private banks are expected either to open or expand EU subsidiaries and branches or to stop taking new EU clients.</p></div>
+        <div><h3>Will it reduce the circulation of money?</h3><p>Probably little. The rule's aim is supervision (who protects EU depositors if a foreign bank fails), not taxes: tax authorities already receive foreign account data automatically from more than 100 jurisdictions under the OECD <strong>Common Reporting Standard</strong> (exchanges since 2017). Money still moves freely within the EU and to EU branches of foreign banks, and investment accounts abroad are untouched. The main effects are higher costs and fewer choices for wealthy clients and expatriates, and more business for banks that have EU licences.</p></div>
+        <div><h3>Is crypto the way around it?</h3><p>Not legally. Since the end of 2024 crypto firms serving Europeans need an EU licence under <strong>MiCA</strong> (with transition periods); since 1 January 2026 those firms report their clients' holdings and transactions to tax authorities under <strong>DAC8</strong>; and from July 2027 the <strong>Anti-Money Laundering Regulation</strong> bans anonymous accounts and privacy coins (like Monero and Zcash) at regulated providers and caps cash payments at €10,000. Self-held wallets remain legal, but turning crypto back into euros goes through these regulated exchanges.</p></div>
+      </div>
+      <p class="muted small">Sources: Directive (EU) 2024/1619 (CRD VI), Regulation (EU) 2024/1624 (AMLR), Directive (EU) 2023/2226 (DAC8), Regulation (EU) 2023/1114 (MiCA), OECD Common Reporting Standard. This is a summary, not legal or tax advice.</p>
+    </section>
+    <section class="panel about">
+      <h2>How it is measured, and who measures it</h2>
+      <div class="how-grid">
+        <div><h3>Tax revenue</h3><p><strong>OECD Global Revenue Statistics</strong>: taxes actually collected by all levels of government (national, regional, local, social security), classified the same way for every country, as % of GDP. The latest year is usually two years back. Social security contributions count as taxes.</p></div>
+        <div><h3>Rates</h3><p>Top statutory personal income tax rate, including regional and local surcharges: <strong>OECD Taxing Wages</strong> (members only). Corporate rate: <strong>OECD Corporate Tax Statistics</strong>, combined central and sub-national.</p></div>
+        <div><h3>Taxes on the wealthy</h3><p>Recurrent net-wealth taxes, inheritance and gift taxes and taxes on financial transactions, from the same revenue statistics: what is really collected, not what the law says. A wealth tax that raises little (many exemptions, or the wealthy moving) shows as close to zero.</p></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===================== Crypto ===================== -->
+  <div class="pane" id="pane-crypto" role="tabpanel" aria-labelledby="tab-crypto" hidden>
+    <section class="kpis" id="cr-kpis" aria-label="Crypto market summary"></section>
+    <section class="panel">
+      <div class="panel-head"><h2>The 30 largest crypto-assets</h2><span class="muted">CoinGecko · updated daily · click a column to sort · click a coin with a chart</span></div>
+      <p class="muted intro">Ranked by market value (price × coins in circulation). Wrapped and staked copies of other coins are left out. Stablecoins track the US dollar; privacy coins hide who pays whom.</p>
+      <div class="table-scroll so-table" id="cr-table"></div>
+    </section>
+    <section class="panel">
+      <div class="two">
+        <div><h3 id="cr-chart-title"></h3><div class="chart" id="cr-chart"></div></div>
+        <div><h3>Mood of the market: Fear &amp; Greed index, last year</h3><div class="chart" id="cr-fng"></div></div>
+      </div>
+    </section>
+    <section class="panel about">
+      <h2>How it is measured, and the rules in Europe</h2>
+      <div class="how-grid">
+        <div><h3>Prices and market value</h3><p><strong>CoinGecko</strong> aggregates trades from hundreds of exchanges into one price per asset; market value = price × circulating supply. Volatility = the annualised standard deviation of daily price changes over a year (shares of large companies are typically 20–40%).</p></div>
+        <div><h3>Fear &amp; Greed</h3><p><strong>Alternative.me</strong> combines volatility, trading volume, social-media activity, Bitcoin's dominance and search trends into one score from 0 (extreme fear) to 100 (extreme greed).</p></div>
+        <div><h3>EU rules</h3><p><strong>MiCA</strong> licenses crypto firms and stablecoin issuers (only authorised stablecoins can be offered to Europeans). <strong>DAC8</strong> makes exchanges report users' holdings and trades to tax authorities from 2026. The <strong>AMLR</strong> bans anonymous crypto accounts and privacy coins at regulated providers from July 2027.</p></div>
+        <div><h3>Not investment advice</h3><p>Crypto prices can fall more than 50% in a few months, as Bitcoin did after its October 2025 record. The figures describe the market; they say nothing about where it goes next.</p></div>
+      </div>
+    </section>
+  </div>
+
   <!-- ===================== Costs of life: insurance, accidents and having a baby ===================== -->
   <div class="pane" id="pane-costs" role="tabpanel" aria-labelledby="tab-costs" hidden>
     <section class="panel">
@@ -904,6 +959,8 @@
 <script src="supply.js"></script>
 <script src="materials.js"></script>
 <script src="earnings.js"></script>
+<script src="taxes.js"></script>
+<script src="crypto.js"></script>
 <script src="tabs.js"></script>
 <script src="trade.js"></script>
 <script src="labour.js"></script>

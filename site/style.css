@@ -710,3 +710,11 @@ td .sw, .pw-pipe-l .sw { display: inline-block; width: 10px; height: 10px; borde
 .reasons li { padding-left: 2px; color: var(--text-2); }
 .reasons li span[aria-hidden] { font-size: 11px; margin-right: 4px; }
 .reasons .r-up span[aria-hidden] { color: var(--pos); } .reasons .r-down span[aria-hidden] { color: var(--neg); }
+
+/* ---------- Taxes + Crypto ---------- */
+#tx-table tr.on, #cr-table tr.on { background: var(--surface-2); }
+.cr-ic { width: 18px; height: 18px; border-radius: 50%; vertical-align: -4px; margin-right: 6px; }
+#cr-table tr.nohist { cursor: default; }
+.badge.cr-stablecoin { border-color: var(--k-ref); }
+.badge.cr-privacy-coin { border-color: var(--st-concern, var(--neg)); }
+.badge.cr-gold-token { border-color: var(--k-leg); }
