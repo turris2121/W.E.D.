@@ -39,7 +39,7 @@ function renderErList() {
         <td>${n ? `${esc(fmtDate(n.date))} <span class="muted">${esc(ER_HOUR[n.hour] ? (n.hour === "bmo" ? "pre" : n.hour === "amc" ? "post" : "") : "")}</span>` : na}</td>
         <td><strong>${esc(c.symbol)}</strong> <span class="muted">${esc(c.name || "")}</span></td>
         <td class="sys">${esc(c.industry || "")}</td>
-        <td class="num">${n ? erN(n.epsEstimate) : na}</td>
+        <td class="num">${n ? erN(n.epsEstimate) : na}${c.estimate_flag ? ' <span class="er-flag" title="Estimate looks out of line with recent results">⚠</span>' : ""}</td>
         <td class="num">${c.eps_growth_expected == null ? na : (c.eps_growth_expected > 0 ? "+" : "") + c.eps_growth_expected.toFixed(0) + "%"}</td>
         <td class="num">${n ? erUsdB(n.revenueEstimate) : na}</td>
         <td class="num">${c.n_reports ? `${c.n_beat}/${c.n_reports}` : na}</td>
@@ -67,6 +67,7 @@ function renderErDetail() {
       <div><span class="l">Analysts</span><span class="v">${c.bull_now != null ? c.bull_now + "% buy" : na} <span class="muted">${rec ? `${(rec.strongBuy || 0) + (rec.buy || 0)} buy · ${rec.hold || 0} hold · ${(rec.sell || 0) + (rec.strongSell || 0)} sell` : ""}</span></span></div>
       <div><span class="l">Valuation</span><span class="v">P/E ${erN(m.peTTM, 0)} <span class="muted">beta ${erN(m.beta)}</span></span></div>
     </div>
+    ${c.estimate_flag ? `<p class="warn-note-inline">⚠ ${esc(c.estimate_flag)}</p>` : ""}
     <div class="two">
       <div><h3>Which way the stock might move: <span class="${l[2]}">${l[0]} ${l[1]}</span></h3>
         <ul class="reasons">${c.reasons.map((r) => `<li class="r-${r.dir}"><span aria-hidden="true">${r.dir === "up" ? "▲" : r.dir === "down" ? "▼" : "•"}</span> ${esc(r.text)}</li>`).join("") || "<li>Not enough information yet.</li>"}</ul>

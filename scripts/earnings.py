@@ -164,7 +164,20 @@ def build_earnings(raw: dict | None) -> dict:
         year_ago = None
         if nxt:
             year_ago = next((e for e in past if e.get("quarter") == nxt.get("quarter") and e.get("year") == (nxt.get("year") or 0) - 1), None)
-        eps_growth = _pct(nxt.get("epsEstimate"), year_ago.get("epsActual")) if nxt and year_ago and (year_ago.get("epsActual") or 0) > 0 else None
+        base = year_ago.get("epsActual") if year_ago else None
+        if base is None and len(beats) >= 4:
+            base = beats[3].get("actual")  # 4 quarters before the upcoming report = same quarter a year earlier
+        # sanity check: an estimate far from the company's typical recent results is probably a data error
+        acts = sorted(abs(e["actual"]) for e in beats[:4] if e.get("actual") is not None)
+        typical = (acts[len(acts) // 2] + acts[(len(acts) - 1) // 2]) / 2 if acts else None
+        est = nxt.get("epsEstimate") if nxt else None
+        est_flag = None
+        if est is not None and typical and typical > 0.05:
+            ratio = abs(est) / typical
+            if ratio > 3 or ratio < 1 / 3:
+                est_flag = (f"The EPS estimate (${est:.2f}) is {ratio:.1f}× the company's typical recent quarter "
+                            f"(${typical:.2f}); it may be a data error or reflect a one-off, so it is not used in the lean.")
+        eps_growth = _pct(est, base) if est is not None and base and base > 0 and not est_flag else None
         rec = r.get("recommendation", [])
         def bull(x):
             tot = sum(x.get(k, 0) for k in ("strongBuy", "buy", "hold", "sell", "strongSell"))
@@ -206,7 +219,7 @@ def build_earnings(raw: dict | None) -> dict:
         out.append({
             "symbol": s, "name": p.get("name"), "industry": p.get("industry"), "mcap": p.get("mcap"), "logo": p.get("logo"),
             "next": nxt, "days_to": (dt.date.fromisoformat(nxt["date"]) - dt.date.fromisoformat(today)).days if nxt else None,
-            "eps_growth_expected": eps_growth, "surprises": beats[:8], "n_beat": n_beat, "n_reports": len(beats),
+            "eps_growth_expected": eps_growth, "estimate_flag": est_flag, "surprises": beats[:8], "n_beat": n_beat, "n_reports": len(beats),
             "avg_surprise": avg_surprise, "p_beat": p_beat, "bull_now": bull_now, "bull_then": bull_then,
             "recommendation": rec[:1], "metric": m, "quote": r.get("quote", {}), "reactions": reactions,
             "lean": lean, "reasons": [{"dir": d, "text": t} for d, t in reasons],

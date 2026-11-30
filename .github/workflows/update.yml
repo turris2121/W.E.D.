@@ -53,7 +53,15 @@ jobs:
             echo "No data changes"
           else
             git commit -m "Update data $(date -u +%F)"
-            git push
+            # Someone may have pushed while this run was fetching: replay this data commit on top
+            # (keeping this run's freshly generated files on conflict) and retry a few times.
+            ok=0
+            for i in 1 2 3 4; do
+              if git pull --rebase -X theirs origin main && git push; then ok=1; break; fi
+              git rebase --abort 2>/dev/null || true
+              echo "Push attempt $i failed, retrying"; sleep $((i * 15))
+            done
+            [ "$ok" = 1 ] || { echo "Could not push the data commit after 4 attempts"; exit 1; }
           fi
 
       - uses: actions/configure-pages@v5

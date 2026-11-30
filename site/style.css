@@ -718,3 +718,5 @@ td .sw, .pw-pipe-l .sw { display: inline-block; width: 10px; height: 10px; borde
 .badge.cr-stablecoin { border-color: var(--k-ref); }
 .badge.cr-privacy-coin { border-color: var(--st-concern, var(--neg)); }
 .badge.cr-gold-token { border-color: var(--k-leg); }
+.er-flag { color: var(--warn); cursor: help; }
+.warn-note-inline { color: var(--warn); border: 1px solid var(--warn); border-radius: 8px; padding: 8px 10px; margin: 0 0 12px; }
