@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-30T00:36:23+00:00",
+  "generated_at": "2026-11-30T01:00:36+00:00",
   "count": 197,
   "sources": {
     "countries": {
@@ -9,22 +9,22 @@
     },
     "worldbank": {
       "url": "https://data.worldbank.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-11-30T00:36:23+00:00"
     },
     "fx": {
       "url": "https://www.exchangerate-api.com (open.er-api.com)",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-11-30T00:36:23+00:00"
     },
     "politics": {
       "url": "https://www.wikidata.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-11-30T00:36:23+00:00"
     },
     "elections": {
       "url": "https://www.wikidata.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-11-30T00:36:23+00:00"
     },
     "ipu": {
@@ -34,17 +34,17 @@
     },
     "bis": {
       "url": "https://data.bis.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-11-30T00:36:23+00:00"
     },
     "macro": {
       "url": "https://data-explorer.oecd.org + https://db.nomics.world (IMF WEO, EIA STEO) + https://data.worldbank.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-11-30T00:36:23+00:00"
     },
     "trade": {
       "url": "https://comtradeplus.un.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-11-30T00:36:23+00:00"
     },
     "tariffs": {
@@ -54,7 +54,7 @@
     },
     "us_customs": {
       "url": "https://fiscaldata.treasury.gov + https://comtradeplus.un.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-11-30T00:36:23+00:00"
     },
     "services": {
@@ -64,8 +64,8 @@
     },
     "census": {
       "url": "https://www.census.gov/foreign-trade",
-      "status": "error",
-      "error": "Census: Census rejected CENSUS_KEY (invalid or not yet activated from the sign-up email)"
+      "status": "ok",
+      "fetched_at": "2026-11-30T01:00:36+00:00"
     },
     "labour": {
       "url": "https://ilostat.ilo.org (SDMX API)",
@@ -80,7 +80,7 @@
     "energy": {
       "url": "https://ember-energy.org + https://ourworldindata.org/energy + https://globalenergymonitor.org + https://www.worldbank.org/en/research/commodity-markets",
       "status": "cached",
-      "fetched_at": "2026-11-30T00:32:26+00:00"
+      "fetched_at": "2026-11-30T00:59:04+00:00"
     }
   },
   "coverage_percent": {
