@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-30T15:58:39+00:00",
+  "generated_at": "2026-11-30T16:01:10+00:00",
   "count": 197,
   "sources": {
     "countries": {
@@ -14,7 +14,7 @@
     },
     "fx": {
       "url": "https://www.exchangerate-api.com (open.er-api.com)",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-11-30T15:58:39+00:00"
     },
     "politics": {
@@ -111,6 +111,11 @@
       "url": "https://www.newyorkfed.org/research/policy/gscpi + https://portwatch.imf.org",
       "status": "cached",
       "fetched_at": "2026-11-30T06:49:21+00:00"
+    },
+    "earnings": {
+      "url": "https://finnhub.io",
+      "status": "ok",
+      "fetched_at": "2026-11-30T16:01:10+00:00"
     },
     "materials": {
       "url": "https://ourworldindata.org/metals-minerals (USGS, BGS) + https://www.fao.org/faostat/",
