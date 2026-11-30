@@ -211,10 +211,148 @@ def _fetch_prices(session) -> dict:
     return {"updated": updated, "url": m.group(0), "series": series}
 
 
+# --------------------------------------------------------------------------- #
+# What oil is used for: US (EIA Monthly Energy Review) and Europe (Eurostat energy balances)
+# --------------------------------------------------------------------------- #
+EIA_MER = "https://www.eia.gov/totalenergy/data/browser/csv.php?tbl={tbl}"
+EUROSTAT = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/nrg_bal_c"
+TOE_TO_BBL = 7.33  # barrels of crude-oil equivalent per tonne of oil equivalent (approximate)
+# Common categories, in display order: key -> (label, note)
+OIL_CATS = {
+    "cars": ("Cars & light trucks (gasoline)", "US only; in Europe part of road transport"),
+    "diesel": ("Trucks, buses & trains (diesel)", "US only; in Europe part of road transport"),
+    "road": ("Road transport (cars, trucks, buses)", None),
+    "aviation": ("Aviation (planes)", "domestic + international flights"),
+    "shipping": ("Shipping (boats)", "domestic + international shipping"),
+    "rail": ("Rail", None),
+    "other_transport": ("Other transport (pipelines, lubricants…)", None),
+    "petrochem": ("Petrochemicals & materials (plastics, asphalt, lubricants)", "oil used as a raw material, not burned"),
+    "industry": ("Industry (fuel and heat)", None),
+    "homes": ("Homes (heating, cooking)", None),
+    "commercial": ("Offices, shops & public services", None),
+    "farming": ("Farming & fishing", "US: counted in industry"),
+    "power": ("Power plants (electricity & heat)", None),
+}
+EU_BAL = {"FC_TRA_ROAD_E": "road", "FC_TRA_DAVI_E": "aviation", "INTAVI": "aviation", "INTMARB": "shipping",
+          "FC_TRA_DNAVI_E": "shipping", "FC_TRA_RAIL_E": "rail", "FC_TRA_PIPE_E": "other_transport",
+          "FC_TRA_NSP_E": "other_transport", "FC_NE": "petrochem", "FC_IND_E": "industry", "FC_OTH_HH_E": "homes",
+          "FC_OTH_CP_E": "commercial", "FC_OTH_AF_E": "farming", "FC_OTH_FISH_E": "farming", "TI_EHG_E": "power"}
+EU_GEO_FIX = {"EL": "GR", "UK": "GB", "XK": "XK"}
+
+
+def _fetch_oil_us(session) -> dict:
+    vals: dict[str, dict] = {}
+    for tbl in ("T03.07A", "T03.07B", "T03.07C"):
+        rows = _csv(session, EIA_MER.format(tbl=tbl), timeout=120)
+        h = {k: i for i, k in enumerate(rows[0])}
+        for r in rows[1:]:
+            ym = r[h["YYYYMM"]]
+            if not ym.endswith("13"):  # annual rows
+                continue
+            v = _num(r[h["Value"]])
+            if v is not None:
+                vals.setdefault(ym[:4], {})[r[h["Description"]]] = v
+    year = max(y for y, d in vals.items() if "Total Petroleum Consumed by the Transportation Sector" in d)
+    d = vals[year]
+    g = lambda k: d.get(k) or 0  # noqa: E731
+    tr = "Consumed by the Transportation Sector"
+    ind_total = g("Total Petroleum Consumed by the Industrial Sector")
+    feedstock = (g("Total Hydrocarbon Gas Liquids Consumed by the Industrial Sector") +
+                 g("Asphalt and Road Oil Consumed by the Industrial Sector") +
+                 g("Lubricants Consumed by the Industrial Sector") +
+                 g("Other Petroleum Products Consumed by the Industrial Sector"))
+    cats = {
+        "cars": g(f"Motor Gasoline {tr}"),
+        "diesel": g(f"Distillate Fuel Oil {tr}"),
+        "aviation": g(f"Jet Fuel {tr}") + g(f"Aviation Gasoline {tr}"),
+        "shipping": g(f"Residual Fuel Oil {tr}"),
+        "other_transport": g(f"Total Petroleum {tr}") - g(f"Motor Gasoline {tr}") - g(f"Distillate Fuel Oil {tr}")
+                           - g(f"Jet Fuel {tr}") - g(f"Aviation Gasoline {tr}") - g(f"Residual Fuel Oil {tr}"),
+        "petrochem": feedstock,
+        "industry": ind_total - feedstock,
+        "homes": g("Total Petroleum Consumed by the Residential Sector"),
+        "commercial": g("Total Petroleum Consumed by the Commercial Sector"),
+        "power": g("Total Petroleum Consumed by the Electric Power Sector"),
+    }
+    return {"year": int(year), "kbd": {k: round(v, 1) for k, v in cats.items() if v > 0.05},
+            "source": "EIA Monthly Energy Review, tables 3.7a–c",
+            "notes": "Diesel in transport is mostly trucks and buses, plus trains and boats. "
+                     "Petrochemicals = gas liquids (ethane, propane) used as feedstock, asphalt, lubricants and other products."}
+
+
+def _fetch_oil_eu(session) -> dict:
+    params = [("format", "JSON"), ("lang", "EN"), ("siec", "O4000XBIO"), ("unit", "KTOE"), ("sinceTimePeriod", "2021")]
+    params += [("nrg_bal", b) for b in EU_BAL]
+    r = session.get(EUROSTAT, params=params, timeout=180)
+    r.raise_for_status()
+    d = r.json()
+    dims, size = d["id"], d["size"]
+    cat = {k: d["dimension"][k]["category"]["index"] for k in dims}
+    inv = {k: {i: c for c, i in v.items()} for k, v in cat.items()}
+    out: dict[str, dict] = {}
+    for pos_s, v in d["value"].items():
+        pos = int(pos_s)
+        coord = {}
+        for k, s in zip(reversed(dims), reversed(size)):
+            coord[k] = inv[k][pos % s]
+            pos //= s
+        out.setdefault(coord["geo"], {}).setdefault(coord["time"], {})
+        key = EU_BAL[coord["nrg_bal"]]
+        out[coord["geo"]][coord["time"]][key] = out[coord["geo"]][coord["time"]].get(key, 0) + v
+    res = {}
+    for geo, years in out.items():
+        y = max(years)
+        kbd = {k: round(v * 1000 * TOE_TO_BBL / 365 / 1000, 1) for k, v in years[y].items() if v and v > 0}
+        if kbd:
+            res[geo] = {"year": int(y), "kbd": kbd, "source": "Eurostat energy balances (nrg_bal_c)",
+                        "notes": "Converted from tonnes of oil equivalent at about 7.33 barrels per tonne. "
+                                 "Includes international flights and shipping bunkers sold in the country."}
+    return {"updated": d.get("updated"), "geos": res}
+
+
+def _fetch_oil_use(session) -> dict:
+    out = {}
+    try:
+        out["USA"] = _fetch_oil_us(session)
+    except Exception as e:  # noqa: BLE001
+        out["us_error"] = str(e)[:200]
+    try:
+        out["eu"] = _fetch_oil_eu(session)
+    except Exception as e:  # noqa: BLE001
+        out["eu_error"] = str(e)[:200]
+    if "USA" not in out and "eu" not in out:
+        raise RuntimeError(f"oil use: {out}")
+    return out
+
+
+def oil_use_for(raw_oil: dict | None, iso2: str | None, iso3: str) -> dict | None:
+    """Sector shares for one country, plus the EU-27 average as a reference for European countries."""
+    if not raw_oil:
+        return None
+    if iso3 == "USA" and raw_oil.get("USA"):
+        rec = raw_oil["USA"]
+    else:
+        geos = (raw_oil.get("eu") or {}).get("geos", {})
+        code = next((g for g in geos if EU_GEO_FIX.get(g, g) == iso2), None)
+        if not code:
+            return None
+        rec = geos[code]
+    total = sum(rec["kbd"].values())
+    cats = [{"key": k, "label": OIL_CATS[k][0], "note": OIL_CATS[k][1], "kbd": v, "share": round(100 * v / total, 1)}
+            for k, v in sorted(rec["kbd"].items(), key=lambda kv: -kv[1])]
+    out = {"year": rec["year"], "total_kbd": round(total), "categories": cats, "source": rec["source"], "notes": rec["notes"]}
+    eu = (raw_oil.get("eu") or {}).get("geos", {}).get("EU27_2020")
+    if eu and iso3 != "USA":
+        et = sum(eu["kbd"].values())
+        out["eu27_shares"] = {k: round(100 * v / et, 1) for k, v in eu["kbd"].items()}
+    return out
+
+
 def fetch_energy(session) -> dict:
     out = {}
     errors = {}
-    for key, fn in (("prices", _fetch_prices), ("ember", _fetch_ember), ("owid", _fetch_owid), ("gem", _fetch_gem)):
+    for key, fn in (("prices", _fetch_prices), ("ember", _fetch_ember), ("owid", _fetch_owid), ("gem", _fetch_gem),
+                    ("oil_use", _fetch_oil_use)):
         try:
             out[key] = fn(session)
         except Exception as e:  # noqa: BLE001 - one broken source shouldn't hide the others
@@ -431,6 +569,9 @@ def build_energy(raw: dict, countries: list[dict], eia: dict | None = None) -> d
                 "construction_fossil_share": round(100 * fossil_c / constr, 1) if constr else None,
                 "top_construction": max(pipe["construction"].items(), key=lambda kv: kv[1])[0] if constr else None,
             }
+        ou = oil_use_for(raw.get("oil_use"), c.get("iso2"), iso)
+        if ou:
+            rec["oil_use"] = ou
         details[iso] = rec
         el, pr, pp = rec.get("electricity") or {}, rec.get("primary") or {}, rec.get("pipeline") or {}
         top_src = max(el.get("mix", []), key=lambda m: m["share"], default=None)

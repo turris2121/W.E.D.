@@ -562,3 +562,13 @@ table.fd-foods td.sup { font-size: 13px; color: var(--text-2); min-width: 200px;
 .pw-pipe-v { font-variant-numeric: tabular-nums; font-size: 13px; }
 td .sw, .pw-pipe-l .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
 @media (max-width: 760px) { .pw-pipe-row { grid-template-columns: 1fr; gap: 2px; } }
+
+/* ---------- Energy: oil use by sector ---------- */
+.pw-oil { display: grid; gap: 8px; margin: 10px 0; }
+.pw-oil-row { display: grid; grid-template-columns: minmax(180px, 280px) 1fr 210px; gap: 12px; align-items: center; }
+.pw-oil-track { position: relative; height: 14px; background: var(--surface-2); border-radius: 4px; }
+.pw-oil-bar { position: absolute; left: 0; top: 0; bottom: 0; background: var(--en-oil); border-radius: 4px; }
+.pw-oil-eu { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1px; background: var(--text); border-radius: 1px; }
+.pw-eu-mark { display: inline-block; width: 3px; height: 12px; background: var(--text); vertical-align: -1px; margin: 0 2px; }
+.pw-oil-v { font-size: 13px; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .pw-oil-row { grid-template-columns: 1fr; gap: 3px; } }

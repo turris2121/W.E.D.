@@ -208,6 +208,29 @@ function renderPowerDetail(c) {
       <div class="bd-stats">${ssCard("oil", "Oil")}${ssCard("gas", "Gas")}${ssCard("coal", "Coal")}</div>
     </section>`;
   }
+  const ou = c.oil_use;
+  if (ou) {
+    const max = Math.max(...ou.categories.map((x) => Math.max(x.share, ou.eu27_shares?.[x.key] || 0)), 1);
+    const transport = ou.categories.filter((x) => ["cars", "diesel", "road", "aviation", "shipping", "rail", "other_transport"].includes(x.key))
+      .reduce((s, x) => s + x.share, 0);
+    const power = ou.categories.find((x) => x.key === "power");
+    html += `<section class="panel">
+      <div class="panel-head"><h2>What oil is used for</h2><span class="muted">${ou.year} · about ${(ou.total_kbd / 1000).toFixed(ou.total_kbd >= 1000 ? 1 : 2)} million barrels a day · ${esc(ou.source)}</span></div>
+      <p><strong>${pwPct(transport)}</strong> goes to transport; power plants use only <strong>${pwPct(power ? power.share : 0, 1)}</strong>.
+        ${ou.eu27_shares ? `The marker <span class="pw-eu-mark" aria-hidden="true"></span> shows the EU-27 average for comparison.` : ""}</p>
+      <div class="pw-oil">${ou.categories.map((x) => {
+        const eu = ou.eu27_shares?.[x.key];
+        return `<div class="pw-oil-row">
+          <span class="pw-oil-l">${esc(x.label)}${x.note ? `<br><span class="muted small">${esc(x.note)}</span>` : ""}</span>
+          <span class="pw-oil-track" role="img" aria-label="${esc(x.label)}: ${x.share.toFixed(1)}%${eu != null ? `, EU-27 ${eu.toFixed(1)}%` : ""}">
+            <span class="pw-oil-bar" style="width:${(100 * x.share) / max}%"></span>
+            ${eu != null ? `<span class="pw-oil-eu" style="left:${(100 * eu) / max}%" title="EU-27: ${eu.toFixed(1)}%"></span>` : ""}</span>
+          <span class="pw-oil-v"><strong>${pwPct(x.share, 1)}</strong> <span class="muted">${pwNum(x.kbd, 0)} k bbl/day${eu != null ? ` · EU ${pwPct(eu, 0)}` : ""}</span></span>
+        </div>`;
+      }).join("")}</div>
+      <p class="muted small">${esc(ou.notes)}</p>
+    </section>`;
+  }
   box.innerHTML = html;
 }
 
