@@ -88,6 +88,7 @@ async function load() {
   if (typeof initTrade === "function") initTrade();
   if (typeof initLabour === "function") initLabour();
   if (typeof initFood === "function") initFood();
+  if (typeof initPower === "function") initPower();
 }
 
 function renderHeader() {

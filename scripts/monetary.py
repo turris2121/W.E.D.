@@ -304,9 +304,15 @@ def _energy(energy: dict, dep: dict | None) -> dict | None:
     p_now, oil = brent[-1]
     oil12 = _at(brent, _shift(p_now, 12))
     change = round((oil / oil12 - 1) * 100, 1) if oil12 else None
-    fut = [p for p in energy["brent"] if p[0] > p_now]
-    ahead = _at(energy["brent"], _shift(p_now, -12)) if fut else None
-    outlook = round((ahead / oil - 1) * 100, 1) if ahead else None
+    if "eia_change_12m" in energy:
+        # Actual prices from the World Bank; EIA contributes only its projected % change (energy.brent_for_macro),
+        # so a stale EIA price level is never mixed with a newer actual price.
+        outlook = energy["eia_change_12m"]
+        ahead = round(oil * (1 + outlook / 100), 2) if outlook is not None else None
+    else:
+        fut = [p for p in energy["brent"] if p[0] > p_now]
+        ahead = _at(energy["brent"], _shift(p_now, -12)) if fut else None
+        outlook = round((ahead / oil - 1) * 100, 1) if ahead else None
     dval = dep["value"] if dep else None
 
     role = ("net energy importer" if dval is not None and dval > 10

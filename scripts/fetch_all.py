@@ -23,6 +23,7 @@ import monetary  # scripts/monetary.py (central banks, IS-LM rules)
 import trade  # scripts/trade.py (trade flows, tariffs, taxes)
 import labour  # scripts/labour.py (harmonised unemployment, definition changes, minimum wages)
 import food  # scripts/food.py (FAOSTAT diets, self-sufficiency, food import partners)
+import energy  # scripts/energy.py (Ember, OWID, GEM pipeline, World Bank energy prices)
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -50,6 +51,7 @@ MAX_AGE_HOURS = {
     "census": 24,
     "labour": 24 * 7,      # ILOSTAT updates monthly at most; weekly is plenty
     "food": 24 * 7,        # FAOSTAT bulk files; re-downloaded only when FAO publishes a new version
+    "energy": 24,          # World Bank prices monthly, Ember/OWID/GEM a few times a year; ~25 MB, daily is fine
 }
 
 SOURCE_URLS = {
@@ -68,10 +70,11 @@ SOURCE_URLS = {
     "census": "https://www.census.gov/foreign-trade",
     "labour": "https://ilostat.ilo.org (SDMX API)",
     "food": "https://www.fao.org/faostat/ (bulk downloads)",
+    "energy": "https://ember-energy.org + https://ourworldindata.org/energy + https://globalenergymonitor.org + https://www.worldbank.org/en/research/commodity-markets",
 }
 
 # Wikidata items that have no ISO3 code (P298) but should be matched.
-QID_TO_ISO3 = {"Q1246": "XKX", "Q865": "TWN", "Q219060": "PSE"}
+QID_TO_ISO3 = {"Q1246": "XKX", "Q865": "TWN", "Q219060": "PSE", "Q756617": "DNK"}
 
 NOW = dt.datetime.now(dt.timezone.utc)
 TODAY = NOW.date().isoformat()
@@ -354,6 +357,7 @@ FETCHERS = {
     "census": lambda: trade.fetch_census(SESSION),
     "labour": lambda: labour.fetch_labour(SESSION),
     "food": lambda: food.fetch_food(SESSION, (load_cache("food") or {}).get("data")),
+    "energy": lambda: energy.fetch_energy(SESSION),
 }
 
 
@@ -878,10 +882,14 @@ def main() -> int:
     (OUT / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2))
 
     if src.get("bis"):
-        banks = monetary.build_central_banks(src["bis"], countries, src.get("macro"), src.get("labour"))
+        macro = src.get("macro")
+        if macro and (src.get("energy") or {}).get("prices"):
+            # Actual oil prices from the World Bank; EIA used only for its projected change.
+            macro = {**macro, "energy": energy.brent_for_macro(src["energy"]["prices"], macro.get("energy"))}
+        banks = monetary.build_central_banks(src["bis"], countries, macro, src.get("labour"))
         (OUT / "central_banks.json").write_text(json.dumps(banks, ensure_ascii=False, separators=(",", ":")))
-        if src.get("macro"):
-            (OUT / "energy.json").write_text(json.dumps(src["macro"]["energy"], separators=(",", ":")))
+        if macro:
+            (OUT / "energy.json").write_text(json.dumps(macro["energy"], separators=(",", ":")))
         missing = [b["short"] for b in banks if b["rate"] is None or b["cpi"] is None]
         log(f"Wrote {len(banks)} central banks" + (f" (missing data: {', '.join(missing)})" if missing else ""))
 
@@ -904,6 +912,15 @@ def main() -> int:
         for iso, d in details.items():
             (OUT / "food" / f"{iso}.json").write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")))
         log(f"Wrote food data for {len(details)} countries")
+
+    if src.get("energy"):
+        en = energy.build_energy(src["energy"], countries, (src.get("macro") or {}).get("energy"))
+        details = en.pop("details")
+        (OUT / "power.json").write_text(json.dumps(en, ensure_ascii=False, separators=(",", ":")))
+        (OUT / "power").mkdir(exist_ok=True)
+        for iso, d in details.items():
+            (OUT / "power" / f"{iso}.json").write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")))
+        log(f"Wrote energy data for {len(details)} countries" + (f" (source errors: {en['errors']})" if en["errors"] else ""))
 
     log(f"\nWrote {len(countries)} countries to {OUT / 'countries.json'}")
     log("Coverage (% of countries with field):")

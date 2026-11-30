@@ -381,7 +381,7 @@ async function renderEnergyPanel() {
   const importers = bankState.list.filter((b) => b.energy && b.energy.import_dependence > 10).map((b) => b.short);
   const exporters = bankState.list.filter((b) => b.energy && b.energy.import_dependence < -10).map((b) => b.short);
   box.innerHTML = `
-    <div class="panel-head"><h2>Energy shock monitor</h2><span class="muted">Brent crude · EIA Short-Term Energy Outlook</span></div>
+    <div class="panel-head"><h2>Energy shock monitor</h2><span class="muted">Brent crude · actual: World Bank · projection: EIA</span></div>
     <div class="bd-grid">
       <div>
         <div class="bd-stats">
@@ -398,7 +398,7 @@ async function renderEnergyPanel() {
       <div><div class="legend" id="lg-oil"></div><div id="ch-oil" class="chart"></div></div>
     </div>`;
   const c = cssVar("--k-leg");
-  legend("lg-oil", [["Brent, $ per barrel", c], ["EIA projection", c, true]]);
+  legend("lg-oil", [["Brent, $ per barrel (World Bank)", c], ["EIA projection, rescaled to the latest price", c, true]]);
   lineChart("ch-oil", [
     { name: "Brent", color: c, points: actual },
     { name: "EIA projection", color: c, points: proj, dashed: true },

@@ -21,6 +21,9 @@ Every day at 06:00 UTC a GitHub Action runs `scripts/fetch_all.py`, commits the 
 | [EIA Short-Term Energy Outlook](https://www.eia.gov/outlooks/steo/) via DBnomics + World Bank | Brent oil and gas prices with EIA projections; net energy imports | daily |
 | [ILOSTAT](https://ilostat.ilo.org) (SDMX API) | ILO harmonised unemployment, national survey rates with coverage and break metadata, LU4, participation, minimum wages, average earnings | weekly |
 | [FAOSTAT](https://www.fao.org/faostat/) bulk downloads | food balance sheets (diet, production, imports, exports, import dependency) and detailed trade matrix (food import suppliers) | weekly check; re-downloaded only when FAO publishes |
+| [Ember](https://ember-energy.org/data/) + [Our World in Data](https://ourworldindata.org/energy) | electricity generation and capacity by source; full energy mix; oil, gas and coal production vs use | daily check |
+| [Global Energy Monitor](https://globalenergymonitor.org/projects/global-integrated-power-tracker/) | power plants announced, in pre-construction and under construction, by country and technology | daily check |
+| [World Bank Pink Sheet](https://www.worldbank.org/en/research/commodity-markets) | monthly oil, gas and coal prices (also used as the actual oil price in the Central banks tab) | daily check |
 
 If a source fails, the previous copy in `data/raw/` is used and the page shows a warning.
 

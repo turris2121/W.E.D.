@@ -528,3 +528,37 @@ table.fd-foods td.sup { font-size: 13px; color: var(--text-2); min-width: 200px;
   .fd-bar-row { grid-template-columns: 1fr 1fr; }
   .fd-bar-row .fd-bar-v { grid-column: 1 / -1; }
 }
+
+/* ---------- Energy ---------- */
+:root { --en-coal: #4a4945; --en-gas: #eb6834; --en-oil: #e34948; --en-nuclear: #6250d6; --en-hydro: #2a78d6;
+  --en-wind: #1baf7a; --en-solar: #eda100; --en-bio: #008300; --en-other: #e87ba4; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --en-coal: #a3a29b; --en-gas: #d95926; --en-oil: #e66767; --en-nuclear: #9085e9; --en-hydro: #3987e5;
+    --en-wind: #199e70; --en-solar: #c98500; --en-bio: #0ca30c; --en-other: #d55181; }
+}
+:root[data-theme="dark"] { --en-coal: #a3a29b; --en-gas: #d95926; --en-oil: #e66767; --en-nuclear: #9085e9; --en-hydro: #3987e5;
+  --en-wind: #199e70; --en-solar: #c98500; --en-bio: #0ca30c; --en-other: #d55181; }
+#pw-detail > .panel { margin-bottom: 16px; }
+.pw-price-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.pw-pc { display: grid; gap: 2px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.pw-pc-l { font-size: 12px; color: var(--text-2); }
+.pw-pc-v { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.pw-pc-v .muted { font-size: 12px; font-weight: 400; }
+.pw-pc-c { font-size: 12px; font-variant-numeric: tabular-nums; }
+.pw-pc-c .up { color: var(--text); font-weight: 650; background: color-mix(in srgb, var(--k-leg) 15%, transparent); padding: 0 4px; border-radius: 4px; }
+.pw-pc-c .down { color: var(--text); font-weight: 650; background: color-mix(in srgb, var(--k-pres) 15%, transparent); padding: 0 4px; border-radius: 4px; }
+.pw-note { border-left: 3px solid var(--k-leg); padding: 6px 10px; background: var(--surface-2); border-radius: 6px; margin: 0 0 10px; }
+.pw-price-charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1000px) { .pw-price-charts { grid-template-columns: 1fr; } }
+.pw-stack-row { display: grid; grid-template-columns: 50px 1fr; gap: 10px; align-items: center; }
+.pw-stack-l { font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.pw-stack { margin: 4px 0; }
+.pw-pipe { display: grid; gap: 8px; margin: 8px 0; }
+.pw-pipe-row { display: grid; grid-template-columns: 170px 1fr 170px; gap: 12px; align-items: center; }
+.pw-pipe-bar { display: flex; height: 14px; gap: 2px; background: transparent; }
+.pw-pipe-bar span { display: block; height: 100%; border-radius: 3px; }
+.pw-pipe-bar .pc, .pw-sw-pc { background: color-mix(in srgb, var(--text-2) 45%, transparent) !important; }
+.pw-pipe-bar .an, .pw-sw-an { background: color-mix(in srgb, var(--text-2) 20%, transparent) !important; }
+.pw-pipe-v { font-variant-numeric: tabular-nums; font-size: 13px; }
+td .sw, .pw-pipe-l .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+@media (max-width: 760px) { .pw-pipe-row { grid-template-columns: 1fr; gap: 2px; } }
