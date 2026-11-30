@@ -57,7 +57,7 @@ def signs_for(c: dict, bank: dict | None, fx_move: float | None, th: dict) -> di
     if s.get("int_rev") is not None:
         out["interest"] = (s["int_rev"] >= th["interest_share_of_revenue_pct"],
                            f"interest takes {s['int_rev']:.0f}% of government revenue")
-    if s.get("r_minus_g") is not None:
+    if s.get("r_minus_g") is not None and not s.get("high_inflation"):  # meaningless under very high inflation (ARG, TUR)
         out["r_minus_g"] = (s["r_minus_g"] > th["r_minus_g_pp"],
                             f"interest rate on debt is {s['r_minus_g']:+.1f} pp vs growth (debt {'grows' if s['r_minus_g'] > 0 else 'shrinks'} on its own)")
     if c.get("spread") is not None:
