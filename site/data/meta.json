@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-30T16:01:10+00:00",
+  "generated_at": "2026-11-30T16:20:51+00:00",
   "count": 197,
   "sources": {
     "countries": {
@@ -114,8 +114,18 @@
     },
     "earnings": {
       "url": "https://finnhub.io",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-11-30T16:01:10+00:00"
+    },
+    "taxes": {
+      "url": "https://data-explorer.oecd.org (Revenue Statistics, Taxing Wages)",
+      "status": "cached",
+      "fetched_at": "2026-11-30T16:17:43+00:00"
+    },
+    "crypto": {
+      "url": "https://www.coingecko.com + https://alternative.me/crypto/fear-and-greed-index/",
+      "status": "cached",
+      "fetched_at": "2026-11-30T16:17:43+00:00"
     },
     "materials": {
       "url": "https://ourworldindata.org/metals-minerals (USGS, BGS) + https://www.fao.org/faostat/",
