@@ -42,6 +42,7 @@ import internet  # scripts/internet.py (mobile vs fixed, technologies, data use,
 import model_data  # scripts/model_data.py (long quarterly history for the Econometric model bundle)
 import model  # scripts/model.py (BVAR forecasts, scenarios, recession risk, track record)
 import stocks  # scripts/stocks.py (daily indices from FRED, monthly national indices from the OECD)
+import commodities  # scripts/commodities.py (World Bank Pink Sheet + FRED daily oil and gas)
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -86,6 +87,7 @@ MAX_AGE_HOURS = {
     "internet": 24 * 30,   # ITU via World Bank, OECD broadband, submarine cables (~700 small requests, cached)
     "model": 24 * 7,       # OECD quarterly GDP, BIS, OECD, World Bank oil, IMF/OECD forecasts
     "stocks": 20,          # daily: FRED index closes + OECD monthly share prices
+    "commodities": 20,     # World Bank Pink Sheet (monthly, early each month) + FRED daily oil and gas
 }
 
 SOURCE_URLS = {
@@ -121,6 +123,7 @@ SOURCE_URLS = {
     "internet": "https://data.worldbank.org (ITU) + https://data-explorer.oecd.org (broadband) + https://www.submarinecablemap.com",
     "model": "https://data-explorer.oecd.org + https://data.bis.org + https://www.imf.org/external/datamapper + World Bank Pink Sheet",
     "stocks": "https://fred.stlouisfed.org + https://data-explorer.oecd.org",
+    "commodities": "https://www.worldbank.org/en/research/commodity-markets + https://fred.stlouisfed.org",
 }
 
 # Wikidata items that have no ISO3 code (P298) but should be matched.
@@ -430,6 +433,7 @@ FETCHERS = {
     "housing": lambda: housing.fetch_housing(SESSION, json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else []),
     "model": lambda: model_data.fetch_model(SESSION),
     "stocks": lambda: stocks.fetch_stocks(SESSION),
+    "commodities": lambda: commodities.fetch_commodities(SESSION),
     "internet": lambda: internet.fetch_internet(SESSION, fiscal.top_economies(
         json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [], fiscal.N),
         (load_cache("internet") or {}).get("data")),
@@ -1088,6 +1092,11 @@ def main() -> int:
         stk = stocks.build_stocks(src["stocks"], countries, src.get("model"))
         (OUT / "stocks.json").write_text(json.dumps(stk, ensure_ascii=False, separators=(",", ":")))
         log(f"Wrote stock data ({len(stk['daily'])} daily indices, {len(stk['countries'])} markets)")
+
+    if src.get("commodities"):
+        cmd = commodities.build_commodities(src["commodities"])
+        (OUT / "commodities.json").write_text(json.dumps(cmd, ensure_ascii=False, separators=(",", ":")))
+        log(f"Wrote commodity prices ({sum(len(g['items']) for g in cmd['groups'])} commodities)")
 
     log(f"\nWrote {len(countries)} countries to {OUT / 'countries.json'}")
     log("Coverage (% of countries with field):")

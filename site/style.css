@@ -764,3 +764,10 @@ a.pick { text-decoration: none; }
 .sk-v { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .sk-ch { font-size: 12px; }
 #sk-table tr.on { background: var(--surface-2); }
+
+/* ---------- Commodity prices ---------- */
+#cm-table tr.on { background: var(--surface-2); }
+.cm-groups { flex-wrap: wrap; }
+.cm-range { display: inline-block; position: relative; width: 80px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--k-pres), var(--surface-2), var(--k-leg)); vertical-align: middle; }
+.cm-range span { position: absolute; top: -3px; width: 3px; height: 14px; margin-left: -1px; background: var(--text); border-radius: 1px; }
+.sk-card.static { cursor: default; }

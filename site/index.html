@@ -36,6 +36,7 @@
     <button role="tab" id="tab-production" aria-controls="pane-production" data-tab="production" aria-selected="false">Production</button>
     <button role="tab" id="tab-supply" aria-controls="pane-supply" data-tab="supply" aria-selected="false">Supply chains</button>
     <button role="tab" id="tab-materials" aria-controls="pane-materials" data-tab="materials" aria-selected="false">Key materials</button>
+    <button role="tab" id="tab-commodities" aria-controls="pane-commodities" data-tab="commodities" aria-selected="false">Commodity prices</button>
     <button role="tab" id="tab-earnings" aria-controls="pane-earnings" data-tab="earnings" aria-selected="false">Company earnings</button>
     <button role="tab" id="tab-taxes" aria-controls="pane-taxes" data-tab="taxes" aria-selected="false">Taxes</button>
     <button role="tab" id="tab-stocks" aria-controls="pane-stocks" data-tab="stocks" aria-selected="false">Stock markets</button>
@@ -853,6 +854,33 @@
     </section>
   </div>
 
+  <!-- ===================== Commodity prices ===================== -->
+  <div class="pane" id="pane-commodities" role="tabpanel" aria-labelledby="tab-commodities" hidden>
+    <section class="kpis" id="cm-kpis" aria-label="Commodity price changes"></section>
+    <section class="panel">
+      <div class="panel-head"><h2>Commodity prices</h2><span class="muted" id="cm-asof"></span></div>
+      <div class="sk-cards" id="cm-daily"></div>
+      <div class="seg cm-groups" id="cm-groups" role="group" aria-label="Commodity group" style="margin-top:14px"></div>
+      <div class="table-scroll so-table" id="cm-table" style="margin-top:10px"></div>
+      <p class="caption">Monthly average prices in US dollars. "Within its 10-year range": the marker sits at the left at the 10-year low and at the right at the 10-year high. Volatility: annualised, from monthly changes over three years. Click a commodity.</p>
+    </section>
+    <section class="panel" id="cm-detail" aria-live="polite"></section>
+    <section class="panel">
+      <div class="panel-head"><h2>Price indices by group</h2><div class="legend" id="cm-idx-legend"></div></div>
+      <div class="chart" id="cm-idx"></div>
+      <p class="caption">World Bank commodity price indices, nominal US dollars, 2010 = 100.</p>
+    </section>
+    <section class="panel about">
+      <h2>How it is measured, and who measures it</h2>
+      <div class="how-grid">
+        <div><h3>Monthly prices</h3><p>The <strong>World Bank Commodity Price Data</strong> ("Pink Sheet") collects benchmark prices from exchanges and trade sources (for example Brent from London, copper from the London Metal Exchange, wheat from US Gulf ports) and publishes monthly averages in US dollars, updated early each month.</p></div>
+        <div><h3>Daily prices</h3><p><strong>FRED</strong> (St. Louis Fed) republishes daily spot prices for Brent and WTI crude oil and US natural gas (Henry Hub) from the US Energy Information Administration. They show moves within the current month.</p></div>
+        <div><h3>Indices</h3><p>The World Bank's indices weight each commodity by its share of developing countries' exports; 2010 = 100.</p></div>
+        <div><h3>Reading prices</h3><p>Prices are nominal, so part of any long-run rise is general inflation. A commodity at the top of its 10-year range is expensive relative to recent history, not necessarily overpriced. Not investment advice.</p></div>
+      </div>
+    </section>
+  </div>
+
   <!-- ===================== Housing ===================== -->
   <div class="pane" id="pane-housing" role="tabpanel" aria-labelledby="tab-housing" hidden>
     <section class="panel">
@@ -1153,6 +1181,7 @@
 <script src="internet.js"></script>
 <script src="model.js"></script>
 <script src="stocks.js"></script>
+<script src="commodities.js"></script>
 <script src="tabs.js"></script>
 <script src="trade.js"></script>
 <script src="labour.js"></script>
