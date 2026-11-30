@@ -1,31 +1,31 @@
 {
-  "generated_at": "2026-11-29T06:49:03+00:00",
-  "count": 196,
+  "generated_at": "2026-11-30T00:36:23+00:00",
+  "count": 197,
   "sources": {
     "countries": {
       "url": "https://www.wikidata.org + https://data.worldbank.org",
       "status": "cached",
-      "fetched_at": "2026-11-23T21:05:41+00:00"
+      "fetched_at": "2026-11-30T00:33:33+00:00"
     },
     "worldbank": {
       "url": "https://data.worldbank.org",
-      "status": "cached",
-      "fetched_at": "2026-11-28T20:40:46+00:00"
+      "status": "ok",
+      "fetched_at": "2026-11-30T00:36:23+00:00"
     },
     "fx": {
       "url": "https://www.exchangerate-api.com (open.er-api.com)",
-      "status": "cached",
-      "fetched_at": "2026-11-28T20:40:46+00:00"
+      "status": "ok",
+      "fetched_at": "2026-11-30T00:36:23+00:00"
     },
     "politics": {
       "url": "https://www.wikidata.org",
-      "status": "cached",
-      "fetched_at": "2026-11-28T20:40:46+00:00"
+      "status": "ok",
+      "fetched_at": "2026-11-30T00:36:23+00:00"
     },
     "elections": {
       "url": "https://www.wikidata.org",
-      "status": "cached",
-      "fetched_at": "2026-11-28T20:40:46+00:00"
+      "status": "ok",
+      "fetched_at": "2026-11-30T00:36:23+00:00"
     },
     "ipu": {
       "url": "https://data.ipu.org",
@@ -34,18 +34,18 @@
     },
     "bis": {
       "url": "https://data.bis.org",
-      "status": "cached",
-      "fetched_at": "2026-11-28T20:40:46+00:00"
+      "status": "ok",
+      "fetched_at": "2026-11-30T00:36:23+00:00"
     },
     "macro": {
       "url": "https://data-explorer.oecd.org + https://db.nomics.world (IMF WEO, EIA STEO) + https://data.worldbank.org",
-      "status": "cached",
-      "fetched_at": "2026-11-28T20:40:46+00:00"
+      "status": "ok",
+      "fetched_at": "2026-11-30T00:36:23+00:00"
     },
     "trade": {
       "url": "https://comtradeplus.un.org",
-      "status": "cached",
-      "fetched_at": "2026-11-28T20:58:44+00:00"
+      "status": "ok",
+      "fetched_at": "2026-11-30T00:36:23+00:00"
     },
     "tariffs": {
       "url": "https://data.worldbank.org + https://data-explorer.oecd.org",
@@ -54,8 +54,8 @@
     },
     "us_customs": {
       "url": "https://fiscaldata.treasury.gov + https://comtradeplus.un.org",
-      "status": "cached",
-      "fetched_at": "2026-11-28T20:40:46+00:00"
+      "status": "ok",
+      "fetched_at": "2026-11-30T00:36:23+00:00"
     },
     "services": {
       "url": "https://data-explorer.oecd.org (OECD-WTO BaTIS)",
@@ -65,7 +65,7 @@
     "census": {
       "url": "https://www.census.gov/foreign-trade",
       "status": "error",
-      "error": "Census: Expecting value: line 1 column 1 (char 0)"
+      "error": "Census: Census rejected CENSUS_KEY (invalid or not yet activated from the sign-up email)"
     },
     "labour": {
       "url": "https://ilostat.ilo.org (SDMX API)",
@@ -76,17 +76,22 @@
       "url": "https://www.fao.org/faostat/ (bulk downloads)",
       "status": "cached",
       "fetched_at": "2026-11-28T21:12:29+00:00"
+    },
+    "energy": {
+      "url": "https://ember-energy.org + https://ourworldindata.org/energy + https://globalenergymonitor.org + https://www.worldbank.org/en/research/commodity-markets",
+      "status": "cached",
+      "fetched_at": "2026-11-30T00:32:26+00:00"
     }
   },
   "coverage_percent": {
     "population": 98.5,
     "gdp_usd": 98.0,
     "fx_rate": 99.5,
-    "system": 81.1,
+    "system": 81.2,
     "head_of_state": 99.5,
-    "head_of_government": 96.9,
+    "head_of_government": 97.0,
     "chambers_with_seats": 98.0,
-    "any_election": 74.5,
+    "any_election": 74.6,
     "next_election_known": 94.4
   }
 }
