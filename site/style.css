@@ -647,7 +647,7 @@ td .sw, .pw-pipe-l .sw { display: inline-block; width: 10px; height: 10px; borde
 @media (max-width: 560px) { .stack-row { grid-template-columns: 1fr 44px; } .stack-row .stack { grid-column: 1 / -1; grid-row: 2; } }
 
 /* ---------- Bundles (two-level navigation) + Fiscal ---------- */
-.bundles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 6px; }
+.bundles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 6px; }
 .bundles [role=tab] { font: inherit; text-align: left; cursor: pointer; color: var(--text-2); background: var(--surface); border: 1px solid var(--border);
   border-radius: 10px; padding: 10px 14px; display: grid; gap: 2px; }
 .bundles [role=tab]:hover { color: var(--text); border-color: var(--text-2); }
@@ -739,3 +739,17 @@ td .sw, .pw-pipe-l .sw { display: inline-block; width: 10px; height: 10px; borde
 .tech-tbl td:nth-child(3), .tech-tbl td:nth-child(4) { white-space: nowrap; }
 .cable-list { margin: 4px 0 0; padding-left: 18px; color: var(--text-2); }
 @media (max-width: 560px) { .it-reg-row { grid-template-columns: 1fr; } }
+
+/* ---------- Econometric model ---------- */
+@media (max-width: 760px) { .bundles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+#md-fc-overview tr.on, #md-sc-list tr.on { background: var(--surface-2); }
+.md-cmp { width: auto; margin: 8px 0 12px; }
+.md-cmp td, .md-cmp th { padding: 6px 10px; }
+.md-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-top: 12px; }
+.md-controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 8px; }
+.md-controls select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+.md-controls input[type=range] { vertical-align: middle; width: 200px; }
+.div-track.mini { display: block; width: 140px; height: 10px; position: relative; }
+.btn { display: inline-block; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--accent); color: var(--accent); text-decoration: none; font-weight: 600; }
+.btn:hover { background: var(--surface-2); }
+a.pick { text-decoration: none; }

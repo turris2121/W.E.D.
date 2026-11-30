@@ -42,6 +42,10 @@
     <button role="tab" id="tab-housing" aria-controls="pane-housing" data-tab="housing" aria-selected="false">Housing</button>
     <button role="tab" id="tab-grid" aria-controls="pane-grid" data-tab="grid" aria-selected="false">Grid &amp; transition</button>
     <button role="tab" id="tab-internet" aria-controls="pane-internet" data-tab="internet" aria-selected="false">Internet</button>
+    <button role="tab" id="tab-forecast" aria-controls="pane-forecast" data-tab="forecast" aria-selected="false">Forecasts</button>
+    <button role="tab" id="tab-recession" aria-controls="pane-recession" data-tab="recession" aria-selected="false">Recession risk</button>
+    <button role="tab" id="tab-scenario" aria-controls="pane-scenario" data-tab="scenario" aria-selected="false">Scenarios</button>
+    <button role="tab" id="tab-modeldata" aria-controls="pane-modeldata" data-tab="modeldata" aria-selected="false">Data &amp; track record</button>
   </nav>
 
   <!-- ===================== Elections ===================== -->
@@ -905,6 +909,78 @@
     </section>
   </div>
 
+  <!-- ===================== Econometric model ===================== -->
+  <div class="pane md-pane" id="pane-forecast" role="tabpanel" aria-labelledby="tab-forecast" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>Where the G20 economies are heading</h2><span class="muted">Model projections next to the IMF and OECD · click an economy</span></div>
+      <p class="muted intro">Our projections come from a small statistical model per economy, re-estimated on every update with data since 2000. They show what past relationships between growth, inflation, interest rates and unemployment imply, with no judgement added. The IMF and OECD add policy plans and expert judgement, so differences are informative.</p>
+      <div class="table-scroll so-table" id="md-fc-overview"></div>
+    </section>
+    <section class="panel">
+      <div class="picker" id="md-fc-pick" role="group" aria-label="Economy"></div>
+      <div id="md-fc-detail" aria-live="polite"></div>
+    </section>
+    <section class="panel about">
+      <h2>How the forecasts are made</h2>
+      <div class="how-grid">
+        <div><h3>The model</h3><p>A Bayesian vector autoregression (VAR) for each economy: each variable is explained by its own recent past and the others' (two quarters back), shrunk towards simple rules (inflation, rates and unemployment tend to persist; growth returns to its average) so it does not over-fit. Outside influences: the oil price, the US interest rate and growth in trading partners (weighted by the Trade tab's export shares).</p></div>
+        <div><h3>Assumptions and ranges</h3><p>Baseline: oil and the US rate stay where they are, partner growth is at its long-run average. The 68% range comes from replaying the model's past surprises 400 times: two times in three the outcome should fall inside it, if the future behaves like the past.</p></div>
+        <div><h3>Data</h3><p>OECD quarterly national accounts (GDP), BIS (inflation, policy rates, exchange rates, credit), OECD (unemployment, bond yields), World Bank (oil). Official forecasts: IMF World Economic Outlook and OECD Economic Outlook.</p></div>
+        <div><h3>Limits</h3><p>Statistical models cannot foresee new policies, wars, pandemics or elections, and they pull towards the average. Use them as a reference point, not a prediction to trade on.</p></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="pane md-pane" id="pane-recession" role="tabpanel" aria-labelledby="tab-recession" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>How likely is a recession within a year?</h2><span class="muted">Early-warning model · click an economy</span></div>
+      <div class="bd-stats" id="md-rec-stats"></div>
+      <div id="md-rec-list"></div>
+    </section>
+    <section class="panel md-pane" id="md-rec-detail" aria-live="polite"></section>
+    <section class="panel about">
+      <h2>How it is measured</h2>
+      <div class="how-grid">
+        <div><h3>What counts as a recession</h3><p>A "technical" recession: two quarters in a row of falling GDP. Official dating committees (like the NBER in the US) use broader evidence, so dates can differ.</p></div>
+        <div><h3>The signals</h3><p>An inverted yield curve (long-term rates below short-term ones: markets expect cuts because of weakness), a credit boom (credit growing far above its trend, the BIS credit-to-GDP gap), falling real house prices, an oil-price spike, and the US yield curve as a global signal.</p></div>
+        <div><h3>The model</h3><p>A logistic regression estimated on all G20 economies together since 2001, so each economy borrows experience from the others. It turns the signals into a probability and shows how much each one pushes it up or down.</p></div>
+        <div><h3>Limits</h3><p>Recessions are rare (a few per country in 25 years) and each has its own cause (2008 finance, 2020 pandemic). The model separates risky from safe periods only moderately well; read changes in the risk more than the exact level.</p></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="pane md-pane" id="pane-scenario" role="tabpanel" aria-labelledby="tab-scenario" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>What if…?</h2></div>
+      <div class="md-controls">
+        <label>Shock <select id="md-shock" aria-label="Shock"></select></label>
+        <label>Size <input type="range" id="md-size" min="10" max="80" step="10" value="30" aria-label="Size"> <strong id="md-size-l"></strong></label>
+      </div>
+      <p class="muted intro" id="md-shock-note"></p>
+      <div class="table-scroll so-table" id="md-sc-list"></div>
+    </section>
+    <section class="panel" id="md-sc-detail" aria-live="polite"></section>
+    <section class="panel about">
+      <h2>How the scenarios work</h2>
+      <p>Each economy's model is linear, so the response to a shock of any size is a multiple of its response to a standard shock (oil +10%, rate +1 point, growth −1 point). Interest-rate shocks are identified by assuming the central bank reacts to growth and inflation within the quarter but they react to the rate only later. US and China slowdowns reach other economies through their exports to them. Where an economy's own estimate contradicts basic economics, usually because a variable barely moved in the past (Japan's policy rate), the typical G20 response is shown instead and labelled. Responses ignore policy reactions that did not happen in the past, and second-round effects between countries.</p>
+    </section>
+  </div>
+
+  <div class="pane md-pane" id="pane-modeldata" role="tabpanel" aria-labelledby="tab-modeldata" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>The data behind the model</h2><span class="muted">Quarterly, 2000 to today</span></div>
+      <p class="muted intro">One aligned quarterly table per economy, ready for your own models: GDP growth, inflation, policy rate, unemployment, bond yields, the yield curve, the exchange rate, the credit gap, real house prices, oil and trading-partner growth.</p>
+      <div id="md-dl"></div>
+      <h3 style="margin-top:12px">Coverage (first year – latest quarter)</h3>
+      <div class="table-scroll so-table" id="md-cov"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Track record: would the model have helped?</h2><span class="muted">Forecasts made with data available at the time, 2015 onwards</span></div>
+      <p class="muted intro">For every quarter since 2015 the model was re-estimated with only the data available then and asked to forecast 1 and 4 quarters ahead. Its errors (root mean squared, in percentage points) are compared with two simple rules: "nothing changes" and "back to the long-run average". Beating these is harder than it sounds, especially for GDP growth, which is noisy from quarter to quarter.</p>
+      <div class="table-scroll so-table" id="md-track"></div>
+    </section>
+  </div>
+
   <!-- ===================== Costs of life: insurance, accidents and having a baby ===================== -->
   <div class="pane" id="pane-costs" role="tabpanel" aria-labelledby="tab-costs" hidden>
     <section class="panel">
@@ -1049,6 +1125,7 @@
 <script src="housing.js"></script>
 <script src="grid.js"></script>
 <script src="internet.js"></script>
+<script src="model.js"></script>
 <script src="tabs.js"></script>
 <script src="trade.js"></script>
 <script src="labour.js"></script>

@@ -39,6 +39,8 @@ import crypto  # scripts/crypto.py (30 largest crypto-assets, Fear & Greed)
 import housing  # scripts/housing.py (house prices, affordability, correlations)
 import grid  # scripts/grid.py (grid structure, reliability, transition; reuses Energy outputs)
 import internet  # scripts/internet.py (mobile vs fixed, technologies, data use, submarine cables)
+import model_data  # scripts/model_data.py (long quarterly history for the Econometric model bundle)
+import model  # scripts/model.py (BVAR forecasts, scenarios, recession risk, track record)
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -81,6 +83,7 @@ MAX_AGE_HOURS = {
     "housing": 24 * 7,     # BIS property prices (quarterly), OECD, World Bank
     "grid": 24 * 7,        # World Bank grid indicators (annual); structure in scripts/grid_rules.json
     "internet": 24 * 30,   # ITU via World Bank, OECD broadband, submarine cables (~700 small requests, cached)
+    "model": 24 * 7,       # OECD quarterly GDP, BIS, OECD, World Bank oil, IMF/OECD forecasts
 }
 
 SOURCE_URLS = {
@@ -114,6 +117,7 @@ SOURCE_URLS = {
     "housing": "https://data.bis.org (property prices, household credit) + https://data-explorer.oecd.org + https://data.worldbank.org",
     "grid": "https://data.worldbank.org + Energy tab sources (Ember, OWID, Global Energy Monitor)",
     "internet": "https://data.worldbank.org (ITU) + https://data-explorer.oecd.org (broadband) + https://www.submarinecablemap.com",
+    "model": "https://data-explorer.oecd.org + https://data.bis.org + https://www.imf.org/external/datamapper + World Bank Pink Sheet",
 }
 
 # Wikidata items that have no ISO3 code (P298) but should be matched.
@@ -421,6 +425,7 @@ FETCHERS = {
         json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [], taxes.N)),
     "crypto": lambda: crypto.fetch_crypto(SESSION),
     "housing": lambda: housing.fetch_housing(SESSION, json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else []),
+    "model": lambda: model_data.fetch_model(SESSION),
     "internet": lambda: internet.fetch_internet(SESSION, fiscal.top_economies(
         json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [], fiscal.N),
         (load_cache("internet") or {}).get("data")),
@@ -1069,6 +1074,11 @@ def main() -> int:
         inet = internet.build_internet(src["internet"], countries, fiscal.top_economies(countries, fiscal.N))
         (OUT / "internet.json").write_text(json.dumps(inet, ensure_ascii=False, separators=(",", ":")))
         log(f"Wrote internet data for {len(inet['countries'])} countries, {inet['cables_total']} submarine cables")
+
+    if src.get("model"):  # after housing and trade: uses their raw data read-only
+        mdl = model.build_model(src["model"], src.get("housing"), src.get("trade"), countries, OUT)
+        (OUT / "model.json").write_text(json.dumps(mdl, ensure_ascii=False, separators=(",", ":")))
+        log(f"Wrote econometric model for {len(mdl['countries'])} economies")
 
     log(f"\nWrote {len(countries)} countries to {OUT / 'countries.json'}")
     log("Coverage (% of countries with field):")
