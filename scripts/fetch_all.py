@@ -30,6 +30,7 @@ import banking  # scripts/banking.py (private banks: structure, deposit insuranc
 import debt  # scripts/debt.py (government debt, r - g, yields, balance of payments, reserves)
 import society  # scripts/society.py (costs of life, mood vs reality, education, happiness, unhappiness)
 import fiscal  # scripts/fiscal.py (fiscal policy of the 25 largest economies)
+import production  # scripts/production.py (value added by sector, GDP by spending, industrial output)
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -63,6 +64,7 @@ MAX_AGE_HOURS = {
     "debt": 24,            # IMF DataMapper (twice a year) + OECD monthly yields
     "society": 24 * 7,     # WHR, OWID, WHO GHE, World Bank, OECD: annual data
     "fiscal": 24 * 7,      # IMF Fiscal Monitor (twice a year) + World Bank GFS + OECD tax rates
+    "production": 24 * 7,  # World Bank national accounts (annual) + OECD monthly industrial production
 }
 
 SOURCE_URLS = {
@@ -87,6 +89,7 @@ SOURCE_URLS = {
     "debt": "https://www.imf.org/external/datamapper + https://data-explorer.oecd.org + https://data.worldbank.org",
     "society": "https://worldhappiness.report + https://ourworldindata.org + https://www.who.int/data/global-health-estimates + https://data.worldbank.org + https://data-explorer.oecd.org",
     "fiscal": "https://www.imf.org/external/datamapper (Fiscal Monitor) + https://data.worldbank.org + https://data-explorer.oecd.org",
+    "production": "https://data.worldbank.org + https://data-explorer.oecd.org",
 }
 
 # Wikidata items that have no ISO3 code (P298) but should be matched.
@@ -388,6 +391,8 @@ FETCHERS = {
     "society": lambda: society.fetch_society(SESSION),
     "fiscal": lambda: fiscal.fetch_fiscal(SESSION, fiscal.top_economies(
         json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [], fiscal.N + 3)),
+    "production": lambda: production.fetch_production(SESSION, production.top_economies(
+        json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [], production.N + 3)),
 }
 
 
@@ -983,6 +988,11 @@ def main() -> int:
         fsc = fiscal.build_fiscal(src["fiscal"], countries)
         (OUT / "fiscal.json").write_text(json.dumps(fsc, ensure_ascii=False, separators=(",", ":")))
         log(f"Wrote fiscal data for {len(fsc['countries'])} economies")
+
+    if src.get("production"):
+        prd = production.build_production(src["production"], countries)
+        (OUT / "production.json").write_text(json.dumps(prd, ensure_ascii=False, separators=(",", ":")))
+        log(f"Wrote production data for {len(prd['countries'])} economies")
 
     log(f"\nWrote {len(countries)} countries to {OUT / 'countries.json'}")
     log("Coverage (% of countries with field):")

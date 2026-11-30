@@ -670,3 +670,10 @@ td .sw, .pw-pipe-l .sw { display: inline-block; width: 10px; height: 10px; borde
 .div-bar { position: absolute; top: 0; height: 100%; border-radius: 3px; }
 .div-bar.up { background: var(--k-leg); } .div-bar.down { background: var(--k-pres); }
 .stack.big { height: 22px; }
+
+/* ---------- Production ---------- */
+.div-row.static { cursor: default; }
+.div-row.static:hover { background: none; }
+.div-row.static .div-bar.up { background: var(--k-pres); }
+.div-row.static .div-bar.down { background: var(--k-leg); }
+#pr-table tr.on { background: var(--surface-2); }

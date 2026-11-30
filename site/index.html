@@ -33,6 +33,7 @@
     <button role="tab" id="tab-happiness" aria-controls="pane-happiness" data-tab="happiness" aria-selected="false">Happiness</button>
     <button role="tab" id="tab-unhappiness" aria-controls="pane-unhappiness" data-tab="unhappiness" aria-selected="false">Unhappiness</button>
     <button role="tab" id="tab-fiscal" aria-controls="pane-fiscal" data-tab="fiscal" aria-selected="false">Fiscal policy</button>
+    <button role="tab" id="tab-production" aria-controls="pane-production" data-tab="production" aria-selected="false">Production</button>
   </nav>
 
   <!-- ===================== Elections ===================== -->
@@ -656,6 +657,31 @@
     </section>
   </div>
 
+  <!-- ===================== Production ===================== -->
+  <div class="pane" id="pane-production" role="tabpanel" aria-labelledby="tab-production" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>Production: what the 25 largest economies make</h2><span class="muted">World Bank national accounts · ILO · OECD · click a country · click a column to sort</span></div>
+      <p class="muted intro">GDP measured from the production side (what each sector adds) and the spending side (who buys it), plus how fast industry is growing month by month.</p>
+      <div class="table-scroll so-table" id="pr-table"></div>
+      <p class="caption">Value added = what a sector sells minus what it buys from other sectors; the sectors' value added sums to GDP (plus taxes on products).</p>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Who makes the world's goods</h2>
+        <div class="legend"><span><span class="sw" style="background:var(--conc3)"></span>Latest year</span><span><span class="sw" style="background:var(--conc5)"></span>2005</span></div></div>
+      <div id="pr-share"></div>
+    </section>
+    <section class="panel" id="pr-detail" aria-live="polite"></section>
+    <section class="panel about">
+      <h2>How it is measured, and who measures it</h2>
+      <div class="how-grid">
+        <div><h3>Value added by sector</h3><p>National statistics offices compile GDP under the UN <strong>System of National Accounts</strong>; the <strong>World Bank</strong> collects them (with the UN and OECD) in current US dollars and as shares of GDP. Industry = mining, manufacturing, energy, water and construction; services = everything from retail to finance, health and government.</p></div>
+        <div><h3>Share of world manufacturing</h3><p>Each country's manufacturing value added in US dollars divided by the world total (World Bank). Because it uses market exchange rates, a strong or weak currency moves the share even if factories produce the same amount.</p></div>
+        <div><h3>GDP by spending</h3><p>The same GDP split by who buys it: households, investment in buildings, machines and inventories, government consumption, and exports minus imports. Shares of GDP, World Bank.</p></div>
+        <div><h3>Jobs, technology, monthly output</h3><p>Employment by sector: <strong>ILO</strong> modelled estimates. Medium and high-tech share of manufacturing: <strong>UNIDO</strong>. Monthly industrial production: <strong>OECD</strong> short-term indicators from national statistics offices (index, seasonally adjusted); China, Indonesia, Saudi Arabia and Argentina are not covered there.</p></div>
+      </div>
+    </section>
+  </div>
+
   <!-- ===================== Costs of life: insurance, accidents and having a baby ===================== -->
   <div class="pane" id="pane-costs" role="tabpanel" aria-labelledby="tab-costs" hidden>
     <section class="panel">
@@ -791,6 +817,7 @@
 <script src="debt.js"></script>
 <script src="society.js"></script>
 <script src="fiscal.js"></script>
+<script src="production.js"></script>
 <script src="tabs.js"></script>
 <script src="trade.js"></script>
 <script src="labour.js"></script>
