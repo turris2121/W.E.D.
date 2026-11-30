@@ -98,6 +98,8 @@ async function load() {
   if (typeof initEarnings === "function") initEarnings();
   if (typeof initTaxes === "function") initTaxes();
   if (typeof initCrypto === "function") initCrypto();
+  if (typeof initHousing === "function") initHousing();
+  if (typeof initGrid === "function") initGrid();
   if (typeof initPower === "function") initPower();
   if (typeof initHealth === "function") initHealth();
 }

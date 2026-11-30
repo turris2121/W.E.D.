@@ -720,3 +720,8 @@ td .sw, .pw-pipe-l .sw { display: inline-block; width: 10px; height: 10px; borde
 .badge.cr-gold-token { border-color: var(--k-leg); }
 .er-flag { color: var(--warn); cursor: help; }
 .warn-note-inline { color: var(--warn); border: 1px solid var(--warn); border-radius: 8px; padding: 8px 10px; margin: 0 0 12px; }
+
+/* ---------- Housing + Grid ---------- */
+#ho-table tr.on, #gr-table tr.on { background: var(--surface-2); }
+.acc { font-weight: 600; }
+.acc-open { color: var(--pos); } .acc-limited { color: var(--warn); } .acc-restricted { color: var(--neg); }

@@ -36,6 +36,8 @@ import materials  # scripts/materials.py (who produces critical minerals and rar
 import earnings  # scripts/earnings.py (earnings calendar, record and lean for the 50 largest US companies)
 import taxes  # scripts/taxes.py (tax revenue and structure, top rates, wealth taxes)
 import crypto  # scripts/crypto.py (30 largest crypto-assets, Fear & Greed)
+import housing  # scripts/housing.py (house prices, affordability, correlations)
+import grid  # scripts/grid.py (grid structure, reliability, transition; reuses Energy outputs)
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -75,6 +77,8 @@ MAX_AGE_HOURS = {
     "earnings": 20,        # daily: Finnhub calendar/estimates + the daily price log (~250 calls, ~5 min)
     "taxes": 24 * 30,      # OECD Revenue Statistics (annual) + top income tax rates
     "crypto": 20,          # daily: CoinGecko markets + 10 price histories + Fear & Greed
+    "housing": 24 * 7,     # BIS property prices (quarterly), OECD, World Bank
+    "grid": 24 * 7,        # World Bank grid indicators (annual); structure in scripts/grid_rules.json
 }
 
 SOURCE_URLS = {
@@ -105,6 +109,8 @@ SOURCE_URLS = {
     "earnings": "https://finnhub.io",
     "taxes": "https://data-explorer.oecd.org (Revenue Statistics, Taxing Wages)",
     "crypto": "https://www.coingecko.com + https://alternative.me/crypto/fear-and-greed-index/",
+    "housing": "https://data.bis.org (property prices, household credit) + https://data-explorer.oecd.org + https://data.worldbank.org",
+    "grid": "https://data.worldbank.org + Energy tab sources (Ember, OWID, Global Energy Monitor)",
 }
 
 # Wikidata items that have no ISO3 code (P298) but should be matched.
@@ -411,6 +417,9 @@ FETCHERS = {
     "taxes": lambda: taxes.fetch_taxes(SESSION, taxes.top_economies(
         json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [], taxes.N)),
     "crypto": lambda: crypto.fetch_crypto(SESSION),
+    "housing": lambda: housing.fetch_housing(SESSION, json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else []),
+    "grid": lambda: grid.fetch_grid(SESSION, fiscal.top_economies(
+        json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [], fiscal.N)),
     "materials": lambda: materials.fetch_materials(SESSION, json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else []),
     "production": lambda: production.fetch_production(SESSION, production.top_economies(
         json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [], production.N + 3)),
@@ -1039,6 +1048,16 @@ def main() -> int:
         cry = crypto.build_crypto(src["crypto"])
         (OUT / "crypto.json").write_text(json.dumps(cry, ensure_ascii=False, separators=(",", ":")))
         log(f"Wrote crypto data for {len(cry['coins'])} assets")
+
+    if src.get("housing"):
+        hs = housing.build_housing(src["housing"], countries, src.get("society"), fiscal.top_economies(countries, fiscal.N))
+        (OUT / "housing.json").write_text(json.dumps(hs, ensure_ascii=False, separators=(",", ":")))
+        log(f"Wrote housing data for {len(hs['countries'])} countries")
+
+    if src.get("grid"):  # after the Energy block: reads site/data/power*.json
+        gd = grid.build_grid(src["grid"], countries, OUT, fiscal.top_economies(countries, fiscal.N))
+        (OUT / "grid.json").write_text(json.dumps(gd, ensure_ascii=False, separators=(",", ":")))
+        log(f"Wrote grid data for {len(gd['countries'])} economies")
 
     log(f"\nWrote {len(countries)} countries to {OUT / 'countries.json'}")
     log("Coverage (% of countries with field):")

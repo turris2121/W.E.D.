@@ -39,6 +39,8 @@
     <button role="tab" id="tab-earnings" aria-controls="pane-earnings" data-tab="earnings" aria-selected="false">Company earnings</button>
     <button role="tab" id="tab-taxes" aria-controls="pane-taxes" data-tab="taxes" aria-selected="false">Taxes</button>
     <button role="tab" id="tab-crypto" aria-controls="pane-crypto" data-tab="crypto" aria-selected="false">Crypto</button>
+    <button role="tab" id="tab-housing" aria-controls="pane-housing" data-tab="housing" aria-selected="false">Housing</button>
+    <button role="tab" id="tab-grid" aria-controls="pane-grid" data-tab="grid" aria-selected="false">Grid &amp; transition</button>
   </nav>
 
   <!-- ===================== Elections ===================== -->
@@ -820,6 +822,49 @@
     </section>
   </div>
 
+  <!-- ===================== Housing ===================== -->
+  <div class="pane" id="pane-housing" role="tabpanel" aria-labelledby="tab-housing" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>Housing market: how prices are moving</h2>
+        <div class="seg" id="ho-scope" role="group" aria-label="Countries"><button data-hos="top" class="on">25 largest economies</button><button data-hos="all">All ~55 countries</button></div></div>
+      <p class="muted intro">Real prices are adjusted for inflation: they show whether homes became more or less expensive compared with everything else. Click a country; click a column to sort.</p>
+      <div class="table-scroll so-table" id="ho-table"></div>
+    </section>
+    <section class="panel" id="ho-detail" aria-live="polite"></section>
+    <section class="panel">
+      <div class="panel-head"><h2>What moves with house prices?</h2><span class="muted">Correlation with the real price change over 5 years</span></div>
+      <div id="ho-corr"></div>
+    </section>
+    <section class="panel about">
+      <h2>How it is measured, and who measures it</h2>
+      <div class="how-grid">
+        <div><h3>Prices</h3><p><strong>Bank for International Settlements</strong> residential property price statistics, compiled from national statistics offices and central banks (usually all dwellings, sometimes only new homes or big cities, so levels are not comparable across countries; changes are). Real prices are deflated by consumer prices. Index 2010 = 100.</p></div>
+        <div><h3>Affordability</h3><p><strong>OECD</strong> analytical house price indicators: price-to-income and price-to-rent ratios shown as % of their own long-term average; well above 100 means homes are expensive relative to what people earn or what renting costs.</p></div>
+        <div><h3>Debt, taxes, politics</h3><p>Household credit: <strong>BIS</strong>. Recurrent property taxes: <strong>OECD Revenue Statistics</strong>. Governance: World Bank Worldwide Governance Indicators. Distrust in government: Wellcome Global Monitor 2020. Population, income, inflation and lending rates: <strong>World Bank</strong>, averaged over five years.</p></div>
+        <div><h3>Reading the correlations</h3><p>A correlation (r) near +1 means the two rise together across countries, near −1 that one rises when the other falls, near 0 no pattern. It does not prove cause: high inflation, for example, comes with fast-growing emerging economies where both incomes and house prices rise.</p></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===================== Grid & energy transition ===================== -->
+  <div class="pane" id="pane-grid" role="tabpanel" aria-labelledby="tab-grid" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>The power grid and the energy transition</h2><span class="muted">25 largest economies · click a country · click a column to sort</span></div>
+      <p class="muted intro">How each country's electricity system is organised, who controls supply, how open it is to private builders, how reliable and clean it is, and what is being built.</p>
+      <div class="table-scroll so-table" id="gr-table"></div>
+    </section>
+    <section class="panel" id="gr-detail" aria-live="polite"></section>
+    <section class="panel about">
+      <h2>How it is measured, and who measures it</h2>
+      <div class="how-grid">
+        <div><h3>Generation and what is being built</h3><p>From the Energy tab: <strong>Ember</strong> and <strong>Our World in Data</strong> for the generation mix and carbon intensity; <strong>Global Energy Monitor</strong> trackers for power plants under construction.</p></div>
+        <div><h3>Reliability</h3><p><strong>World Bank</strong>: transmission and distribution losses (% of electricity produced, including theft) and the Enterprise Surveys of firms (share reporting at least one outage). Surveys are carried out years apart and only where the World Bank runs them.</p></div>
+        <div><h3>Who controls the grid</h3><p>Short summaries of each market's structure, operator, regulator, ownership and rules for private builders, maintained by hand (checked November 2026). Laws change: Mexico's 2025 Electricity Sector Law, for example, gave the state utility CFE at least 54% of supply.</p></div>
+        <div><h3>Business opportunities</h3><p>Derived by fixed rules from the indicators and the country notes. They point to where the gaps are, not to investments that will pay.</p></div>
+      </div>
+    </section>
+  </div>
+
   <!-- ===================== Costs of life: insurance, accidents and having a baby ===================== -->
   <div class="pane" id="pane-costs" role="tabpanel" aria-labelledby="tab-costs" hidden>
     <section class="panel">
@@ -961,6 +1006,8 @@
 <script src="earnings.js"></script>
 <script src="taxes.js"></script>
 <script src="crypto.js"></script>
+<script src="housing.js"></script>
+<script src="grid.js"></script>
 <script src="tabs.js"></script>
 <script src="trade.js"></script>
 <script src="labour.js"></script>

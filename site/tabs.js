@@ -5,15 +5,15 @@
    Load order: banks.js, then this file. banks.js has its own 3-tab versions of initTabs/tabHash;
    these later declarations replace them, and activateTab() below keeps banks.js's calls working. */
 
-const TAB_NAMES = ["elections", "countries", "trade", "labour", "food", "energy", "health", "banks", "banking", "debt", "costs", "mood", "education", "happiness", "unhappiness", "fiscal", "production", "supply", "materials", "earnings", "taxes", "crypto"];
+const TAB_NAMES = ["elections", "countries", "trade", "labour", "food", "energy", "health", "banks", "banking", "debt", "costs", "mood", "education", "happiness", "unhappiness", "fiscal", "production", "supply", "materials", "earnings", "taxes", "crypto", "housing", "grid"];
 const tabState = { active: "elections", sub: "" };
 
 // Two-level navigation: bundles (top row) group the tabs (second row). Tab ids and #hash links are unchanged;
 // opening a tab from any link selects its bundle. A tab not listed in a bundle goes to the last bundle.
 const BUNDLES = [
   { id: "government", label: "Government", hint: "Politics, money and the state", tabs: ["countries", "elections", "trade", "debt", "banks", "banking", "fiscal", "taxes"] },
-  { id: "industry", label: "Industry", hint: "Energy, production, materials, companies and crypto", tabs: ["energy", "production", "supply", "materials", "earnings", "crypto"] },
-  { id: "society", label: "Society", hint: "How people live", tabs: ["food", "health", "labour", "costs", "education", "mood", "happiness", "unhappiness"] },
+  { id: "industry", label: "Industry", hint: "Energy, production, materials, companies and crypto", tabs: ["energy", "grid", "production", "supply", "materials", "earnings", "crypto"] },
+  { id: "society", label: "Society", hint: "How people live", tabs: ["food", "health", "labour", "costs", "housing", "education", "mood", "happiness", "unhappiness"] },
 ];
 const DEFAULT_TAB = "elections"; // landing page; Countries stays first in the Government row
 const bundleState = { active: "government", last: {} };
