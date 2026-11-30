@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-30T01:00:36+00:00",
+  "generated_at": "2026-11-30T01:40:27+00:00",
   "count": 197,
   "sources": {
     "countries": {
@@ -64,7 +64,7 @@
     },
     "census": {
       "url": "https://www.census.gov/foreign-trade",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-11-30T01:00:36+00:00"
     },
     "labour": {
@@ -80,7 +80,7 @@
     "energy": {
       "url": "https://ember-energy.org + https://ourworldindata.org/energy + https://globalenergymonitor.org + https://www.worldbank.org/en/research/commodity-markets",
       "status": "cached",
-      "fetched_at": "2026-11-30T00:59:04+00:00"
+      "fetched_at": "2026-11-30T01:39:17+00:00"
     }
   },
   "coverage_percent": {
