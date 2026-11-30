@@ -26,6 +26,7 @@
     <button role="tab" id="tab-health" aria-controls="pane-health" data-tab="health" aria-selected="false">Health</button>
     <button role="tab" id="tab-banks" aria-controls="pane-banks" data-tab="banks" aria-selected="false">Central banks</button>
     <button role="tab" id="tab-banking" aria-controls="pane-banking" data-tab="banking" aria-selected="false">Private banks</button>
+    <button role="tab" id="tab-debt" aria-controls="pane-debt" data-tab="debt" aria-selected="false">Debt &amp; capital flows</button>
   </nav>
 
   <!-- ===================== Elections ===================== -->
@@ -568,6 +569,62 @@
     </section>
   </div>
 
+  <!-- ===================== Debt & capital flows ===================== -->
+  <div class="pane" id="pane-debt" role="tabpanel" aria-labelledby="tab-debt" hidden>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Government debt, interest and the money flowing in and out</h2>
+        <span class="muted">IMF Fiscal Monitor &amp; WEO · OECD · World Bank</span>
+      </div>
+      <p class="muted intro">Eight warning lights per country: how big the debt is, what it costs, whether growth outpaces interest (r − g), what markets charge, and whether the country depends on foreign money. ■ Concern · ▲ Watch · ● OK. Thresholds are stricter for emerging markets. Click a country.</p>
+      <div class="table-scroll">
+        <table id="db-tbl">
+          <thead><tr>
+            <th data-k="name">Country</th>
+            <th data-k="flags">Flags</th>
+            <th data-k="debt" class="num">Debt % GDP</th>
+            <th data-k="deficit" class="num">Balance % GDP</th>
+            <th data-k="interest" class="num">Interest % revenue</th>
+            <th data-k="rg" class="num">r − g</th>
+            <th data-k="gap" class="num">Stabilising gap</th>
+            <th data-k="y10" class="num">10y yield %</th>
+            <th data-k="spread" class="num">Spread pp</th>
+            <th data-k="ca" class="num">Current account % GDP</th>
+            <th data-k="reserves" class="num">Reserves (IMF ARA)</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="caption">Spread: over US Treasuries (over German Bunds for euro members). Stabilising gap: primary balance needed to keep debt/GDP flat minus the actual one; positive means debt/GDP is rising.</p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Does the market punish debt?</h2>
+        <div class="legend"><span><span class="sw" style="background:var(--k-pres)"></span>Advanced economies</span><span><span class="sw" style="background:var(--k-leg)"></span>Emerging markets</span></div>
+      </div>
+      <p class="muted intro">Not simply: Japan has the most debt and some of the lowest yields, Brazil and Mexico much less debt and far higher yields. What investors price is inflation, the currency the debt is in, who holds it, and trust in the institutions.</p>
+      <div class="chart" id="db-scatter"></div>
+    </section>
+
+    <section class="panel" id="db-detail" aria-live="polite"></section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Debt crises to learn from</h2></div>
+      <div class="insights" id="db-cases"></div>
+    </section>
+
+    <section class="panel about">
+      <h2>About this data</h2>
+      <p>Debt sustainability uses the standard identity: the change in debt/GDP equals (r − g)/(1 + g) × debt minus the primary balance, where r is the effective interest rate on the debt and g nominal GDP growth. When g is above r, a country can run small primary deficits and still see its debt ratio fall; when r is above g, it needs surpluses.</p>
+      <p class="muted">Sources: <a href="https://www.imf.org/external/datamapper/" target="_blank" rel="noopener">IMF DataMapper</a> (Fiscal Monitor: debt, balances, revenue; World Economic Outlook: current account, growth, inflation; Assessing Reserve Adequacy), current editions with projections.
+        <a href="https://data-explorer.oecd.org" target="_blank" rel="noopener">OECD</a> monthly 10-year and 3-month rates (not available for Türkiye, Russia, Saudi Arabia, Vietnam, Uruguay, Argentina).
+        <a href="https://data.worldbank.org" target="_blank" rel="noopener">World Bank</a> FDI, reserves and external debt (external debt only for low and middle-income countries).
+        Headline debt and balance reuse the Central banks tab's OECD Economic Outlook figures where available, so both tabs match. Interest is net interest (primary minus overall balance).
+        Not covered: who holds the debt (domestic vs foreign), its maturity and currency mix, and credit ratings, for which no free API exists.</p>
+    </section>
+  </div>
+
   <div class="tip" id="tip" hidden></div>
   <footer class="foot" id="foot"></footer>
 </div>
@@ -585,6 +642,7 @@
 <script src="month.js"></script>
 <script src="banks.js"></script>
 <script src="banking.js"></script>
+<script src="debt.js"></script>
 <script src="tabs.js"></script>
 <script src="trade.js"></script>
 <script src="labour.js"></script>

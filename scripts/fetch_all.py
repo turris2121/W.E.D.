@@ -26,6 +26,7 @@ import food  # scripts/food.py (FAOSTAT diets, self-sufficiency, food import par
 import energy  # scripts/energy.py (Ember, OWID, GEM pipeline, World Bank energy prices)
 import health  # scripts/health.py (WHO outcomes, causes of death, health systems, spending, risks)
 import banking  # scripts/banking.py (private banks: structure, deposit insurance, run-risk lights)
+import debt  # scripts/debt.py (government debt, r - g, yields, balance of payments, reserves)
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -56,6 +57,7 @@ MAX_AGE_HOURS = {
     "energy": 24,          # World Bank prices monthly, Ember/OWID/GEM a few times a year; ~25 MB, daily is fine
     "health": 24 * 7,      # WHO data change a few times a year
     "banking": 24 * 7,     # World Bank GFDD (annual) + IMF FSI (quarterly)
+    "debt": 24,            # IMF DataMapper (twice a year) + OECD monthly yields
 }
 
 SOURCE_URLS = {
@@ -77,6 +79,7 @@ SOURCE_URLS = {
     "energy": "https://ember-energy.org + https://ourworldindata.org/energy + https://globalenergymonitor.org + https://www.worldbank.org/en/research/commodity-markets",
     "health": "https://www.who.int/data/gho (GHO API + Global Health Estimates)",
     "banking": "https://data.worldbank.org (GFDD) + https://data.imf.org (FSI, via db.nomics.world)",
+    "debt": "https://www.imf.org/external/datamapper + https://data-explorer.oecd.org + https://data.worldbank.org",
 }
 
 # Wikidata items that have no ISO3 code (P298) but should be matched.
@@ -374,6 +377,7 @@ FETCHERS = {
     "health": lambda: health.fetch_health(SESSION, (load_cache("health") or {}).get("data")),
     "banking": lambda: banking.fetch_banking(
         SESSION, {k: v.get("iso2") for k, v in ((load_cache("countries") or {}).get("data") or {}).items()}),
+    "debt": lambda: debt.fetch_debt(SESSION),
 }
 
 
@@ -953,6 +957,11 @@ def main() -> int:
         bk = banking.build_banking(src["banking"], countries, cbs)
         (OUT / "banking.json").write_text(json.dumps(bk, ensure_ascii=False, separators=(",", ":")))
         log(f"Wrote private-banking data for {len(bk)} countries")
+
+    if src.get("debt"):
+        dbt = debt.build_debt(src["debt"], countries, src.get("macro"))
+        (OUT / "debt.json").write_text(json.dumps(dbt, ensure_ascii=False, separators=(",", ":")))
+        log(f"Wrote debt data for {len(dbt['countries'])} countries")
 
     log(f"\nWrote {len(countries)} countries to {OUT / 'countries.json'}")
     log("Coverage (% of countries with field):")

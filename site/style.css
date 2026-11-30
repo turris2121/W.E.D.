@@ -618,3 +618,11 @@ td .sw, .pw-pipe-l .sw { display: inline-block; width: 10px; height: 10px; borde
 .hl-rank { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
 .hl-cause-v { font-size: 13px; font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) { .hl-cause { grid-template-columns: 22px 1fr; } .hl-cause .fd-bar-track, .hl-cause-v { grid-column: 2; } }
+
+/* ---------- Debt ---------- */
+#db-tbl tr.on { background: var(--surface-2); }
+#db-tbl td.flags { white-space: nowrap; }
+.formula .eq { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; background: var(--surface-2); border-radius: 6px; padding: 8px 10px; }
+.formula p { margin: 0 0 8px; }
+#db-scatter .hdot.sel { stroke: var(--text); stroke-width: 2; }
+#db-scatter .small-l { font-size: 11px; font-weight: 600; fill: var(--text-2); }
