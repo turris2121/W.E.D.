@@ -36,6 +36,7 @@
     <button role="tab" id="tab-production" aria-controls="pane-production" data-tab="production" aria-selected="false">Production</button>
     <button role="tab" id="tab-supply" aria-controls="pane-supply" data-tab="supply" aria-selected="false">Supply chains</button>
     <button role="tab" id="tab-materials" aria-controls="pane-materials" data-tab="materials" aria-selected="false">Key materials</button>
+    <button role="tab" id="tab-earnings" aria-controls="pane-earnings" data-tab="earnings" aria-selected="false">Company earnings</button>
   </nav>
 
   <!-- ===================== Elections ===================== -->
@@ -744,6 +745,26 @@
     </section>
   </div>
 
+  <!-- ===================== Company earnings ===================== -->
+  <div class="pane" id="pane-earnings" role="tabpanel" aria-labelledby="tab-earnings" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>When the 50 largest US companies report results</h2>
+        <div class="seg" id="er-filter" role="group" aria-label="Show"><button data-erf="upcoming" class="on">Next 45 days</button><button data-erf="all">All 50</button></div></div>
+      <p class="muted intro">Dates, what analysts expect, each company's record of beating expectations, and a rule-based lean on how the shares might react, with the reasons. Click a company. <span id="er-asof"></span></p>
+      <div class="table-scroll so-table" id="er-list"></div>
+    </section>
+    <section class="panel" id="er-detail" aria-live="polite"></section>
+    <section class="panel about">
+      <h2>How it is measured, and what it is not</h2>
+      <div class="how-grid">
+        <div><h3>Dates and expectations</h3><p><strong>Finnhub</strong> earnings calendar: confirmed or estimated reporting dates, whether results come before the market opens or after it closes, and the consensus (average) analyst estimate for earnings per share and revenue. Dates can move until the company confirms them.</p></div>
+        <div><h3>Chance of beating</h3><p>The company's record of beating the EPS estimate in recent quarters, blended with the long-run market rate (about 3 in 4 S&amp;P 500 companies beat, per FactSet) so a short record doesn't give 0% or 100%. Companies guide analysts towards beatable numbers, which is why beats are common.</p></div>
+        <div><h3>The lean and its reasons</h3><p>Transparent rules: a steady beat record and analysts upgrading push up; a big run-up in the shares before results (expectations already priced in) or a weak beat record push down. Analyst ratings from Finnhub; price returns from Finnhub company metrics.</p></div>
+        <div><h3>Not investment advice</h3><p>Share prices react to guidance, margins and surprises nobody can see in advance; studies find the direction of the move after results is close to 50/50. Reactions after reports are recorded from Finnhub's daily quotes starting with this tab, so that history builds up over time.</p></div>
+      </div>
+    </section>
+  </div>
+
   <!-- ===================== Costs of life: insurance, accidents and having a baby ===================== -->
   <div class="pane" id="pane-costs" role="tabpanel" aria-labelledby="tab-costs" hidden>
     <section class="panel">
@@ -882,6 +903,7 @@
 <script src="production.js"></script>
 <script src="supply.js"></script>
 <script src="materials.js"></script>
+<script src="earnings.js"></script>
 <script src="tabs.js"></script>
 <script src="trade.js"></script>
 <script src="labour.js"></script>

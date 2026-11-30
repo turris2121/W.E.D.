@@ -33,6 +33,7 @@ import fiscal  # scripts/fiscal.py (fiscal policy of the 25 largest economies)
 import production  # scripts/production.py (value added by sector, GDP by spending, industrial output)
 import supply  # scripts/supply.py (supply-chain pressure, chokepoints, import dependence)
 import materials  # scripts/materials.py (who produces critical minerals and rare farm products)
+import earnings  # scripts/earnings.py (earnings calendar, record and lean for the 50 largest US companies)
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -69,6 +70,7 @@ MAX_AGE_HOURS = {
     "production": 24 * 7,  # World Bank national accounts (annual) + OECD monthly industrial production
     "supply": 24 * 7,      # NY Fed GSCPI (monthly) + IMF PortWatch (daily, throttled: many small requests)
     "materials": 24 * 30,  # USGS/BGS via OWID (annual) + FAOSTAT crops (annual, ~35 MB zip)
+    "earnings": 20,        # daily: Finnhub calendar/estimates + the daily price log (~250 calls, ~5 min)
 }
 
 SOURCE_URLS = {
@@ -96,6 +98,7 @@ SOURCE_URLS = {
     "production": "https://data.worldbank.org + https://data-explorer.oecd.org",
     "supply": "https://www.newyorkfed.org/research/policy/gscpi + https://portwatch.imf.org",
     "materials": "https://ourworldindata.org/metals-minerals (USGS, BGS) + https://www.fao.org/faostat/",
+    "earnings": "https://finnhub.io",
 }
 
 # Wikidata items that have no ISO3 code (P298) but should be matched.
@@ -398,6 +401,7 @@ FETCHERS = {
     "fiscal": lambda: fiscal.fetch_fiscal(SESSION, fiscal.top_economies(
         json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [], fiscal.N + 3)),
     "supply": lambda: supply.fetch_supply(SESSION),
+    "earnings": lambda: earnings.fetch_earnings(SESSION, (load_cache("earnings") or {}).get("data")),
     "materials": lambda: materials.fetch_materials(SESSION, json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else []),
     "production": lambda: production.fetch_production(SESSION, production.top_economies(
         json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [], production.N + 3)),
@@ -1011,6 +1015,11 @@ def main() -> int:
         mat = materials.build_materials(src["materials"], countries)
         (OUT / "materials.json").write_text(json.dumps(mat, ensure_ascii=False, separators=(",", ":")))
         log(f"Wrote key-materials data ({len(mat['items'])} materials)")
+
+    if src.get("earnings"):
+        ern = earnings.build_earnings(src["earnings"])
+        (OUT / "earnings.json").write_text(json.dumps(ern, ensure_ascii=False, separators=(",", ":")))
+        log(f"Wrote earnings data for {len(ern['companies'])} companies ({len(ern['upcoming'])} with a date)")
 
     log(f"\nWrote {len(countries)} countries to {OUT / 'countries.json'}")
     log("Coverage (% of countries with field):")
