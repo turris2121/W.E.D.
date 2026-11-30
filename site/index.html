@@ -34,6 +34,7 @@
     <button role="tab" id="tab-unhappiness" aria-controls="pane-unhappiness" data-tab="unhappiness" aria-selected="false">Unhappiness</button>
     <button role="tab" id="tab-fiscal" aria-controls="pane-fiscal" data-tab="fiscal" aria-selected="false">Fiscal policy</button>
     <button role="tab" id="tab-production" aria-controls="pane-production" data-tab="production" aria-selected="false">Production</button>
+    <button role="tab" id="tab-supply" aria-controls="pane-supply" data-tab="supply" aria-selected="false">Supply chains</button>
   </nav>
 
   <!-- ===================== Elections ===================== -->
@@ -682,6 +683,37 @@
     </section>
   </div>
 
+  <!-- ===================== Supply chains ===================== -->
+  <div class="pane" id="pane-supply" role="tabpanel" aria-labelledby="tab-supply" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>How stressed are global supply chains?</h2><span class="muted">New York Fed Global Supply Chain Pressure Index</span></div>
+      <p class="muted intro">One number for the whole world: 0 is normal, each point is one standard deviation away from the historical average. It hit its record during the 2021 shortages of chips, containers and parts.</p>
+      <div class="bd-stats" id="sc-pressure-stats"></div>
+      <div class="chart" id="sc-pressure"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Shipping chokepoints</h2><span class="muted">IMF PortWatch · click a row</span></div>
+      <p class="muted intro">About 80% of world trade by volume goes by sea, much of it through a few narrow passages. Traffic compared with 2023 shows detours: ships avoiding the Red Sea since late 2023 go around Africa instead of through Suez.</p>
+      <div class="table-scroll so-table" id="sc-choke-table"></div>
+      <h3 id="sc-choke-title" style="margin-top:12px"></h3>
+      <div class="chart" id="sc-choke-chart"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Who depends on a single supplier?</h2><span class="muted">UN Comtrade (Trade tab data)</span></div>
+      <div class="picker" id="sc-dep-picker" role="group" aria-label="Choose an importer"></div>
+      <div id="sc-dep"></div>
+    </section>
+    <section class="panel about">
+      <h2>How it is measured, and who measures it</h2>
+      <div class="how-grid">
+        <div><h3>Pressure index</h3><p>The <strong>Federal Reserve Bank of New York</strong> combines shipping costs (Baltic Dry Index, Harpex container rates), air freight costs (US–Asia and US–Europe), and supply-chain questions from manufacturing surveys (PMI delivery times, backlogs, purchased stocks) in seven large economies, then strips out demand effects. Monthly, revised each release; the latest vintage is shown.</p></div>
+        <div><h3>Chokepoints</h3><p><strong>IMF PortWatch</strong>, with the University of Oxford and the UN Global Platform: daily counts of ships crossing each chokepoint and their estimated cargo capacity, from satellite AIS ship-position signals. 2023 here means January–October, before attacks on shipping in the Red Sea began.</p></div>
+        <div><h3>Dependence</h3><p>From the Trade tab's <strong>UN Comtrade</strong> data: an importer's total imports of each good (HS chapter) and what each other major economy reports selling it. A high share for one supplier means a single trade dispute, war or factory fire can stop production. Suppliers outside the group are counted as "others".</p></div>
+        <div><h3>Not included yet</h3><p>The OECD's Trade in Value Added (how much of a country's exports is foreign content) was not reachable during this build and can be added later. Critical-minerals concentration (USGS, IEA) is published as reports rather than open data.</p></div>
+      </div>
+    </section>
+  </div>
+
   <!-- ===================== Costs of life: insurance, accidents and having a baby ===================== -->
   <div class="pane" id="pane-costs" role="tabpanel" aria-labelledby="tab-costs" hidden>
     <section class="panel">
@@ -818,6 +850,7 @@
 <script src="society.js"></script>
 <script src="fiscal.js"></script>
 <script src="production.js"></script>
+<script src="supply.js"></script>
 <script src="tabs.js"></script>
 <script src="trade.js"></script>
 <script src="labour.js"></script>

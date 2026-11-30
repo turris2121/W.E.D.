@@ -677,3 +677,8 @@ td .sw, .pw-pipe-l .sw { display: inline-block; width: 10px; height: 10px; borde
 .div-row.static .div-bar.up { background: var(--k-pres); }
 .div-row.static .div-bar.down { background: var(--k-leg); }
 #pr-table tr.on { background: var(--surface-2); }
+
+/* ---------- Supply chains ---------- */
+#sc-choke-table tr.on { background: var(--surface-2); }
+#sc-choke-table tbody tr { cursor: pointer; }
+.dep-row { cursor: help; }
