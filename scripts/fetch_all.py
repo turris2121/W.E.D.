@@ -24,6 +24,7 @@ import trade  # scripts/trade.py (trade flows, tariffs, taxes)
 import labour  # scripts/labour.py (harmonised unemployment, definition changes, minimum wages)
 import food  # scripts/food.py (FAOSTAT diets, self-sufficiency, food import partners)
 import energy  # scripts/energy.py (Ember, OWID, GEM pipeline, World Bank energy prices)
+import banking  # scripts/banking.py (private banks: structure, deposit insurance, run-risk lights)
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -52,6 +53,7 @@ MAX_AGE_HOURS = {
     "labour": 24 * 7,      # ILOSTAT updates monthly at most; weekly is plenty
     "food": 24 * 7,        # FAOSTAT bulk files; re-downloaded only when FAO publishes a new version
     "energy": 24,          # World Bank prices monthly, Ember/OWID/GEM a few times a year; ~25 MB, daily is fine
+    "banking": 24 * 7,     # World Bank GFDD (annual) + IMF FSI (quarterly)
 }
 
 SOURCE_URLS = {
@@ -71,6 +73,7 @@ SOURCE_URLS = {
     "labour": "https://ilostat.ilo.org (SDMX API)",
     "food": "https://www.fao.org/faostat/ (bulk downloads)",
     "energy": "https://ember-energy.org + https://ourworldindata.org/energy + https://globalenergymonitor.org + https://www.worldbank.org/en/research/commodity-markets",
+    "banking": "https://data.worldbank.org (GFDD) + https://data.imf.org (FSI, via db.nomics.world)",
 }
 
 # Wikidata items that have no ISO3 code (P298) but should be matched.
@@ -358,6 +361,8 @@ FETCHERS = {
     "labour": lambda: labour.fetch_labour(SESSION),
     "food": lambda: food.fetch_food(SESSION, (load_cache("food") or {}).get("data")),
     "energy": lambda: energy.fetch_energy(SESSION),
+    "banking": lambda: banking.fetch_banking(
+        SESSION, {k: v.get("iso2") for k, v in ((load_cache("countries") or {}).get("data") or {}).items()}),
 }
 
 
@@ -921,6 +926,13 @@ def main() -> int:
         for iso, d in details.items():
             (OUT / "power" / f"{iso}.json").write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")))
         log(f"Wrote energy data for {len(details)} countries" + (f" (source errors: {en['errors']})" if en["errors"] else ""))
+
+    if src.get("banking"):
+        cb_path = OUT / "central_banks.json"
+        cbs = json.loads(cb_path.read_text()) if cb_path.exists() else None
+        bk = banking.build_banking(src["banking"], countries, cbs)
+        (OUT / "banking.json").write_text(json.dumps(bk, ensure_ascii=False, separators=(",", ":")))
+        log(f"Wrote private-banking data for {len(bk)} countries")
 
     log(f"\nWrote {len(countries)} countries to {OUT / 'countries.json'}")
     log("Coverage (% of countries with field):")

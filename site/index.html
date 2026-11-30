@@ -24,6 +24,7 @@
     <button role="tab" id="tab-food" aria-controls="pane-food" data-tab="food" aria-selected="false">Food</button>
     <button role="tab" id="tab-energy" aria-controls="pane-energy" data-tab="energy" aria-selected="false">Energy</button>
     <button role="tab" id="tab-banks" aria-controls="pane-banks" data-tab="banks" aria-selected="false">Central banks</button>
+    <button role="tab" id="tab-banking" aria-controls="pane-banking" data-tab="banking" aria-selected="false">Private banks</button>
   </nav>
 
   <!-- ===================== Elections ===================== -->
@@ -447,6 +448,74 @@
     </section>
   </div>
 
+  <!-- ===================== Private banks ===================== -->
+  <div class="pane" id="pane-banking" role="tabpanel" aria-labelledby="tab-banking" hidden>
+    <section class="panel">
+      <div class="panel-head">
+        <h2>How safe are the banks? Warning lights for a bank run</h2>
+        <span class="muted">IMF Financial Soundness Indicators · World Bank · national deposit insurers</span>
+      </div>
+      <p class="muted intro">Eight signals that have preceded past bank runs, measured for each banking system. ■ Concern and ▲ Watch use fixed thresholds explained on each card. This describes risk; it doesn't predict a run. Click a country.</p>
+      <div class="table-scroll">
+        <table id="bk-tbl">
+          <thead><tr>
+            <th data-k="name">Country</th>
+            <th data-k="flags">Flags</th>
+            <th data-k="cover" class="num">Deposit cover</th>
+            <th data-k="concentration" class="num">Top-5 share %</th>
+            <th data-k="capital" class="num">Capital %</th>
+            <th data-k="npl" class="num">Bad loans %</th>
+            <th data-k="liquidity" class="num">Liquidity %</th>
+            <th data-k="funding" class="num">Deposits / loans %</th>
+            <th data-k="dollar" class="num">FX liabilities %</th>
+            <th data-k="rates" class="num">Rate change 12m</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="caption">● OK · ▲ Watch · ■ Concern · – no data. Deposit cover = insured amount per person per bank in US$, and as a multiple of income per person.</p>
+    </section>
+
+    <section class="panel" id="bk-detail" aria-live="polite"></section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>A handful of players, or many?</h2></div>
+      <p class="muted intro">In most countries five banks hold most of the assets. More concentration means fewer, bigger banks: often more stable day to day, but each one is "too big to fail".</p>
+      <div id="bk-conc"></div>
+    </section>
+
+    <section class="panel">
+      <h2>What to check to spot a bank run before it happens</h2>
+      <p class="muted intro">A run is about one bank's depositors losing trust, and it can now happen in hours over a phone app. These are the signals supervisors and analysts watch, bank by bank:</p>
+      <ol class="checklist">
+        <li><strong>Uninsured deposits.</strong> What share of deposits is above the insurance limit? Insured savers have no reason to run. At SVB over 90% were uninsured.</li>
+        <li><strong>Who the depositors are.</strong> Many large, similar, connected depositors (start-ups, crypto firms, one region, foreign residents) can all leave at once.</li>
+        <li><strong>Hidden bond losses.</strong> When rates rise, bonds bought earlier lose value. Compare "unrealised losses" (often in held-to-maturity securities) with the bank's capital.</li>
+        <li><strong>Liquidity.</strong> The Liquidity Coverage Ratio (cash and easy-to-sell assets for 30 days of stressed outflows; minimum 100%) and how much it can borrow from the central bank against collateral.</li>
+        <li><strong>Funding mix.</strong> Loans much larger than deposits means dependence on market funding that can disappear overnight (Northern Rock).</li>
+        <li><strong>Capital.</strong> CET1 ratio well above the minimum (Basel III: 4.5% plus buffers, in practice 10–13%) and how fast it is falling.</li>
+        <li><strong>Loan quality and concentration.</strong> Rising bad loans, or too much in one sector (commercial property, a single industry or region).</li>
+        <li><strong>Currency mismatch.</strong> Deposits in dollars or another foreign currency that the central bank cannot print (Uruguay 2002).</li>
+        <li><strong>Market signals.</strong> A falling share price, rising credit-default-swap spreads, rating downgrades and deposit outflows reported in quarterly results often move before supervisors act.</li>
+        <li><strong>The safety net.</strong> How high and how fast the deposit insurance is, whether there is a credible resolution regime, and whether the sovereign can back it.</li>
+      </ol>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Bank runs and crises to learn from</h2></div>
+      <div class="insights" id="bk-cases"></div>
+    </section>
+
+    <section class="panel about">
+      <h2>About this data</h2>
+      <p>Indicators are system-wide averages for deposit-taking banks. A healthy system can still contain a weak bank, which is exactly what happened with SVB in 2023, so the checklist above matters as much as the averages.</p>
+      <p class="muted">Sources: <a href="https://data.imf.org" target="_blank" rel="noopener">IMF Financial Soundness Indicators</a> (via <a href="https://db.nomics.world" target="_blank" rel="noopener">DBnomics</a>), quarterly, latest available, often 2–6 quarters behind; definitions of liquidity ratios differ by country.
+        <a href="https://www.worldbank.org/en/publication/gfdr/data/global-financial-development-database" target="_blank" rel="noopener">World Bank Global Financial Development Database</a> (concentration to 2021, foreign banks 2013).
+        Deposit insurance, licensing and resolution: national insurers and supervisors, checked November 2026 (scripts/banking_rules.json). Crisis years: Laeven &amp; Valencia, IMF systemic banking crises database.
+        Interest-rate change: the Central banks tab (BIS).</p>
+    </section>
+  </div>
+
   <div class="tip" id="tip" hidden></div>
   <footer class="foot" id="foot"></footer>
 </div>
@@ -463,6 +532,7 @@
 <script src="app.js"></script>
 <script src="month.js"></script>
 <script src="banks.js"></script>
+<script src="banking.js"></script>
 <script src="tabs.js"></script>
 <script src="trade.js"></script>
 <script src="labour.js"></script>
