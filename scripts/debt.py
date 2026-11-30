@@ -48,6 +48,7 @@ WB_IND = {
     "short_debt_reserves": "DT.DOD.DSTC.IR.ZS",  # short-term external debt, % of reserves
 }
 # Central banks tab (macro.json) area code -> the country it describes (euro area XM is not one country)
+REUSABLE = {"OECD Economic Outlook", "IMF Fiscal Monitor (DataMapper)"}
 MACRO_AREA = {"US": "USA", "CN": "CHN", "JP": "JPN", "GB": "GBR", "IN": "IND", "BR": "BRA", "CA": "CAN",
               "RU": "RUS", "KR": "KOR", "AU": "AUS", "MX": "MEX", "CH": "CHE"}
 
@@ -145,13 +146,14 @@ def build_debt(raw: dict | None, countries: list[dict], macro: dict | None) -> d
         adv = c.get("income_level") == "High income" and iso not in ("SAU", "URY")
         # headline (reused from the Central banks tab where it has this country)
         cb = reuse.get(iso)
-        # Reuse only the Central banks tab's OECD Economic Outlook figures: its IMF fallback is an older
-        # WEO edition than the Fiscal Monitor used here.
-        if cb and (cb.get("source", {}).get("debt") != "OECD Economic Outlook"):
+        # Reuse the Central banks tab's figures when they come from the same current sources used here
+        # (OECD Economic Outlook, or the IMF Fiscal Monitor via DataMapper); skip older fallbacks.
+        cb_src = (cb or {}).get("source", {}).get("debt")
+        if cb and cb_src not in REUSABLE:
             cb = None
         head_debt = _latest(cb["debt"], year) if cb and cb.get("debt") else _latest(m.get("debt"), year)
         head_bal = _latest(cb["balance"], year) if cb and cb.get("balance") else _latest(m.get("balance"), year)
-        head_src = "OECD Economic Outlook (same as the Central banks tab)" if cb and cb.get("debt") else "IMF Fiscal Monitor"
+        head_src = f"{cb_src} (same as the Central banks tab)" if cb and cb.get("debt") else "IMF Fiscal Monitor"
 
         # sustainability (all IMF WEO, same vintage)
         y = str(year)
