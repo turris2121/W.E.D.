@@ -35,6 +35,7 @@
     <button role="tab" id="tab-fiscal" aria-controls="pane-fiscal" data-tab="fiscal" aria-selected="false">Fiscal policy</button>
     <button role="tab" id="tab-production" aria-controls="pane-production" data-tab="production" aria-selected="false">Production</button>
     <button role="tab" id="tab-supply" aria-controls="pane-supply" data-tab="supply" aria-selected="false">Supply chains</button>
+    <button role="tab" id="tab-materials" aria-controls="pane-materials" data-tab="materials" aria-selected="false">Key materials</button>
   </nav>
 
   <!-- ===================== Elections ===================== -->
@@ -714,6 +715,35 @@
     </section>
   </div>
 
+  <!-- ===================== Key materials ===================== -->
+  <div class="pane" id="pane-materials" role="tabpanel" aria-labelledby="tab-materials" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>Small countries, giant shares</h2><span class="muted">Economies under 1% of world GDP that produce 15% or more of a material</span></div>
+      <p class="muted intro">The world's supply of some materials depends on one small economy, which gives it outsized importance and makes buyers vulnerable to its weather, politics or a single mine. Click one to see everything that country produces.</p>
+      <div class="giants" id="mt-small"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Who controls each material</h2>
+        <div class="seg" id="mt-filter" role="group" aria-label="Filter"><button data-mtf="all" class="on">All</button><button data-mtf="mineral">Minerals &amp; metals</button><button data-mtf="crop">Farm products</button></div></div>
+      <p class="muted intro">Share of world production held by the top three producers (coloured) and everyone else (grey), most concentrated first. Click a material for the details.</p>
+      <div class="mt-grid" id="mt-grid"></div>
+    </section>
+    <section class="panel" id="mt-detail" aria-live="polite"></section>
+    <section class="panel">
+      <div class="panel-head"><h2>What does a country produce for the world?</h2><select id="mt-country-sel" aria-label="Country"></select></div>
+      <div id="mt-country"></div>
+    </section>
+    <section class="panel about">
+      <h2>How it is measured, and who measures it</h2>
+      <div class="how-grid">
+        <div><h3>Minerals and metals</h3><p><strong>US Geological Survey</strong> (Mineral Commodity Summaries) and the <strong>British Geological Survey</strong> (World Mineral Statistics), compiled by Our World in Data. Tonnes of contained metal or mineral, mine output unless marked refinery or smelter. Some countries withhold data (shown as missing), and the latest year is often an estimate.</p></div>
+        <div><h3>Farm products</h3><p><strong>FAO (FAOSTAT)</strong>, production in tonnes reported by national agriculture ministries, with FAO estimates where they are missing. Volumes, not value: Madagascar's share of the vanilla <em>market</em> by value is higher than its share of tonnes.</p></div>
+        <div><h3>Mining vs refining</h3><p>Where a material is mined is not where it is processed: most cobalt is mined in DR Congo but refined in China, and lithium is mined in Australia and Chile but mostly refined in China. Where both stages exist they are shown separately.</p></div>
+        <div><h3>Concentration</h3><p>Top-producer share, top-three share, and the Herfindahl-Hirschman Index (sum of squared shares). The "small giants" list compares a country's share of a material with its share of world GDP.</p></div>
+      </div>
+    </section>
+  </div>
+
   <!-- ===================== Costs of life: insurance, accidents and having a baby ===================== -->
   <div class="pane" id="pane-costs" role="tabpanel" aria-labelledby="tab-costs" hidden>
     <section class="panel">
@@ -851,6 +881,7 @@
 <script src="fiscal.js"></script>
 <script src="production.js"></script>
 <script src="supply.js"></script>
+<script src="materials.js"></script>
 <script src="tabs.js"></script>
 <script src="trade.js"></script>
 <script src="labour.js"></script>

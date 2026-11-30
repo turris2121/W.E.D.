@@ -32,6 +32,7 @@ import society  # scripts/society.py (costs of life, mood vs reality, education,
 import fiscal  # scripts/fiscal.py (fiscal policy of the 25 largest economies)
 import production  # scripts/production.py (value added by sector, GDP by spending, industrial output)
 import supply  # scripts/supply.py (supply-chain pressure, chokepoints, import dependence)
+import materials  # scripts/materials.py (who produces critical minerals and rare farm products)
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -67,6 +68,7 @@ MAX_AGE_HOURS = {
     "fiscal": 24 * 7,      # IMF Fiscal Monitor (twice a year) + World Bank GFS + OECD tax rates
     "production": 24 * 7,  # World Bank national accounts (annual) + OECD monthly industrial production
     "supply": 24 * 7,      # NY Fed GSCPI (monthly) + IMF PortWatch (daily, throttled: many small requests)
+    "materials": 24 * 30,  # USGS/BGS via OWID (annual) + FAOSTAT crops (annual, ~35 MB zip)
 }
 
 SOURCE_URLS = {
@@ -93,6 +95,7 @@ SOURCE_URLS = {
     "fiscal": "https://www.imf.org/external/datamapper (Fiscal Monitor) + https://data.worldbank.org + https://data-explorer.oecd.org",
     "production": "https://data.worldbank.org + https://data-explorer.oecd.org",
     "supply": "https://www.newyorkfed.org/research/policy/gscpi + https://portwatch.imf.org",
+    "materials": "https://ourworldindata.org/metals-minerals (USGS, BGS) + https://www.fao.org/faostat/",
 }
 
 # Wikidata items that have no ISO3 code (P298) but should be matched.
@@ -395,6 +398,7 @@ FETCHERS = {
     "fiscal": lambda: fiscal.fetch_fiscal(SESSION, fiscal.top_economies(
         json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [], fiscal.N + 3)),
     "supply": lambda: supply.fetch_supply(SESSION),
+    "materials": lambda: materials.fetch_materials(SESSION, json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else []),
     "production": lambda: production.fetch_production(SESSION, production.top_economies(
         json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [], production.N + 3)),
 }
@@ -1002,6 +1006,11 @@ def main() -> int:
         sup = supply.build_supply(src["supply"], src.get("trade"), countries)
         (OUT / "supply.json").write_text(json.dumps(sup, ensure_ascii=False, separators=(",", ":")))
         log(f"Wrote supply-chain data ({len(sup['chokepoints'])} chokepoints, {len(sup['dependence'])} importers)")
+
+    if src.get("materials"):
+        mat = materials.build_materials(src["materials"], countries)
+        (OUT / "materials.json").write_text(json.dumps(mat, ensure_ascii=False, separators=(",", ":")))
+        log(f"Wrote key-materials data ({len(mat['items'])} materials)")
 
     log(f"\nWrote {len(countries)} countries to {OUT / 'countries.json'}")
     log("Coverage (% of countries with field):")
