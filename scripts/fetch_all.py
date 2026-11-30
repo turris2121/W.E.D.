@@ -43,6 +43,7 @@ import model_data  # scripts/model_data.py (long quarterly history for the Econo
 import model  # scripts/model.py (BVAR forecasts, scenarios, recession risk, track record)
 import stocks  # scripts/stocks.py (daily indices from FRED, monthly national indices from the OECD)
 import commodities  # scripts/commodities.py (World Bank Pink Sheet + FRED daily oil and gas)
+import currencies  # scripts/currencies.py (ECB reference rates, BIS exchange rates, FRED dollar index)
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -88,6 +89,7 @@ MAX_AGE_HOURS = {
     "model": 24 * 7,       # OECD quarterly GDP, BIS, OECD, World Bank oil, IMF/OECD forecasts
     "stocks": 20,          # daily: FRED index closes + OECD monthly share prices
     "commodities": 20,     # World Bank Pink Sheet (monthly, early each month) + FRED daily oil and gas
+    "currencies": 20,      # ECB daily reference rates, BIS monthly rates, FRED broad dollar index
 }
 
 SOURCE_URLS = {
@@ -124,6 +126,7 @@ SOURCE_URLS = {
     "model": "https://data-explorer.oecd.org + https://data.bis.org + https://www.imf.org/external/datamapper + World Bank Pink Sheet",
     "stocks": "https://fred.stlouisfed.org + https://data-explorer.oecd.org",
     "commodities": "https://www.worldbank.org/en/research/commodity-markets + https://fred.stlouisfed.org",
+    "currencies": "https://www.ecb.europa.eu/stats/eurofxref + https://data.bis.org + https://fred.stlouisfed.org",
 }
 
 # Wikidata items that have no ISO3 code (P298) but should be matched.
@@ -434,6 +437,7 @@ FETCHERS = {
     "model": lambda: model_data.fetch_model(SESSION),
     "stocks": lambda: stocks.fetch_stocks(SESSION),
     "commodities": lambda: commodities.fetch_commodities(SESSION),
+    "currencies": lambda: currencies.fetch_currencies(SESSION),
     "internet": lambda: internet.fetch_internet(SESSION, fiscal.top_economies(
         json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [], fiscal.N),
         (load_cache("internet") or {}).get("data")),
@@ -1097,6 +1101,11 @@ def main() -> int:
         cmd = commodities.build_commodities(src["commodities"])
         (OUT / "commodities.json").write_text(json.dumps(cmd, ensure_ascii=False, separators=(",", ":")))
         log(f"Wrote commodity prices ({sum(len(g['items']) for g in cmd['groups'])} commodities)")
+
+    if src.get("currencies"):
+        fxd = currencies.build_currencies(src["currencies"], countries)
+        (OUT / "currencies.json").write_text(json.dumps(fxd, ensure_ascii=False, separators=(",", ":")))
+        log(f"Wrote exchange rates ({len(fxd['currencies'])} currencies)")
 
     log(f"\nWrote {len(countries)} countries to {OUT / 'countries.json'}")
     log("Coverage (% of countries with field):")

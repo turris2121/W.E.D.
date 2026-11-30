@@ -771,3 +771,14 @@ a.pick { text-decoration: none; }
 .cm-range { display: inline-block; position: relative; width: 80px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--k-pres), var(--surface-2), var(--k-leg)); vertical-align: middle; }
 .cm-range span { position: absolute; top: -3px; width: 3px; height: 14px; margin-left: -1px; background: var(--text); border-radius: 1px; }
 .sk-card.static { cursor: default; }
+
+/* ---------- Exchange rates ---------- */
+#fx-table tr.on { background: var(--surface-2); }
+.fx-dear { color: var(--k-leg); font-weight: 600; }
+.fx-cheap { color: var(--k-pres); font-weight: 600; }
+.fx-read { margin: 10px 0 4px; padding-left: 18px; color: var(--text-2); }
+.fx-read li { margin: 3px 0; }
+.fx-conv { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fx-conv input, .fx-conv select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+.fx-conv input { width: 120px; }
+.fx-conv select { max-width: 220px; }

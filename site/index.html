@@ -24,6 +24,7 @@
     <button role="tab" id="tab-food" aria-controls="pane-food" data-tab="food" aria-selected="false">Food</button>
     <button role="tab" id="tab-energy" aria-controls="pane-energy" data-tab="energy" aria-selected="false">Energy</button>
     <button role="tab" id="tab-health" aria-controls="pane-health" data-tab="health" aria-selected="false">Health</button>
+    <button role="tab" id="tab-currencies" aria-controls="pane-currencies" data-tab="currencies" aria-selected="false">Exchange rates</button>
     <button role="tab" id="tab-banks" aria-controls="pane-banks" data-tab="banks" aria-selected="false">Central banks</button>
     <button role="tab" id="tab-banking" aria-controls="pane-banking" data-tab="banking" aria-selected="false">Private banks</button>
     <button role="tab" id="tab-debt" aria-controls="pane-debt" data-tab="debt" aria-selected="false">Debt &amp; capital flows</button>
@@ -881,6 +882,40 @@
     </section>
   </div>
 
+  <!-- ===================== Exchange rates ===================== -->
+  <div class="pane" id="pane-currencies" role="tabpanel" aria-labelledby="tab-currencies" hidden>
+    <section class="kpis" id="fx-kpis" aria-label="Exchange-rate summary"></section>
+    <section class="panel">
+      <div class="panel-head"><h2>The US dollar</h2><span class="muted">Federal Reserve broad index, daily</span></div>
+      <p class="muted intro" id="fx-dollar-note"></p>
+      <div class="chart" id="fx-dollar"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Currencies against the dollar</h2>
+        <div class="seg" id="fx-scope" role="group" aria-label="Currencies"><button data-fxs="top" class="on">25 largest economies</button><button data-fxs="all">All</button></div></div>
+      <p class="muted intro">Change in each currency's value against the US dollar: <span class="pos">+</span> means it got stronger, <span class="neg">−</span> weaker. "Real value" compares the currency with its own 10-year average after adjusting for inflation and trade partners: <span class="fx-dear">positive = expensive</span>, <span class="fx-cheap">negative = cheap</span>. Click a currency; click a column to sort.</p>
+      <div class="table-scroll so-table" id="fx-table"></div>
+    </section>
+    <section class="panel" id="fx-detail" aria-live="polite"></section>
+    <section class="panel">
+      <div class="panel-head"><h2>Converter</h2><span class="muted">Latest reference rates</span></div>
+      <div class="fx-conv" id="fx-conv">
+        <input type="number" id="fx-amt" value="100" min="0" step="any" aria-label="Amount">
+        <select id="fx-from" aria-label="From currency"></select><span>to</span><select id="fx-to" aria-label="To currency"></select>
+        <span id="fx-out"></span>
+      </div>
+    </section>
+    <section class="panel about">
+      <h2>How it is measured, and who measures it</h2>
+      <div class="how-grid">
+        <div><h3>Daily rates</h3><p>The <strong>European Central Bank</strong> publishes reference rates for about 30 currencies each working day at 16:00 Central European Time, from a daily check with central banks. Rates against the dollar are calculated from the euro rates (for example yen per dollar = yen per euro ÷ dollars per euro).</p></div>
+        <div><h3>Other currencies</h3><p>For currencies the ECB does not cover (Argentina, Saudi Arabia, Russia, Vietnam, Colombia, Chile, Peru, Taiwan) the <strong>Bank for International Settlements</strong> publishes monthly averages reported by each central bank.</p></div>
+        <div><h3>Real effective rate</h3><p>The <strong>BIS</strong> real effective exchange rate averages a currency against about 60 trading partners, weighted by trade, and adjusts for the difference in consumer-price inflation. It answers "is this currency expensive or cheap?" better than the rate against the dollar alone. Monthly; 2020 = 100.</p></div>
+        <div><h3>Dollar index and caveats</h3><p>The broad dollar index comes from the <strong>Federal Reserve</strong> via FRED. Reference rates are mid-market rates; what you pay at a bank or exchange office includes a margin. Not investment advice.</p></div>
+      </div>
+    </section>
+  </div>
+
   <!-- ===================== Housing ===================== -->
   <div class="pane" id="pane-housing" role="tabpanel" aria-labelledby="tab-housing" hidden>
     <section class="panel">
@@ -1182,6 +1217,7 @@
 <script src="model.js"></script>
 <script src="stocks.js"></script>
 <script src="commodities.js"></script>
+<script src="currencies.js"></script>
 <script src="tabs.js"></script>
 <script src="trade.js"></script>
 <script src="labour.js"></script>

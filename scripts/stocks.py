@@ -118,7 +118,7 @@ def build_stocks(raw: dict | None, countries: list[dict], model_raw: dict | None
                      "m1": _pct(s[last], s.get(back(1))), "y1": _pct(s[last], s.get(back(12))), "y5": _pct(s[last], s.get(back(60))),
                      "y10": _pct(s[last], s.get(back(120))), "y20": _pct(s[last], s.get(back(240))),
                      "y1_usd": usd(12), "y5_usd": usd(60), "from_peak": _pct(s[last], s[peak_k]), "peak": peak_k,
-                     "top25": (c.get("economy") or {}).get("gdp_rank", 999) <= 25,
+                     "top25": ((c.get("economy") or {}).get("gdp_rank") or 999) <= 25,
                      "series": [[k, s[k]] for k in ks if k >= f"{y - 10}-01"]})
     rows.sort(key=lambda r: (not r["top25"], r["name"]))
     return {"daily": daily, "countries": rows, "errors": raw.get("errors", {})}
