@@ -1091,6 +1091,8 @@
         <div class="seg" id="cxe-fit" role="group" aria-label="Line on the chart"><button data-fit="linear">Straight line</button><button data-fit="best" class="on">Best curve</button><button data-fit="loess">Smoothed</button><button data-fit="none">No line</button></div>
       </div>
       <div class="cx-chips" id="cxe-presets" style="margin-top:10px"></div>
+      <div class="cx-chips cxe-bycountry" style="margin-top:8px"><span class="muted">One country over time (its elections and its currency):</span>
+        <select id="cxe-country" aria-label="Open one country in Elections &amp; currencies"><option value="">Choose a country…</option></select></div>
       <div class="chart" id="cxe-chart" style="margin-top:12px"></div>
       <div id="cxe-stats"></div>
       <div class="cx-chips" id="cxe-src" style="margin-top:6px"></div>
@@ -1146,6 +1148,11 @@
       <div class="panel-head"><h2>Do elections move the currency?</h2><span class="muted" id="efx-cov"></span></div>
       <p class="muted intro">When one side of politics hands power to the other, does the currency react, more so after a long streak, and when: before the vote, as a jump on the result, or in the months after? Answers below are written from the regression estimates.</p>
       <div class="efx-answers" id="efx-answers"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>One country over time</h2><select id="efx-cv" aria-label="Country"></select></div>
+      <p class="muted intro">A single country has too few elections for a regression, so each election is compared with the country's own normal currency moves: how unusual was the reaction before, on and after the vote?</p>
+      <div id="efx-cv-body" aria-live="polite"></div>
     </section>
     <section class="panel">
       <div class="panel-head"><h2>The regression</h2>

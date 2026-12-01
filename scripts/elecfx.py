@@ -635,6 +635,47 @@ def parlgov_check(tls: dict, raw: dict) -> dict:
     return {"agree_pct": round(100 * agree / total, 1) if total else None, "checks": total}
 
 
+def country_series(ev: list, raw: dict) -> dict:
+    """Per country: the monthly trade-weighted currency since 1994 (2010 = 100 as published by the BIS), the
+    spread of its normal 3-month moves, and for each election how unusual the moves were by its own standards."""
+    out = {}
+    by = {}
+    for e in ev:
+        by.setdefault(e["iso3"], []).append(e)
+    for iso, es in by.items():
+        n = raw["monthly"]["neer"].get(COUNTRIES[iso][0], {})
+        ks = sorted(k for k in n if k >= START)
+        if len(ks) < 60:
+            continue
+        # normal 3-month moves: all windows that do not touch an election (month -3 .. +3)
+        near = {_ym(e["date"], k) for e in es for k in range(-3, 4)}
+        moves = [100 * math.log(n[ks[i + 3]] / n[ks[i]]) for i in range(len(ks) - 3) if ks[i] not in near and ks[i + 3] not in near]
+        sd3 = float(np.std(moves, ddof=1)) if len(moves) > 20 else None
+        # normal daily moves: days in the stored windows other than the first trading day after a vote
+        code = ECB_CODES.get(iso)
+        dser = raw["daily"].get(code or "", {}) if iso != "USA" else raw["dollar"].get("DTWEXBGS", {})
+        dd = sorted(dser)
+        vote_next = set()
+        for e in es:
+            nxt = [d for d in dd if d > e["date"]][:1]
+            vote_next |= set(nxt)
+        dmoves = [100 * math.log(dser[dd[i]] / dser[dd[i - 1]]) for i in range(1, len(dd))
+                  if dd[i] not in vote_next and (dt.date.fromisoformat(dd[i]) - dt.date.fromisoformat(dd[i - 1])).days <= 4]
+        sd1 = float(np.std(dmoves, ddof=1)) if len(dmoves) > 30 else None
+        for e in es:
+            z = {}
+            for key, k in (("pre3", -3), ("post3", 3)):
+                v = e["path"].get(k)
+                if v is not None and sd3:
+                    z[key] = round((-v if k < 0 else v) / sd3, 2)
+            if e.get("jump1") is not None and sd1:
+                z["jump1"] = round(e["jump1"] / sd1, 2)
+            e["z"] = z
+        out[iso] = {"neer": [[k, round(n[k], 2)] for k in ks], "sd3": round(sd3, 2) if sd3 else None, "sd1": round(sd1, 3) if sd1 else None,
+                    "n_moves": len(moves)}
+    return out
+
+
 def build_elecfx(raw: dict | None, countries: list[dict]) -> dict:
     if not raw:
         return {"events": []}
@@ -691,7 +732,8 @@ def build_elecfx(raw: dict | None, countries: list[dict]) -> dict:
         c = by_iso.get(e["iso3"]) or {}
         e["name"], e["flag"] = c.get("name") or e["iso3"], c.get("flag")
     used = [e for e in ev if not e["excluded"]]
-    return {"events": ev, "models": models, "terms": TERMS, "event_study": es, "upcoming": upcoming,
+    country_fx = country_series(ev, raw)
+    return {"events": ev, "models": models, "terms": TERMS, "event_study": es, "upcoming": upcoming, "country_fx": country_fx,
             "timelines": {k: v for k, v in tls.items() if v["terms"]},
             "coverage": {"countries": len({e["iso3"] for e in used}), "elections": len(used), "swings": sum(1 for e in used if e["swing"]),
                          "long_streak_swings": sum(1 for e in used if e["swing"] and e["streak"] >= 8),

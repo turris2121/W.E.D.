@@ -933,3 +933,13 @@ a.pick { text-decoration: none; }
 .cxe-glab { font-size: 12px; fill: var(--text-2); }
 .cxe-2x2 { max-width: 520px; margin: 8px 0; }
 #cxe-fit[hidden] { display: none; }
+
+/* Elections & currencies: one country over time */
+#efx-cv { font: inherit; font-size: 13px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; }
+#efx-cv-chart svg { width: 100%; height: auto; display: block; }
+.efx-band { opacity: .12; } .efx-band.left { fill: var(--k-leg); } .efx-band.right { fill: var(--k-pres); } .efx-band.centre { fill: var(--muted); }
+.efx-vline { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.efx-vline.left { stroke: var(--k-leg); stroke-width: 2.5; stroke-dasharray: none; } .efx-vline.right { stroke: var(--k-pres); stroke-width: 2.5; stroke-dasharray: none; }
+.efx-z { display: inline-block; font-size: 10px; padding: 0 4px; border-radius: 4px; color: var(--muted); border: 1px solid var(--border); }
+.efx-z.md { color: #b7791f; border-color: #b7791f; } .efx-z.hi { color: var(--k-leg); border-color: var(--k-leg); font-weight: 600; }
+#cxe-country { font: inherit; font-size: 13px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 3px 8px; }

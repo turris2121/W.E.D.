@@ -3,7 +3,7 @@
    more so after a long streak, and when (before the vote, as a jump on the result, or afterwards)?
    Data: data/elecfx.json (scripts/elecfx.py). Reuses dbLines() from debt.js and d3. */
 
-const efx = { d: null, win: "pre3", sort: { k: "date", asc: false }, country: "", tl: "USA" };
+const efx = { d: null, win: "pre3", sort: { k: "date", asc: false }, country: "", tl: "USA", cv: "MEX" };
 const EFX_SHORT = { pre6: "6 months before", pre3: "3 months before", jump1: "Next trading day", jump5: "First week", post3: "3 months after", post6: "6 months after", post12: "12 months after" };
 const EFX_COLORS = { left: "var(--k-leg)", right: "var(--k-pres)", none: "var(--muted)" };
 const efxP = (v, d = 1) => (v == null ? na : `<span class="${v >= 0 ? "pos" : "neg"}">${v > 0 ? "+" : ""}${(+v).toFixed(d)}%</span>`);
@@ -21,21 +21,27 @@ async function initElecfx() {
   pane.addEventListener("change", (ev) => {
     if (ev.target.id === "efx-country") { efx.country = ev.target.value; renderEfxEvents(); }
     if (ev.target.id === "efx-tl") { efx.tl = ev.target.value; setTabSub(efx.tl); renderEfxTimeline(); }
+    if (ev.target.id === "efx-cv") { efx.cv = efx.tl = efx.country = ev.target.value; setTabSub(efx.cv); renderEfxCountry(); renderEfxEvents(); renderEfxTimeline();
+      document.getElementById("efx-tl").value = efx.tl; document.getElementById("efx-country").value = efx.country; }
   });
   const names = [...new Set(efx.d.events.map((e) => e.iso3))].map((i) => [i, efx.d.events.find((e) => e.iso3 === i).name]).sort((a, b) => a[1].localeCompare(b[1]));
   document.getElementById("efx-country").innerHTML = '<option value="">All countries</option>' + names.map(([i, n]) => `<option value="${esc(i)}">${esc(n)}</option>`).join("");
   document.getElementById("efx-tl").innerHTML = Object.keys(efx.d.timelines).map((i) => [i, (names.find((x) => x[0] === i) || [i, i])[1]]).sort((a, b) => a[1].localeCompare(b[1]))
     .map(([i, n]) => `<option value="${esc(i)}">${esc(n)}</option>`).join("");
+  const cvs = Object.keys(efx.d.country_fx || {}).map((i) => [i, (names.find((x) => x[0] === i) || [i, i])[1]]).sort((a, b) => a[1].localeCompare(b[1]));
+  document.getElementById("efx-cv").innerHTML = cvs.map(([i, n]) => `<option value="${esc(i)}">${esc(n)}</option>`).join("");
   const show = (sub) => {
     if (sub && efx.d.timelines[sub]) { efx.tl = sub; efx.country = efx.d.events.some((e) => e.iso3 === sub) ? sub : ""; }
+    if (sub && efx.d.country_fx?.[sub]) efx.cv = sub;
+    document.getElementById("efx-cv").value = efx.cv;
     document.getElementById("efx-tl").value = efx.tl;
     document.getElementById("efx-country").value = efx.country;
-    renderEfxAnswers(); renderEfxCoef(); renderEfxScatter(); renderEfxStudy(); renderEfxUpcoming(); renderEfxEvents(); renderEfxTimeline();
+    renderEfxAnswers(); renderEfxCountry(); renderEfxCoef(); renderEfxScatter(); renderEfxStudy(); renderEfxUpcoming(); renderEfxEvents(); renderEfxTimeline();
   };
   if (tabState.active === "elecfx") show(tabState.sub);
   document.addEventListener("tabshow", (ev) => { if (ev.detail.name === "elecfx") show(ev.detail.sub); });
   let rz;
-  addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (tabState.active === "elecfx") { renderEfxScatter(); renderEfxStudy(); } }, 150); });
+  addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (tabState.active === "elecfx") { renderEfxScatter(); renderEfxStudy(); renderEfxCountry(); } }, 150); });
 }
 
 // Plain-language answers to the four questions, written from the estimates (nothing hand-typed)
@@ -167,4 +173,65 @@ function renderEfxTimeline() {
   el.innerHTML = `<p class="muted">Dividing line for this country: score ${t.mid} (its time-weighted average since 1990); within 0.5 of it counts as centre. 0 = far left, 10 = far right.</p>
     <div class="efx-tl">${t.terms.filter((x) => (x.end || "9999") >= "1990").map((x) => `<div class="efx-term ${x.side || "none"}"><span>${esc(x.start.slice(0, 4))}–${esc(x.end ? x.end.slice(0, 4) : "now")}</span>
       <strong>${esc(x.holder || "")}</strong><span class="muted">${esc(x.party || "no party")} · ${x.score ?? "unscored"}${x.how === "correction" ? " (corrected)" : ""}</span></div>`).join("")}</div>`;
+}
+
+// ---------- One country over time ----------
+const efxZ = (z) => (z == null ? "" : Math.abs(z) >= 2.5 ? '<span class="efx-z hi">very unusual</span>' : Math.abs(z) >= 1.5 ? '<span class="efx-z md">larger than usual</span>' : '<span class="efx-z">normal</span>');
+function renderEfxCountry() {
+  const iso = efx.cv, C = efx.d.country_fx?.[iso], el = document.getElementById("efx-cv-body");
+  if (!C || !el) return;
+  const es = efx.d.events.filter((e) => e.iso3 === iso).sort((a, b) => a.date.localeCompare(b.date));
+  const name = es[0]?.name || iso, flag = es[0]?.flag || "";
+  const v = (e, k) => efxVal(e, k);
+  const sw = es.filter((e) => e.swing), ns = es.filter((e) => !e.swing && !e.excluded.length);
+  const avgAbs = (g, k) => { const x = g.map((e) => v(e, k)).filter((y) => y != null); return x.length ? x.reduce((a, b) => a + Math.abs(b), 0) / x.length : null; };
+  // plain-language summary from this country's own elections
+  const lines = [];
+  if (es.some((e) => e.excluded.length)) lines.push(`${es.filter((e) => e.excluded.length).length} of ${es.length} elections are left out of the cross-country regression (${[...new Set(es.flatMap((e) => e.excluded))].join(", ")}), but are shown here.`);
+  if (!sw.length) lines.push(`No left↔right swing since 1994: the same side kept power or changes went through the centre, so this country cannot show a swing effect on its own.`);
+  for (const e of sw) {
+    const parts = [["3 months before", v(e, "pre3"), e.z?.pre3], ["next trading day", v(e, "jump1"), e.z?.jump1], ["3 months after", v(e, "post3"), e.z?.post3]].filter(([, x]) => x != null);
+    lines.push(`<strong>${esc(e.date.slice(0, 4))}, swing to the ${esc(e.direction)}</strong> (${esc(e.before.holder)} → ${esc(e.after.holder)}, ending ${e.streak} years of the ${esc(e.before.side)}): ${parts.map(([l, x, z]) => `${l} ${efxP(x, l === "next trading day" ? 2 : 1)}${z != null && Math.abs(z) >= 1.5 ? ` (${Math.abs(z).toFixed(1)}× a typical move)` : ""}`).join(", ")}.`);
+  }
+  const big = es.filter((e) => !e.swing).map((e) => [e, Math.max(...["pre3", "jump1", "post3"].map((k) => Math.abs(e.z?.[k] ?? 0)))]).sort((a, b) => b[1] - a[1])[0];
+  if (big && big[1] >= 1.5) lines.push(`The biggest reaction without a swing: <strong>${esc(big[0].date.slice(0, 4))}</strong> (${esc(big[0].before.holder)} → ${esc(big[0].after.holder)}), up to ${big[1].toFixed(1)}× a typical move: an election can shake the currency without changing sides (a landslide, a reform agenda, a surprise).`);
+  if (sw.length && ns.length) {
+    const a1 = avgAbs(sw, "post3"), a0 = avgAbs(ns, "post3");
+    if (a1 != null && a0 != null) lines.push(`On average the currency moved ${a1.toFixed(1)}% (either way) in the 3 months after swings vs ${a0.toFixed(1)}% after elections that kept the same side${C.sd3 ? `; a normal 3-month move here is about ±${C.sd3.toFixed(1)}%` : ""}. With ${sw.length} swing${sw.length === 1 ? "" : "s"} this is a description of ${esc(name)}${name.endsWith("s") ? "’" : "’s"} history, not a statistical test.`);
+  }
+  el.innerHTML = `<div class="bd-head"><span class="bd-flag">${esc(flag)}</span><div><h2>${esc(name)}</h2>
+      <div class="muted">${es.length} elections since 1994 · ${sw.length} left↔right swing${sw.length === 1 ? "" : "s"} · typical 3-month currency move ±${C.sd3 ?? "—"}%${C.sd1 ? `, typical day ±${C.sd1}%` : ""}</div></div></div>
+    <ul class="fx-read">${lines.map((l) => `<li>${l}</li>`).join("")}</ul>
+    <div class="chart" id="efx-cv-chart"></div>
+    <div class="legend"><span><span class="sw" style="background:var(--k-leg);opacity:.35"></span>Left side governs</span><span><span class="sw" style="background:var(--k-pres);opacity:.35"></span>Right side governs</span>
+      <span><span class="sw" style="background:var(--muted);opacity:.35"></span>Centre</span><span>│ election (coloured if it swung)</span></div>
+    <div class="table-scroll so-table" style="margin-top:10px"><table><thead><tr><th>Election</th><th>Before → after</th><th class="num">Streak</th><th class="num">3 months before</th><th class="num">Next day</th><th class="num">3 months after</th><th class="num">12 months after</th></tr></thead><tbody>
+      ${es.slice().reverse().map((e) => `<tr class="${e.excluded.length ? "efx-x" : ""}"><td>${esc(e.date)}</td><td>${esc(e.before.holder)} <span class="efx-side ${e.before.side}">${esc(e.before.side)}</span> → ${esc(e.after.holder)} <span class="efx-side ${e.after.side || "none"}">${esc(e.after.side || "—")}</span>${e.swing ? ` <strong>swing</strong>` : ""}</td>
+        <td class="num">${e.streak} yrs</td><td class="num">${efxP(v(e, "pre3"))} ${efxZ(e.z?.pre3)}</td><td class="num">${efxP(v(e, "jump1"), 2)} ${efxZ(e.z?.jump1)}</td>
+        <td class="num">${efxP(v(e, "post3"))} ${efxZ(e.z?.post3)}</td><td class="num">${efxP(v(e, "post12"))}</td></tr>`).join("")}</tbody></table></div>
+    <p class="caption">Trade-weighted currency (BIS, 2020 = 100; up = stronger). “Larger than usual” = 1.5–2.5 times this country's typical move over the same length of time, outside election periods; “very unusual” = over 2.5 times.</p>`;
+  const box = document.getElementById("efx-cv-chart");
+  if (!box.clientWidth || typeof d3 === "undefined") return;
+  const tl = efx.d.timelines[iso]?.terms || [];
+  const toX = (d) => +d.slice(0, 4) + (+d.slice(5, 7) - 1) / 12 + (d.length > 7 ? (+d.slice(8, 10) - 1) / 365 : 0);
+  const pts = C.neer.map(([k, val]) => [toX(k), val]);
+  const W = box.clientWidth, H = 260, m = { t: 12, r: 12, b: 24, l: 44 };
+  const x = d3.scaleLinear().domain(d3.extent(pts, (p) => p[0])).range([m.l, W - m.r]);
+  const y = d3.scaleLog().domain(d3.extent(pts, (p) => p[1])).nice().range([H - m.b, m.t]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("role", "img").attr("aria-label", `${name}: currency and elections`);
+  const [x0, x1] = x.domain(), today = new Date().toISOString().slice(0, 10);
+  for (const t of tl) {
+    const a = Math.max(x0, toX(t.start)), b = Math.min(x1, toX(t.end || today));
+    if (b > a && t.side) svg.append("rect").attr("class", "efx-band " + t.side).attr("x", x(a)).attr("width", x(b) - x(a)).attr("y", m.t).attr("height", H - m.t - m.b).append("title").text(`${t.holder} (${t.party || "no party"}), ${t.side}`);
+  }
+  svg.append("g").attr("class", "grid").selectAll("line").data(y.ticks(4)).join("line").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y).attr("y2", y);
+  svg.append("g").attr("class", "yax").selectAll("text").data(y.ticks(4)).join("text").attr("x", m.l - 5).attr("y", (v2) => y(v2) + 4).attr("text-anchor", "end").text((v2) => d3.format("~g")(v2));
+  svg.append("g").attr("class", "xax").selectAll("text").data(x.ticks(Math.max(3, Math.floor(W / 80))).filter(Number.isInteger)).join("text").attr("x", x).attr("y", H - 6).attr("text-anchor", "middle").text((v2) => v2);
+  for (const e of es) {
+    const ex = x(toX(e.date));
+    svg.append("line").attr("class", "efx-vline" + (e.swing ? " " + e.direction : "")).attr("x1", ex).attr("x2", ex).attr("y1", m.t).attr("y2", H - m.b)
+      .append("title").text(`${e.date}: ${e.before.holder} → ${e.after.holder}${e.swing ? ` (swing to the ${e.direction})` : ""}`);
+  }
+  svg.append("path").datum(pts).attr("class", "series").attr("stroke", "var(--text)").attr("d", d3.line().x((p) => x(p[0])).y((p) => y(p[1])));
+  box.replaceChildren(svg.node());
 }

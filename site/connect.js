@@ -485,7 +485,11 @@ async function initConnections() {
   document.getElementById("cxe-y").innerHTML = opts;
   document.getElementById("cxe-presets").innerHTML = CX_PRESETS.filter(([a, b]) => cx.byId[a] && cx.byId[b])
     .map(([a, b, l]) => `<button type="button" class="cx-chip" data-px="${a}" data-py="${b}">${esc(l)}</button>`).join("");
+  const byc = Object.entries(cx.ind.links).filter(([, L]) => "elecfx" in L).map(([iso]) => [iso, cxCountry(iso)?.name || iso]).sort((a, b) => a[1].localeCompare(b[1]));
+  const sel = document.getElementById("cxe-country");
+  if (sel) sel.innerHTML += byc.map(([i, nm]) => `<option value="${esc(i)}">${esc(nm)}</option>`).join("");
   pane.addEventListener("change", (ev) => {
+    if (ev.target.id === "cxe-country") { if (ev.target.value) cxGo("elecfx", ev.target.value); ev.target.value = ""; return; }
     if (ev.target.id === "cxe-x") cxe.x = ev.target.value;
     if (ev.target.id === "cxe-y") cxe.y = ev.target.value;
     if (ev.target.id === "cxe-income") cxe.income = ev.target.checked;
