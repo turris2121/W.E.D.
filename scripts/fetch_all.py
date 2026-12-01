@@ -450,7 +450,8 @@ FETCHERS = {
     "currencies": lambda: currencies.fetch_currencies(SESSION),
     "purchasing": lambda: purchasing.fetch_purchasing(SESSION, dt.date.today().year),
     "bonds": lambda: bonds.fetch_bonds(SESSION, json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else []),
-    "elecfx": lambda: elecfx.fetch_elecfx(SESSION, sparql, json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else []),
+    "elecfx": lambda: elecfx.fetch_elecfx(SESSION, sparql, json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [],
+                                          (load_cache("elecfx") or {}).get("data")),
     "internet": lambda: internet.fetch_internet(SESSION, fiscal.top_economies(
         json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [], fiscal.N),
         (load_cache("internet") or {}).get("data")),

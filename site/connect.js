@@ -293,7 +293,8 @@ function cxSignalsFor(iso) {
 }
 
 // ---------- Connections explorer (tab "connections") ----------
-const cxe = { x: "gdp_pc", y: "happiness", income: false, fit: "best" };
+const cxe = { x: "gdp_pc", y: "happiness", income: false, fit: "best", z: [], by: "" };
+const CX_CONTROLS = ["gdp_pc", "inflation", "corruption", "gov_right", "swings_30y"]; // confounders tried by the insight finder
 const CX_PRESETS = [
   ["internet_users", "gdp_pc", "Internet use vs income"], ["gdp_pc", "life_exp", "Income vs life expectancy (curved)"], ["tax_total", "happiness", "Tax burden vs happiness"],
   ["debt", "y10", "Debt vs bond yields"], ["corruption", "distrust", "Corruption vs distrust"], ["clean_share", "carbon_int", "Clean power vs carbon intensity"],
@@ -474,6 +475,123 @@ function cxFisher(t) { // two-sided Fisher exact test for [[a, b], [c, d]]
   return Math.min(1, p);
 }
 
+// ---------- multiple regression (several variables at once) ----------
+function cxMReg(X, y) { // OLS with heteroskedasticity-robust (HC1) standard errors
+  const n = y.length, k = X[0].length;
+  if (n <= k + 1) return null;
+  const ls = cxLS(X, y);
+  if (!ls) return null;
+  const inv = [];
+  for (let j = 0; j < k; j++) { const col = cxSolve(ls.XtX, Array.from({ length: k }, (_, i) => (i === j ? 1 : 0))); if (!col) return null; inv.push(col); }
+  const e = X.map((r, i) => y[i] - r.reduce((s, v, j) => s + v * ls.b[j], 0));
+  const meat = Array.from({ length: k }, () => new Array(k).fill(0));
+  X.forEach((r, i) => { for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) meat[a][b] += r[a] * r[b] * e[i] * e[i]; });
+  const V = Array.from({ length: k }, () => new Array(k).fill(0));
+  for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) { let s = 0; for (let c = 0; c < k; c++) for (let d = 0; d < k; d++) s += inv[a][c] * meat[c][d] * inv[d][b]; V[a][b] = (s * n) / (n - k); }
+  const my = cxMean(y), tss = y.reduce((s, v) => s + (v - my) ** 2, 0), rss = e.reduce((s, v) => s + v * v, 0);
+  const se = V.map((r, i) => Math.sqrt(Math.max(0, r[i])));
+  return { b: ls.b, se, p: ls.b.map((b, i) => (se[i] > 0 ? cxTP(b / se[i], n - k) : NaN)), r2: tss ? 1 - rss / tss : 0, n, k };
+}
+function cxBH(ps) { // Benjamini-Hochberg adjusted p-values (false discovery rate)
+  const m = ps.length, idx = ps.map((p, i) => [p, i]).sort((a, b) => a[0] - b[0]), q = new Array(m);
+  let prev = 1;
+  for (let r = m; r >= 1; r--) { const [p, i] = idx[r - 1]; prev = Math.min(prev, (p * m) / r); q[i] = prev; }
+  return q;
+}
+const cxTr = (I, v) => (I && I.log && v > 0 ? Math.log10(v) : v); // skewed figures enter on a log scale
+function cxRows(ids) { // countries that have every one of the indicators
+  const V = cx.ind.values;
+  return Object.keys(V).filter((iso) => ids.every((id) => V[iso][id] && (!cx.byId[id]?.log || V[iso][id][0] > 0)))
+    .map((iso) => ({ iso, v: Object.fromEntries(ids.map((id) => [id, cxTr(cx.byId[id], V[iso][id][0])])) }));
+}
+// Step-by-step: X alone, then add each extra variable; all steps on the same countries
+function cxSteps(yId, xId, zIds) {
+  const rows = cxRows([yId, xId, ...zIds]);
+  if (rows.length < Math.max(12, zIds.length + 6)) return { n: rows.length, steps: [] };
+  const y = rows.map((r) => r.v[yId]), steps = [];
+  for (let s = 0; s <= zIds.length; s++) {
+    const ids = [xId, ...zIds.slice(0, s)];
+    const m = cxMReg(rows.map((r) => [1, ...ids.map((id) => r.v[id])]), y);
+    if (!m) break;
+    steps.push({ added: s ? zIds[s - 1] : null, ids, m, b: m.b[1], se: m.se[1], p: m.p[1] });
+  }
+  const sdy = Math.sqrt(cxVar(y)), last = steps.at(-1);
+  if (last) {
+    last.importance = last.ids.map((id, j) => {
+      const xs = rows.map((r) => r.v[id]);
+      const others = last.ids.filter((o) => o !== id);
+      const r2w = others.length ? cxMReg(rows.map((r) => [1, ...others.map((o) => r.v[o])]), y)?.r2 ?? 0 : 0;
+      return { id, beta: (last.m.b[j + 1] * Math.sqrt(cxVar(xs))) / sdy, unique: Math.max(0, last.m.r2 - r2w), p: last.m.p[j + 1] };
+    });
+  }
+  return { n: rows.length, steps, rows };
+}
+function cxStepVerdict(prev, cur) {
+  const sig = (s) => s.p < 0.1, ratio = Math.abs(cur.b) / Math.max(1e-12, Math.abs(prev.b));
+  if (Math.sign(cur.b) !== Math.sign(prev.b) && sig(cur) && sig(prev)) return ["reverses", "Reverses"];
+  if ((sig(prev) && !sig(cur)) || (ratio < 0.5 && sig(prev))) return ["explained", "Mostly explained by"];
+  if ((!sig(prev) && sig(cur)) || (ratio > 1.5 && sig(cur))) return ["revealed", "Revealed by"];
+  return ["survives", "Survives"];
+}
+// Does the link differ between two groups? y ~ x + g + x·g
+function cxSplit(yId, xId, byId) {
+  const B = cx.byId[byId], rows = cxRows([yId, xId, byId]);
+  if (rows.length < 16) return null;
+  let g, labels;
+  if (B.kind === "cat") { g = rows.map((r) => (r.v[byId] >= 0.5 ? 1 : 0)); labels = [B.cats["0"], B.cats["1"]]; }
+  else { const med = d3.median(rows, (r) => r.v[byId]); g = rows.map((r) => (r.v[byId] > med ? 1 : 0)); labels = [`Lower ${cxLow(B.label)}`, `Higher ${cxLow(B.label)}`]; }
+  const y = rows.map((r) => r.v[yId]), x = rows.map((r) => r.v[xId]);
+  const m = cxMReg(rows.map((r, i) => [1, x[i], g[i], x[i] * g[i]]), y);
+  const fit = (k) => { const ii = g.map((v, i) => (v === k ? i : -1)).filter((i) => i >= 0); if (ii.length < 5) return null; const mm = cxMReg(ii.map((i) => [1, x[i]]), ii.map((i) => y[i])); return mm && { b0: mm.b[0], b1: mm.b[1], p: mm.p[1], n: ii.length }; };
+  return { rows, g, labels, m, inter_p: m ? m.p[3] : NaN, fits: [fit(0), fit(1)] };
+}
+// Insight finder: for one Y, test every X alone and with each common confounder
+function cxFind(yId) {
+  const Y = cx.byId[yId], res = [];
+  for (const X of cx.ind.indicators) {
+    if (X.id === yId || X.n < 15) continue;
+    const base = cxRows([yId, X.id]);
+    if (base.length < 15) continue;
+    const m0 = cxMReg(base.map((r) => [1, r.v[X.id]]), base.map((r) => r.v[yId]));
+    if (!m0) continue;
+    const ctl = [];
+    for (const z of CX_CONTROLS) {
+      if (z === X.id || z === yId || !cx.byId[z]) continue;
+      const rows = cxRows([yId, X.id, z]);
+      if (rows.length < 15) continue;
+      const y = rows.map((r) => r.v[yId]);
+      const a = cxMReg(rows.map((r) => [1, r.v[X.id]]), y), b = cxMReg(rows.map((r) => [1, r.v[X.id], r.v[z]]), y);
+      if (a && b) ctl.push({ z, n: rows.length, b0: a.b[1], p0: a.p[1], b1: b.b[1], p1: b.p[1] });
+    }
+    const sx = Math.sqrt(cxVar(base.map((r) => r.v[X.id]))), sy = Math.sqrt(cxVar(base.map((r) => r.v[yId])));
+    if (Math.abs((m0.b[1] * sx) / sy) > 0.9) continue; // near-duplicates (the same thing measured twice) are not insights
+    res.push({ x: X.id, n: base.length, b: m0.b[1], p: m0.p[1], r: (m0.b[1] * sx) / sy, ctl });
+  }
+  const q0 = cxBH(res.map((r) => r.p));
+  res.forEach((r, i) => (r.q = q0[i]));
+  const allCtl = res.flatMap((r) => r.ctl.map((c) => [r, c]));
+  const q1 = cxBH(allCtl.map(([, c]) => c.p1));
+  allCtl.forEach(([, c], i) => (c.q1 = q1[i]));
+  const robust = [], explained = [], hidden = [];
+  for (const r of res) {
+    if (r.p < 0.05 && r.ctl.length) {
+      const worst = r.ctl.map((c) => ({ ...c, ratio: Math.abs(c.b1) / Math.max(1e-12, Math.abs(c.b0)) })).sort((a, b) => a.ratio - b.ratio)[0];
+      if (worst.ratio >= 0.5 && Math.sign(worst.b1) === Math.sign(worst.b0)) robust.push({ ...r, worst }); // keeps at least half its size
+      else explained.push({ ...r, by: worst });
+    }
+    if (r.p >= 0.1) {
+      const rev = r.ctl.filter((c) => c.p1 < 0.01 && c.p0 >= 0.1 && Math.abs(c.b1) > Math.abs(c.b0)).sort((a, b) => a.p1 - b.p1)[0];
+      if (rev) hidden.push({ ...r, by: rev });
+    }
+  }
+  const order = (a, b) => (a.q < 0.1) - (b.q < 0.1) ? (b.q < 0.1) - (a.q < 0.1) : Math.abs(b.r) - Math.abs(a.r);
+  robust.sort(order);
+  explained.sort(order);
+  hidden.forEach((h) => (h.q = h.by.q1));
+  hidden.sort((a, b) => a.q - b.q);
+  return { y: yId, tested: res.length, tests: res.length + allCtl.length, robust, explained, hidden };
+}
+
 async function initConnections() {
   const pane = document.getElementById("pane-connections");
   if (!pane) return;
@@ -485,6 +603,13 @@ async function initConnections() {
   document.getElementById("cxe-y").innerHTML = opts;
   document.getElementById("cxe-presets").innerHTML = CX_PRESETS.filter(([a, b]) => cx.byId[a] && cx.byId[b])
     .map(([a, b, l]) => `<button type="button" class="cx-chip" data-px="${a}" data-py="${b}">${esc(l)}</button>`).join("");
+  const zopts = (first) => `<option value="">${first}</option>` + CX_BUNDLES.map(([b, label]) => `<optgroup label="${esc(label)}">${cx.ind.indicators.filter((i) => i.bundle === b && i.n >= 12)
+    .map((i) => `<option value="${esc(i.id)}">${esc(i.label)}${i.kind === "cat" ? " · groups" : ""}</option>`).join("")}</optgroup>`).join("");
+  document.getElementById("cxe-zadd").innerHTML = zopts("+ Add a variable…");
+  document.getElementById("cxe-by").innerHTML = zopts("— no split —");
+  document.getElementById("cxf-y").innerHTML = CX_BUNDLES.map(([b, label]) => `<optgroup label="${esc(label)}">${cx.ind.indicators.filter((i) => i.bundle === b && i.n >= 15 && i.kind !== "cat")
+    .map((i) => `<option value="${esc(i.id)}">${esc(i.label)}</option>`).join("")}</optgroup>`).join("");
+  document.getElementById("cxf-y").value = "happiness";
   const byc = Object.entries(cx.ind.links).filter(([, L]) => "elecfx" in L).map(([iso]) => [iso, cxCountry(iso)?.name || iso]).sort((a, b) => a[1].localeCompare(b[1]));
   const sel = document.getElementById("cxe-country");
   if (sel) sel.innerHTML += byc.map(([i, nm]) => `<option value="${esc(i)}">${esc(nm)}</option>`).join("");
@@ -493,6 +618,9 @@ async function initConnections() {
     if (ev.target.id === "cxe-x") cxe.x = ev.target.value;
     if (ev.target.id === "cxe-y") cxe.y = ev.target.value;
     if (ev.target.id === "cxe-income") cxe.income = ev.target.checked;
+    if (ev.target.id === "cxe-zadd") { const v = ev.target.value; ev.target.value = ""; if (!v || cxe.z.includes(v) || v === cxe.x || v === cxe.y || cxe.z.length >= 4) return; cxe.z.push(v); }
+    if (ev.target.id === "cxe-by") cxe.by = ev.target.value;
+    if (ev.target.id === "cxf-y") return;
     cxeRender(true);
   });
   pane.addEventListener("click", (ev) => {
@@ -500,11 +628,23 @@ async function initConnections() {
     if (p) { cxe.x = p.dataset.px; cxe.y = p.dataset.py; cxeRender(true); }
     if (f) { cxe.fit = f.dataset.fit; cxeRender(true); }
     if (ev.target.closest("#cxe-swap")) { [cxe.x, cxe.y] = [cxe.y, cxe.x]; cxeRender(true); }
+    const rm = ev.target.closest("[data-zrm]");
+    if (rm) { cxe.z = cxe.z.filter((z) => z !== rm.dataset.zrm); cxeRender(true); }
+    if (ev.target.closest("#cxf-go")) cxfRun();
+    const fx = ev.target.closest("[data-fx]");
+    if (fx) {
+      const [x, y, z] = fx.dataset.fx.split("|");
+      Object.assign(cxe, { x, y, z: z ? [z] : [], by: "" });
+      cxeRender(true);
+      document.getElementById("cxe-chart").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
   });
   const show = (sub) => {
-    const [a, b, f] = decodeURIComponent(sub || "").split("~");
+    const [a, b, f, zs, by] = decodeURIComponent(sub || "").split("~");
     if (cx.byId[a] && cx.byId[b]) { cxe.x = a; cxe.y = b; }
     if (["linear", "best", "loess", "none"].includes(f)) cxe.fit = f;
+    if (zs !== undefined) cxe.z = zs.split(",").filter((z) => cx.byId[z]).slice(0, 4);
+    if (by !== undefined) cxe.by = cx.byId[by] ? by : "";
     cxeRender(false);
   };
   if (tabState.active === "connections") show(tabState.sub);
@@ -527,17 +667,88 @@ function cxeRender(push) {
   document.querySelectorAll("#cxe-fit button").forEach((b) => b.classList.toggle("on", b.dataset.fit === cxe.fit));
   const fitBar = document.getElementById("cxe-fit");
   if (fitBar) fitBar.hidden = X.kind === "cat" || Y.kind === "cat";
-  if (push) setTabSub(cxe.x + "~" + cxe.y + (cxe.fit !== "best" ? "~" + cxe.fit : ""));
+  if (push) setTabSub(cxe.x + "~" + cxe.y + (cxe.fit !== "best" || cxe.z.length || cxe.by ? "~" + cxe.fit : "") + (cxe.z.length || cxe.by ? "~" + cxe.z.join(",") + "~" + cxe.by : ""));
+  document.getElementById("cxe-by").value = cxe.by;
+  document.getElementById("cxe-zchips").innerHTML = cxe.z.map((z) => `<span class="cx-chip cxe-zchip">${esc(cx.byId[z]?.label || z)} <button type="button" data-zrm="${esc(z)}" aria-label="Remove">×</button></span>`).join("");
   const V = cx.ind.values;
   const top = (iso) => (cxCountry(iso)?.economy?.gdp_rank || 999) <= 25;
   const pts = Object.entries(V).filter(([, v]) => v[cxe.x] && v[cxe.y] && (X.kind === "cat" || !X.log || v[cxe.x][0] > 0) && (Y.kind === "cat" || !Y.log || v[cxe.y][0] > 0))
     .map(([iso, v]) => ({ iso, x: v[cxe.x][0], y: v[cxe.y][0], z: v.gdp_pc?.[0], top: top(iso), name: cxCountry(iso)?.name || iso }));
   const box = document.getElementById("cxe-chart"), stats = document.getElementById("cxe-stats");
   document.getElementById("cxe-src").innerHTML = `${cxLink(X.tab, "", esc(X.label))} <span class="muted">${esc(X.source)}</span> · ${cxLink(Y.tab, "", esc(Y.label))} <span class="muted">${esc(Y.source)}</span>`;
-  if (pts.length < 8) { box.innerHTML = `<div class="empty">Only ${pts.length} countries have both figures; pick another pair.</div>`; stats.innerHTML = ""; return; }
-  if (X.kind === "cat" && Y.kind === "cat") return cxeTwoCats(X, Y, pts, box, stats);
-  if (X.kind === "cat" || Y.kind === "cat") return cxeGroups(X.kind === "cat" ? X : Y, X.kind === "cat" ? Y : X, pts.map((p) => (X.kind === "cat" ? p : { ...p, x: p.y, y: p.x })), box, stats);
-  cxeNumeric(X, Y, pts, box, stats);
+  if (pts.length < 8) { box.innerHTML = `<div class="empty">Only ${pts.length} countries have both figures; pick another pair.</div>`; stats.innerHTML = ""; }
+  else if (X.kind === "cat" && Y.kind === "cat") cxeTwoCats(X, Y, pts, box, stats);
+  else if (X.kind === "cat" || Y.kind === "cat") cxeGroups(X.kind === "cat" ? X : Y, X.kind === "cat" ? Y : X, pts.map((p) => (X.kind === "cat" ? p : { ...p, x: p.y, y: p.x })), box, stats);
+  else cxeNumeric(X, Y, pts, box, stats);
+  cxeRenderSteps();
+}
+
+// ---------- "Add variables": step-by-step table, who explains what, does it depend on…? ----------
+function cxeRenderSteps() {
+  const el = document.getElementById("cxe-steps");
+  if (!el) return;
+  const X = cx.byId[cxe.x], Y = cx.byId[cxe.y];
+  if (!cxe.z.length && !cxe.by) { el.innerHTML = '<p class="muted">Add variables above to test whether the link holds once other things are taken into account, or split the countries to see whether it depends on something.</p>'; return; }
+  if (Y.kind === "cat") { el.innerHTML = '<p class="muted">Pick a numeric variable as the one going up (Y) to add variables.</p>'; return; }
+  const unit = X.kind === "cat" ? `being “${esc(X.cats["1"])}”` : X.log ? `10× more ${esc(cxLow(X.label))}` : `1 ${esc(X.unit)} more ${esc(cxLow(X.label))}`;
+  const yu = (v) => `${v > 0 ? "+" : ""}${Y.log ? (100 * (10 ** v - 1)).toFixed(0) + "%" : (+v).toFixed(Math.max(1, Y.decimals)) + (Y.unit.startsWith("%") ? " pts" : " " + esc(Y.unit))}`;
+  let html = "";
+  if (cxe.z.length) {
+    const R = cxSteps(cxe.y, cxe.x, cxe.z);
+    if (!R.steps.length) html += `<p class="muted">Only ${R.n} countries have all ${cxe.z.length + 2} figures; remove a variable to get a usable sample.</p>`;
+    else {
+      const st = R.steps, first = st[0], last = st.at(-1);
+      const rows = st.map((s, i) => {
+        const v = i ? cxStepVerdict(st[i - 1], s) : null;
+        return `<tr><td>${i ? `+ ${esc(cx.byId[s.added].label)}` : `${esc(X.label)} alone`}</td><td class="num">${yu(s.b)} <span class="muted">(${yu(s.b - 1.645 * s.se)} to ${yu(s.b + 1.645 * s.se)})</span></td>
+          <td class="muted">${cxPf(s.p)}</td><td class="num">${(100 * s.m.r2).toFixed(0)}%</td><td>${v ? `<span class="cxe-v ${v[0]}">${v[1]}${v[0] === "explained" || v[0] === "revealed" ? " " + esc(cxLow(cx.byId[s.added].label)) : ""}</span>` : ""}</td></tr>`;
+      }).join("");
+      const ch = last.b / first.b;
+      const sum = Math.sign(last.b) !== Math.sign(first.b) && last.p < 0.1 ? "<strong>reverses direction</strong>"
+        : first.p < 0.1 && last.p >= 0.1 ? `<strong>is no longer clear</strong> (${cxPf(last.p)})`
+        : first.p >= 0.1 && last.p < 0.1 ? `<strong>only shows up once the others are included</strong>: it was hidden`
+        : ch < 0.5 ? `<strong>shrinks by ${(100 * (1 - ch)).toFixed(0)}%</strong>: much of it came from the other variables`
+        : ch > 1.5 ? `<strong>gets ${ch.toFixed(1)}× stronger</strong>: the others were masking part of it` : "<strong>survives</strong> about unchanged";
+      const coll = cxe.z.filter((z) => Math.abs(cxPearson(R.rows.map((r) => r.v[cxe.x]), R.rows.map((r) => r.v[z]))) > 0.8);
+      html += `<h4>Step by step <span class="muted">(same ${R.n} countries in every step)</span></h4>
+        <div class="table-scroll"><table class="cxe-st"><thead><tr><th>Model</th><th class="num">Effect of ${unit} on ${esc(cxLow(Y.label))} <span class="muted">90% range</span></th><th></th><th class="num">Explains</th><th>What happened</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <p>Once ${cxe.z.map((z) => esc(cxLow(cx.byId[z].label))).join(", ")} ${cxe.z.length > 1 ? "are" : "is"} taken into account, the link between ${esc(cxLow(X.label))} and ${esc(cxLow(Y.label))} ${sum}.</p>
+        ${coll.length ? `<p class="muted">⚠ ${coll.map((z) => esc(cx.byId[z].label)).join(", ")} move${coll.length > 1 ? "" : "s"} almost in step with ${esc(cxLow(X.label))} (|r| > 0.8): the data cannot fully separate their effects.</p>` : ""}
+        <h4>Who explains what <span class="muted">(final model, ${(100 * last.m.r2).toFixed(0)}% of the differences explained)</span></h4>
+        <div class="cxe-imp">${last.importance.slice().sort((a, b) => b.unique - a.unique).map((v) => `<div class="cxe-imp-row"><span>${esc(cx.byId[v.id].label)}</span>
+          <span class="cxe-imp-bar"><span style="width:${Math.min(100, (100 * v.unique) / Math.max(0.01, last.m.r2))}%"></span></span>
+          <span class="num">${(100 * v.unique).toFixed(0)} pts</span><span class="muted">${v.beta >= 0 ? "↑" : "↓"} ${Math.abs(v.beta).toFixed(2)} SD · ${cxPf(v.p)}</span></div>`).join("")}</div>
+        <p class="caption">“Pts” = how much of the explained share is lost if that variable is dropped (its own contribution; the rest is shared). ↑/↓ = direction and size of the effect in standard deviations. Adding a variable that is itself a result of ${esc(cxLow(X.label))} can hide a real effect; adding variables never proves cause.</p>`;
+    }
+  }
+  if (cxe.by) {
+    const S = cxSplit(cxe.y, cxe.x, cxe.by);
+    if (!S || !S.m) html += `<p class="muted">Not enough countries to split by ${esc(cx.byId[cxe.by].label)}.</p>`;
+    else {
+      const f = S.fits;
+      html += `<h4>Does it depend on ${esc(cxLow(cx.byId[cxe.by].label))}?</h4><table class="cxe-st"><thead><tr><th>Group</th><th class="num">Countries</th><th class="num">Effect of ${unit}</th><th></th></tr></thead><tbody>
+        ${[0, 1].map((k) => `<tr><td><span class="cxe-gdot g${k}"></span>${esc(S.labels[k])}</td><td class="num">${f[k]?.n ?? 0}</td><td class="num">${f[k] ? yu(f[k].b1) : na}</td><td class="muted">${f[k] ? cxPf(f[k].p) : ""}</td></tr>`).join("")}</tbody></table>
+        <p>${S.inter_p < 0.1 ? `<strong>Yes</strong>: the link is clearly different between the two groups (interaction ${cxPf(S.inter_p)}).` : `<strong>Not clearly</strong>: the difference between the groups could be chance (interaction ${cxPf(S.inter_p)}).`} The chart colours the two groups and draws a line for each.</p>`;
+    }
+  }
+  el.innerHTML = html;
+}
+
+function cxfRun() {
+  const yId = document.getElementById("cxf-y").value, out = document.getElementById("cxf-out"), Y = cx.byId[yId];
+  if (!Y) return;
+  const t0 = Date.now(), F = cxFind(yId), lab = (id) => esc(cx.byId[id]?.label || id);
+  const item = (r, extra, z) => `<li><button type="button" class="cxf-item" data-fx="${esc(r.x)}|${esc(yId)}|${esc(z || "")}"><strong>${lab(r.x)}</strong>
+    <span class="muted">${r.r >= 0 ? "↑" : "↓"} ${Math.abs(r.r).toFixed(2)} · ${r.n} countries</span>
+    ${r.q < 0.1 ? '<span class="cxf-ok">passes the false-discovery check</span>' : `<span class="cxf-luck">could be luck (q = ${r.q.toFixed(2)})</span>`}<br><span class="small">${extra}</span></button></li>`;
+  const list = (h, d, arr, f) => `<div><h4>${h} <span class="muted">(${arr.length})</span></h4><p class="caption">${d}</p><ul class="cxf-list">${arr.slice(0, 8).map(f).join("") || '<li class="muted">None.</li>'}</ul></div>`;
+  const listed = F.robust.length + F.explained.length + F.hidden.length, passed = [...F.robust, ...F.explained, ...F.hidden].filter((r) => r.q < 0.1).length;
+  out.innerHTML = `<p>Tested ${F.tested} figures against <strong>${esc(cxLow(Y.label))}</strong> (${F.tests} regressions in ${Date.now() - t0} ms). Listed: links with p &lt; 0.05. With ${F.tested} figures, about ${Math.round(F.tested * 0.05)} would reach that by luck alone, so each finding also gets a <strong>false-discovery check</strong> (Benjamini-Hochberg, 10%): ${passed} of ${listed} pass it${passed < listed ? "; the others are leads, not results" : ""}.</p>
+    <div class="cxf-grid">
+      ${list("Robust links", "Keeps at least half its size when each usual suspect is held fixed.", F.robust, (r) => item(r, `still there holding ${lab(r.worst.z)} fixed (weakest case: ${(100 * r.worst.ratio).toFixed(0)}% of the effect left${r.worst.p1 >= 0.1 ? `, but less certain: ${cxPf(r.worst.p1)}, because the two move together` : ""})`, r.worst.z))}
+      ${list("Explained away", "Shrinks by more than half (or flips) once something else is held fixed: both mostly go with that.", F.explained, (r) => item(r, `mostly explained by <strong>${lab(r.by.z)}</strong> (${(100 * Math.abs(r.by.b1) / Math.max(1e-9, Math.abs(r.by.b0))).toFixed(0)}% of the effect left, ${cxPf(r.by.p1)})`, r.by.z))}
+      ${list("Hidden links", "No clear link alone, but one appears once something is held fixed.", F.hidden, (r) => item(r, `appears holding <strong>${lab(r.by.z)}</strong> fixed (${cxPf(r.by.p1)})`, r.by.z))}
+    </div><p class="caption">Usual suspects: ${CX_CONTROLS.map(lab).join(", ")}. Click a finding to open it step by step above. A finding is a lead to look into, not proof of cause.</p>`;
 }
 
 function cxeNumeric(X, Y, pts, box, stats) {
@@ -598,19 +809,30 @@ function cxeNumeric(X, Y, pts, box, stats) {
   const [x0, x1] = x.domain(), [y0, y1] = y.domain();
   const clip = (v) => Math.max(Math.min(y0, y1), Math.min(Math.max(y0, y1), v));
   let curve = null, cls = "cxe-fit";
-  if (cxe.fit === "linear") curve = lin;
-  if (cxe.fit === "best") curve = best;
+  if (cxe.fit === "linear" && !cxe.by) curve = lin;
+  if (cxe.fit === "best" && !cxe.by) curve = best;
   if (curve) {
     const xsPlot = d3.range(0, 61).map((i) => (X.log ? x0 * (x1 / x0) ** (i / 60) : x0 + ((x1 - x0) * i) / 60)).filter((v) => curve.id === "linear" || curve.id === "quad" || curve.id === "exp" || v > 0);
     const line = xsPlot.map((v) => [v, curve.pred(v)]).filter(([, v]) => isFinite(v) && (!Y.log || v > 0));
     svg.append("path").attr("class", cls).attr("fill", "none").attr("d", d3.line().x((p) => x(p[0])).y((p) => y(clip(p[1])))(line));
-  } else if (cxe.fit === "loess") {
+  } else if (cxe.fit === "loess" && !cxe.by) {
     const lo = cxLoess(xs, ys).map(([a, b]) => [X.log ? 10 ** a : a, Y.log ? 10 ** b : b]);
     svg.append("path").attr("class", "cxe-fit loess").attr("fill", "none").attr("d", d3.line().x((p) => x(p[0])).y((p) => y(clip(p[1])))(lo));
   }
   const g = svg.append("g");
+  const S = cxe.by ? cxSplit(cxe.y, cxe.x, cxe.by) : null, grp = {};
+  if (S) {
+    S.rows.forEach((r, i) => (grp[r.iso] = S.g[i]));
+    S.fits.forEach((ft, k) => {
+      if (!ft) return;
+      const line = d3.range(0, 41).map((i) => { const xv = X.log ? x0 * (x1 / x0) ** (i / 40) : x0 + ((x1 - x0) * i) / 40; const yv = ft.b0 + ft.b1 * (X.log ? Math.log10(xv) : xv); return [xv, Y.log ? 10 ** yv : yv]; })
+        .filter(([, v]) => isFinite(v) && (!Y.log || v > 0));
+      svg.append("path").attr("class", `cxe-gline g${k}`).attr("fill", "none").attr("d", d3.line().x((q) => x(q[0])).y((q) => y(clip(q[1])))(line));
+    });
+  }
   for (const p of pts.sort((a, b) => a.top - b.top)) {
-    const c = g.append("circle").attr("cx", x(p.x)).attr("cy", y(p.y)).attr("r", p.top ? 5 : 3.5).attr("class", p.top ? "cxe-dot top" : "cxe-dot").attr("data-iso", p.iso);
+    const gk = S ? grp[p.iso] : undefined;
+    const c = g.append("circle").attr("cx", x(p.x)).attr("cy", y(p.y)).attr("r", p.top ? 5 : 3.5).attr("class", (p.top ? "cxe-dot top" : "cxe-dot") + (gk !== undefined ? ` grp g${gk}` : S ? " grp out" : "")).attr("data-iso", p.iso);
     c.append("title").text(`${p.name}\n${X.label}: ${cxUnit(X, p.x)}\n${Y.label}: ${cxUnit(Y, p.y)}\nClick for Country 360`);
     if (p.top || n <= 30) g.append("text").attr("class", "cxe-lab").attr("x", x(p.x) + 6).attr("y", y(p.y) + 3).text(p.iso);
   }

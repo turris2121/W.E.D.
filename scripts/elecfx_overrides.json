@@ -72,5 +72,18 @@
       "2019-05-19": "2019-05-23",
       "2024-04-19": "2024-06-04"
     }
+  },
+  "coalition_seats": {
+    "_about": "Governing coalition's share of lower-house seats after the election, for presidential systems where ParlGov has no cabinet data. Only well-documented cases.",
+    "MEX": {
+      "2018-07-01": {
+        "share": 61.6,
+        "source": "Wikipedia, 2018 Mexican general election: Juntos Haremos Historia (Morena, PT, PES) won 308 of 500 seats in the Chamber of Deputies"
+      },
+      "2024-06-02": {
+        "share": 72.8,
+        "source": "Wikipedia, 2024 Mexican general election: Sigamos Haciendo Historia (Morena, PT, PVEM) won 364 of 500 seats, a two-thirds supermajority"
+      }
+    }
   }
 }

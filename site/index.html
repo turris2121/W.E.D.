@@ -1092,11 +1092,21 @@
         <div class="seg" id="cxe-fit" role="group" aria-label="Line on the chart"><button data-fit="linear">Straight line</button><button data-fit="best" class="on">Best curve</button><button data-fit="loess">Smoothed</button><button data-fit="none">No line</button></div>
       </div>
       <div class="cx-chips" id="cxe-presets" style="margin-top:10px"></div>
+      <div class="cxe-adds"><span class="muted">Test the link:</span> <span id="cxe-zchips"></span>
+        <select id="cxe-zadd" aria-label="Add a variable"></select>
+        <label class="muted">Does it depend on <select id="cxe-by" aria-label="Split countries by"></select></label></div>
       <div class="cx-chips cxe-bycountry" style="margin-top:8px"><span class="muted">One country over time (its elections and its currency):</span>
         <select id="cxe-country" aria-label="Open one country in Elections &amp; currencies"><option value="">Choose a country…</option></select></div>
       <div class="chart" id="cxe-chart" style="margin-top:12px"></div>
       <div id="cxe-stats"></div>
       <div class="cx-chips" id="cxe-src" style="margin-top:6px"></div>
+      <div id="cxe-steps" class="cxe-steps"></div>
+    </section>
+    <section class="panel" id="cxf">
+      <div class="panel-head"><h2>Insight finder</h2><span class="muted">What really goes with what, once the usual suspects are held fixed</span></div>
+      <p class="muted intro">Pick something to explain. The finder tests every other figure against it, first alone and then holding fixed each of five usual suspects (income, inflation, corruption, the government's side and how often power swings), and sorts what it finds into links that survive, links explained by something else, and links that only appear once something else is held fixed.</p>
+      <div class="cxe-controls"><label>Explain <select id="cxf-y" aria-label="Figure to explain"></select></label><button type="button" class="cx-chip strong" id="cxf-go">Find insights</button></div>
+      <div id="cxf-out" style="margin-top:10px"></div>
     </section>
     <section class="panel about">
       <h2>How it is measured, and who measures it</h2>
@@ -1104,6 +1114,7 @@
         <div><h3>The figures</h3><p>Every indicator comes from another tab of this dashboard and keeps that tab's source (IMF, World Bank, OECD, BIS, ILO, WHO, Ember, World Happiness Report…). The table is rebuilt every day from the tabs' outputs by <code>scripts/connect.py</code>.</p></div>
         <div><h3>Kinds of relationship</h3><p><strong>Pearson r</strong>: how closely the dots follow a straight line. <strong>Spearman ρ</strong> and <strong>Kendall τ</strong>: whether one rises when the other rises, whatever the shape (ranks, so extreme countries matter less). <strong>Distance correlation</strong> (0 to 1): any kind of dependence, including U-shapes that the others miss; its p-value comes from 200 random shuffles of the data.</p></div>
         <div><h3>Curves</h3><p>Five shapes are fitted by least squares: straight line, logarithmic (fast then flattening), exponential (accelerating), power and quadratic (one bend, e.g. a U). They are ranked by <strong>AIC</strong>, which rewards fit but penalises extra parameters; a curve must beat the straight line by 2 or more to count. <strong>Smoothed</strong> draws a LOESS line that assumes no shape at all.</p></div>
+        <div><h3>Adding variables</h3><p>A <strong>multiple regression</strong> estimates the effect of one figure while holding the others fixed, using only countries that have all of them. If the effect shrinks when a variable is added, that variable explains part of the link (a <em>confounder</em>); if it grows, the variable was hiding it (a <em>suppressor</em>). The <strong>interaction test</strong> checks whether the link differs between two groups of countries. The insight finder corrects for running hundreds of tests (<strong>Benjamini-Hochberg</strong> false discovery rate).</p></div>
         <div><h3>Groups</h3><p>For yes/no or left/right variables (e.g. the government's side, from the Elections &amp; currencies tab) the explorer compares the groups: difference in averages with <strong>Welch's t-test</strong>, the <strong>Mann-Whitney</strong> rank test, effect size (Cohen's d), and <strong>Fisher's exact test</strong> when both variables are groups.</p></div>
         <div><h3>Holding income fixed</h3><p>Rich countries score better on many things at once. The partial correlation removes the part of both figures explained by GDP per person (log scale). If the link mostly disappears, income is the common driver.</p></div>
         <div><h3>Limits</h3><p>Correlation is not causation; figures come from different years; coverage differs (some indicators exist only for the 25 largest economies). Pairs with fewer than 15 countries are flagged as possibly chance.</p></div>
@@ -1161,6 +1172,13 @@
       <p class="muted intro">Each column is one regression: change in the currency (%, + = stronger) over that window, explained by whether the vote ended in a swing to the left or right, how many years the outgoing side had governed, and their interaction. Effects are relative to elections where the same side stayed in power. Standard errors in brackets; * p &lt; 0.1, ** p &lt; 0.05, *** p &lt; 0.01.</p>
       <div class="table-scroll" id="efx-coef"></div>
       <div id="efx-rob" style="margin-top:14px"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>What matters most at an election?</h2>
+        <div class="pp-ctl"><div class="seg" id="efx-kind" role="group" aria-label="What to explain"><button data-efk="size" class="on">Size of the move</button><button data-efk="signed">Direction</button></div>
+        <div class="seg" id="efx-sw" role="group" aria-label="Window"><button data-efs="pre3">3 m before</button><button data-efs="jump1">Next day</button><button data-efs="post3" class="on">3 m after</button><button data-efs="post12">12 m after</button></div></div></div>
+      <p class="muted intro">Is it the left↔right swing that moves the currency, or the kind of election: how big a mandate the winner got (a supermajority can change the constitution), a new leader, how far policy shifts, or the global mood that day? Features are added one step at a time to see what survives.</p>
+      <div id="efx-steps"></div>
     </section>
     <section class="panel">
       <div class="panel-head"><h2 id="efx-sc-title">Currency move by streak length</h2>

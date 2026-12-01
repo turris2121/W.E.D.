@@ -86,7 +86,49 @@ def _q(u):
 
 
 # ----------------------------------------------------------------------------------------------- fetch
-def fetch_elecfx(session, sparql, countries: list[dict]) -> dict:
+IPU_LIST = "https://api.data.ipu.org/v1/elections"
+IPU_ONE = "https://api.data.ipu.org/v1/elections/{id}"
+
+
+def _ipu_val(v):
+    return v.get("value") if isinstance(v, dict) else v
+
+
+def fetch_ipu(session, iso2s: set, prev: dict | None) -> dict:
+    """Lower-house election results (seats per party, largest party share, turnout) from IPU Parline, for the
+    covered countries since 1994. Results already in the cache are not downloaded again."""
+    out = dict((prev or {}))
+    ids, page = [], 1
+    while page <= 20:
+        js = json.loads(_get(session, IPU_LIST, {"page[size]": 500, "page[number]": page}, timeout=120))
+        for x in js.get("data", []):
+            i = x["id"]
+            parts = i.split("-")
+            if len(parts) >= 3 and parts[0] in iso2s and parts[1].startswith("LC") and parts[-1][1:5] >= "1994":
+                ids.append(i)
+        if not js.get("links", {}).get("next") or not js.get("data"):
+            break
+        page += 1
+    for i in ids:
+        if i in out:
+            continue
+        try:
+            js = json.loads(_get(session, IPU_ONE.format(id=i), tries=2, timeout=60))
+            x = js.get("data")
+            x = x[0] if isinstance(x, list) else x
+            a = (x or {}).get("attributes", {})
+            seats = [s.get("total_number_of_seats") for s in (_ipu_val(a.get("seats_per_parties")) or []) if isinstance(s, dict)]
+            seats = [s for s in seats if isinstance(s, (int, float)) and s > 0]
+            out[i] = {"date": f"{i.split('-E')[-1][:4]}-{i.split('-E')[-1][4:6]}-{i.split('-E')[-1][6:8]}",
+                      "largest": _ipu_val(a.get("largest_party_seat_percent")), "turnout": _ipu_val(a.get("turnout")),
+                      "seats_total": _ipu_val(a.get("number_of_seats_at_stake")), "seats": sorted(seats, reverse=True)}
+            time.sleep(0.2)
+        except Exception:  # noqa: BLE001 - one missing record should not stop the rest
+            continue
+    return out
+
+
+def fetch_elecfx(session, sparql, countries: list[dict], prev: dict | None = None) -> dict:
     errors = {}
     offices = sorted({o for _, offs in COUNTRIES.values() for o in offs})
     holders = []
@@ -136,11 +178,15 @@ def fetch_elecfx(session, sparql, countries: list[dict]) -> dict:
         if r.get("tLabel") and r["tLabel"] not in e["types"]:
             e["types"].append(r["tLabel"])
     # ParlGov: prime ministers' parties with left-right scores (check of the Wikidata coding)
-    parlgov = []
+    parlgov, cabinets = [], {}
     try:
         for r in csv.DictReader(io.StringIO(_get(session, PARLGOV, timeout=120))):
             if r.get("prime_minister") == "1" and r.get("left_right"):
                 parlgov.append([r["country_name_short"], r["start_date"], float(r["left_right"]), r["party_name_english"]])
+            if r.get("cabinet_party") == "1" and r.get("election_date", "") >= "1994-01-01":  # governing coalition's seats
+                c = cabinets.setdefault(r["cabinet_id"], {"country": r["country_name_short"], "election": r["election_date"], "start": r["start_date"],
+                                                          "caretaker": r.get("caretaker") == "1", "seats": 0, "total": int(r["election_seats_total"] or 0)})
+                c["seats"] += int(r["seats"] or 0)
     except RuntimeError as e:
         errors["parlgov"] = str(e)[:200]
     pg_el = set()
@@ -207,8 +253,22 @@ def fetch_elecfx(session, sparql, countries: list[dict]) -> dict:
                     dollar.setdefault(sid, {})[d] = float(v)
         except RuntimeError as e:
             errors["fred_" + sid] = str(e)[:200]
+    # market mood at the vote: VIX around decisive elections
+    vix = {}
+    try:
+        for d, v in list(csv.reader(io.StringIO(_get(session, FRED, {"id": "VIXCLS", "cosd": "1993-12-01"}, timeout=90))))[1:]:
+            if v not in ("", ".") and (keep(d) or any(abs((dt.date.fromisoformat(d) - dt.date.fromisoformat(x)).days) <= 10 for x in [e["date"] for es in decisive.values() for e in es if e["date"] < "1999-01-01"])):
+                vix[d] = float(v)
+    except RuntimeError as e:
+        errors["fred_vix"] = str(e)[:200]
+    iso2s = {c.get("iso2") for c in countries if c.get("iso3") in COUNTRIES and c.get("iso2")}
+    try:
+        ipu = fetch_ipu(session, iso2s, (prev or {}).get("ipu"))
+    except RuntimeError as e:
+        errors["ipu"] = str(e)[:200]
+        ipu = (prev or {}).get("ipu", {})
     return {"holders": holders, "parties": pinfo, "elections": elections, "parlgov": parlgov, "parlgov_elections": sorted(pg_el), "monthly": monthly,
-            "daily": daily, "dollar": dollar, "errors": errors}
+            "daily": daily, "dollar": dollar, "cabinets": list(cabinets.values()), "vix": vix, "ipu": ipu, "errors": errors}
 
 
 # ----------------------------------------------------------------------------------------------- timelines
@@ -676,6 +736,139 @@ def country_series(ev: list, raw: dict) -> dict:
     return out
 
 
+def add_features(ev: list, raw: dict, countries: list[dict]) -> None:
+    """Election-level features: mandate size (coalition or largest party seat share), supermajority, turnout,
+    fragmentation, new leader, size of the left-right shift, market fear (VIX) at the vote."""
+    iso2 = {c["iso3"]: c.get("iso2") for c in countries}
+    ipu = {}
+    for k, v in (raw.get("ipu") or {}).items():
+        if v.get("date"):
+            ipu.setdefault(k.split("-")[0], []).append(v)
+    cabs = {}
+    for c in raw.get("cabinets", []):
+        if c.get("total") and not c.get("caretaker"):
+            cabs.setdefault(c["country"], []).append(c)
+    ovc = _overrides().get("coalition_seats", {})
+    vix = raw.get("vix", {})
+    vd = sorted(vix)
+    for e in ev:
+        d0 = dt.date.fromisoformat(e["date"])
+        f = {}
+        near = [x for x in ipu.get(iso2.get(e["iso3"]) or "", []) if abs((dt.date.fromisoformat(x["date"]) - d0).days) <= 185]
+        if near:
+            x = min(near, key=lambda x: abs((dt.date.fromisoformat(x["date"]) - d0).days))
+            if isinstance(x.get("largest"), (int, float)):
+                f["largest"] = round(float(x["largest"]), 1)
+            if isinstance(x.get("turnout"), (int, float)) and 10 < x["turnout"] <= 100:
+                f["turnout"] = round(float(x["turnout"]), 1)
+            seats = x.get("seats") or []
+            tot = sum(seats)
+            if tot and len(seats) >= 2:
+                f["enp"] = round(1 / sum((s_ / tot) ** 2 for s_ in seats), 2)
+        coal, src = None, None
+        o = ovc.get(e["iso3"], {}).get(e["date"])
+        if o:
+            coal, src = o["share"], "correction"
+        elif e["iso3"] not in PRESIDENTIAL:
+            cs = [c for c in cabs.get(e["iso3"], []) if abs((dt.date.fromisoformat(c["election"]) - d0).days) <= 10 and c["start"] >= e["date"]]
+            if cs:
+                c = min(cs, key=lambda c: c["start"])
+                share = 100 * c["seats"] / c["total"]
+                if 20 <= share <= 100:  # ParlGov has a few broken rows (e.g. a 9% "majority")
+                    coal, src = round(share, 1), "ParlGov"
+        if coal is not None:
+            f["coalition"], f["coalition_source"] = coal, src
+        mand = coal if coal is not None else f.get("largest")
+        if mand is not None:
+            f["mandate"] = mand
+            f["supermajority"] = 1 if mand >= 66.6 else 0
+            f["majority"] = 1 if mand >= 50 else 0
+        f["new_leader"] = 1 if (e["before"]["holder"] or "") != (e["after"]["holder"] or "") else 0
+        f["shift_abs"] = round(abs(e.get("shift") or 0), 2)
+        pre = [d for d in vd if d < e["date"] and (d0 - dt.date.fromisoformat(d)).days <= 6]
+        if pre:
+            f["vix"] = vix[pre[-1]]
+        e["features"] = f
+
+
+STEP_WINDOWS = [("pre3", -3), ("jump1", None), ("post3", 3), ("post12", 12)]
+STEP_VARS = {"swing_left": "Swing to left", "swing_right": "Swing to right", "swing": "Swing (either way)", "streak": "Streak of the outgoing side (years)",
+             "mandate": "Mandate: winner's seat share (%)", "supermajority": "Supermajority (two-thirds or more)", "new_leader": "New leader",
+             "shift_abs": "Size of the left-right shift (points)", "vix": "Market fear at the vote (VIX)", "pre_trend": "Trend in the 3 months before",
+             "infl_gap": "Inflation gap vs US (points)"}
+
+
+def step_models(ev: list) -> dict:
+    """Add election features step by step and watch what happens to the swing effect, for the signed move and for
+    its size (how much the currency moved either way)."""
+    use = [e for e in ev if not e["excluded"]]
+    out = {}
+    for key, k in STEP_WINDOWS:
+        for kind in ("signed", "size"):
+            swing_vars = ["swing_left", "swing_right"] if kind == "signed" else ["swing"]
+            steps = [("Swing alone", swing_vars), ("+ streak", ["streak"]), ("+ mandate and supermajority", ["mandate", "supermajority"]),
+                     ("+ new leader", ["new_leader"]),  # (size of the shift left out: a swing is a large shift by definition, so the two cannot be separated)
+                     ("+ market fear and inflation" + (" and trend before" if key.startswith("post") else ""), ["vix", "infl_gap"] + (["pre_trend"] if key.startswith("post") else []))]
+            allv = [v for _, vs in steps for v in vs]
+
+            def val(e, v):
+                f = e.get("features", {})
+                if v == "swing_left":
+                    return 1.0 if e["direction"] == "left" else 0.0
+                if v == "swing_right":
+                    return 1.0 if e["direction"] == "right" else 0.0
+                if v == "swing":
+                    return 1.0 if e["swing"] else 0.0
+                if v == "streak":
+                    return e["streak"]
+                if v == "pre_trend":
+                    return -e["path"].get(-3) if e["path"].get(-3) is not None else None
+                if v == "infl_gap":
+                    return e.get("infl_gap")
+                return f.get(v)
+            rows = []
+            for e in use:
+                y = e.get("jump1") if k is None else (e["path"].get(k) if k > 0 else (-e["path"][k] if e["path"].get(k) is not None else None))
+                if y is None:
+                    continue
+                xs = [val(e, v) for v in allv]
+                if any(x is None for x in xs):
+                    continue
+                rows.append((abs(y) if kind == "size" else y, xs, e["iso3"]))
+            if len(rows) < 40:
+                continue
+            res = []
+            for s in range(len(steps)):
+                vs = [v for _, g in steps[: s + 1] for v in g]
+                idx = [allv.index(v) for v in vs]
+                m = ols([r[0] for r in rows], [[1.0] + [r[1][i] for i in idx] for r in rows], ["Constant"] + vs, clusters=[r[2] for r in rows])
+                m.pop("V", None)
+                res.append({"label": steps[s][0], "vars": vs, "model": m})
+            # importance in the final model: standardized effect and unique share of the variation explained
+            last = res[-1]
+            y = np.array([r[0] for r in rows])
+            imp = []
+            for v in last["vars"]:
+                i = allv.index(v)
+                xv = np.array([r[1][i] for r in rows])
+                others = [o for o in last["vars"] if o != v]
+                r2w = ols(list(y), [[1.0] + [r[1][allv.index(o)] for o in others] for r in rows], ["Constant"] + others)["r2"]
+                imp.append({"var": v, "beta": round(last["model"]["coef"][v]["b"] * float(xv.std()) / float(y.std()), 3) if xv.std() > 0 else 0.0,
+                            "unique": round(max(0.0, last["model"]["r2"] - r2w), 4), "p": last["model"]["coef"][v]["p"]})
+            # does any single country drive the supermajority result? re-run the final model leaving each one out
+            loo = []
+            sm_i = allv.index("supermajority")
+            for c in sorted({r[2] for r in rows if r[1][sm_i] == 1}):
+                sub = [r for r in rows if r[2] != c]
+                if sum(1 for r in sub if r[1][sm_i] == 1) < 3:
+                    continue
+                mm = ols([r[0] for r in sub], [[1.0] + [r[1][allv.index(v)] for v in last["vars"]] for r in sub], ["Constant"] + last["vars"], clusters=[r[2] for r in sub])
+                loo.append({"without": c, "b": mm["coef"]["supermajority"]["b"], "p": mm["coef"]["supermajority"]["p"]})
+            out[f"{key}_{kind}"] = {"window": key, "kind": kind, "n": len(rows), "countries": len({r[2] for r in rows}), "steps": res, "importance": imp,
+                                    "supermajority_cases": sum(1 for r in rows if r[1][sm_i] == 1), "loo": loo}
+    return out
+
+
 def build_elecfx(raw: dict | None, countries: list[dict]) -> dict:
     if not raw:
         return {"events": []}
@@ -733,7 +926,9 @@ def build_elecfx(raw: dict | None, countries: list[dict]) -> dict:
         e["name"], e["flag"] = c.get("name") or e["iso3"], c.get("flag")
     used = [e for e in ev if not e["excluded"]]
     country_fx = country_series(ev, raw)
-    return {"events": ev, "models": models, "terms": TERMS, "event_study": es, "upcoming": upcoming, "country_fx": country_fx,
+    add_features(ev, raw, countries)
+    steps = step_models(ev)
+    return {"events": ev, "models": models, "terms": TERMS, "event_study": es, "upcoming": upcoming, "country_fx": country_fx, "steps": steps, "step_vars": STEP_VARS,
             "timelines": {k: v for k, v in tls.items() if v["terms"]},
             "coverage": {"countries": len({e["iso3"] for e in used}), "elections": len(used), "swings": sum(1 for e in used if e["swing"]),
                          "long_streak_swings": sum(1 for e in used if e["swing"] and e["streak"] >= 8),

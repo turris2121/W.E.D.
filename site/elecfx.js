@@ -3,7 +3,7 @@
    more so after a long streak, and when (before the vote, as a jump on the result, or afterwards)?
    Data: data/elecfx.json (scripts/elecfx.py). Reuses dbLines() from debt.js and d3. */
 
-const efx = { d: null, win: "pre3", sort: { k: "date", asc: false }, country: "", tl: "USA", cv: "MEX" };
+const efx = { d: null, win: "pre3", sort: { k: "date", asc: false }, country: "", tl: "USA", cv: "MEX", sw: "post3", kind: "size" };
 const EFX_SHORT = { pre6: "6 months before", pre3: "3 months before", jump1: "Next trading day", jump5: "First week", post3: "3 months after", post6: "6 months after", post12: "12 months after" };
 const EFX_COLORS = { left: "var(--k-leg)", right: "var(--k-pres)", none: "var(--muted)" };
 const efxP = (v, d = 1) => (v == null ? na : `<span class="${v >= 0 ? "pos" : "neg"}">${v > 0 ? "+" : ""}${(+v).toFixed(d)}%</span>`);
@@ -16,6 +16,9 @@ async function initElecfx() {
   pane.addEventListener("click", (ev) => {
     const w = ev.target.closest("[data-efw]"), th = ev.target.closest("th[data-k]");
     if (w) { efx.win = w.dataset.efw; renderEfxCoef(); renderEfxScatter(); return; }
+    const sw = ev.target.closest("[data-efs]"), sk = ev.target.closest("[data-efk]");
+    if (sw) { efx.sw = sw.dataset.efs; renderEfxSteps(); return; }
+    if (sk) { efx.kind = sk.dataset.efk; renderEfxSteps(); return; }
     if (th && th.closest("#efx-events")) { const k = th.dataset.k; efx.sort = { k, asc: efx.sort.k === k ? !efx.sort.asc : false }; renderEfxEvents(); }
   });
   pane.addEventListener("change", (ev) => {
@@ -36,7 +39,7 @@ async function initElecfx() {
     document.getElementById("efx-cv").value = efx.cv;
     document.getElementById("efx-tl").value = efx.tl;
     document.getElementById("efx-country").value = efx.country;
-    renderEfxAnswers(); renderEfxCountry(); renderEfxCoef(); renderEfxScatter(); renderEfxStudy(); renderEfxUpcoming(); renderEfxEvents(); renderEfxTimeline();
+    renderEfxAnswers(); renderEfxCountry(); renderEfxCoef(); renderEfxSteps(); renderEfxScatter(); renderEfxStudy(); renderEfxUpcoming(); renderEfxEvents(); renderEfxTimeline();
   };
   if (tabState.active === "elecfx") show(tabState.sub);
   document.addEventListener("tabshow", (ev) => { if (ev.detail.name === "elecfx") show(ev.detail.sub); });
@@ -205,10 +208,10 @@ function renderEfxCountry() {
     <div class="chart" id="efx-cv-chart"></div>
     <div class="legend"><span><span class="sw" style="background:var(--k-leg);opacity:.35"></span>Left side governs</span><span><span class="sw" style="background:var(--k-pres);opacity:.35"></span>Right side governs</span>
       <span><span class="sw" style="background:var(--muted);opacity:.35"></span>Centre</span><span>│ election (coloured if it swung)</span></div>
-    <div class="table-scroll so-table" style="margin-top:10px"><table><thead><tr><th>Election</th><th>Before → after</th><th class="num">Streak</th><th class="num">3 months before</th><th class="num">Next day</th><th class="num">3 months after</th><th class="num">12 months after</th></tr></thead><tbody>
+    <div class="table-scroll so-table" style="margin-top:10px"><table><thead><tr><th>Election</th><th>Before → after</th><th class="num">Streak</th><th class="num">3 months before</th><th class="num">Next day</th><th class="num">3 months after</th><th class="num">12 months after</th><th>What kind of election</th></tr></thead><tbody>
       ${es.slice().reverse().map((e) => `<tr class="${e.excluded.length ? "efx-x" : ""}"><td>${esc(e.date)}</td><td>${esc(e.before.holder)} <span class="efx-side ${e.before.side}">${esc(e.before.side)}</span> → ${esc(e.after.holder)} <span class="efx-side ${e.after.side || "none"}">${esc(e.after.side || "—")}</span>${e.swing ? ` <strong>swing</strong>` : ""}</td>
         <td class="num">${e.streak} yrs</td><td class="num">${efxP(v(e, "pre3"))} ${efxZ(e.z?.pre3)}</td><td class="num">${efxP(v(e, "jump1"), 2)} ${efxZ(e.z?.jump1)}</td>
-        <td class="num">${efxP(v(e, "post3"))} ${efxZ(e.z?.post3)}</td><td class="num">${efxP(v(e, "post12"))}</td></tr>`).join("")}</tbody></table></div>
+        <td class="num">${efxP(v(e, "post3"))} ${efxZ(e.z?.post3)}</td><td class="num">${efxP(v(e, "post12"))}</td><td class="small">${efxFeat(e)}</td></tr>`).join("")}</tbody></table></div>
     <p class="caption">Trade-weighted currency (BIS, 2020 = 100; up = stronger). “Larger than usual” = 1.5–2.5 times this country's typical move over the same length of time, outside election periods; “very unusual” = over 2.5 times.</p>`;
   const box = document.getElementById("efx-cv-chart");
   if (!box.clientWidth || typeof d3 === "undefined") return;
@@ -234,4 +237,49 @@ function renderEfxCountry() {
   }
   svg.append("path").datum(pts).attr("class", "series").attr("stroke", "var(--text)").attr("d", d3.line().x((p) => x(p[0])).y((p) => y(p[1])));
   box.replaceChildren(svg.node());
+}
+
+// What kind of election: mandate, supermajority, new leader, turnout
+function efxFeat(e) {
+  const f = e.features || {}, out = [];
+  if (f.coalition != null) out.push(`${f.coalition}% of seats for the governing ${f.coalition_source === "ParlGov" || f.coalition_source === "correction" ? "coalition" : "side"}`);
+  else if (f.largest != null) out.push(`largest party ${f.largest}% of seats`);
+  if (f.supermajority) out.push("<strong>supermajority</strong>");
+  else if (f.majority === 0 && f.mandate != null) out.push("no majority");
+  out.push(f.new_leader ? "new leader" : "same leader re-elected");
+  if (f.turnout != null) out.push(`turnout ${f.turnout}%`);
+  return out.join(" · ");
+}
+
+// What matters most at an election: add features step by step and watch the swing effect
+function renderEfxSteps() {
+  const el = document.getElementById("efx-steps");
+  if (!el || !efx.d.steps) return;
+  document.querySelectorAll("#efx-sw button").forEach((b) => b.classList.toggle("on", b.dataset.efs === efx.sw));
+  document.querySelectorAll("#efx-kind button").forEach((b) => b.classList.toggle("on", b.dataset.efk === efx.kind));
+  const M = efx.d.steps[`${efx.sw}_${efx.kind}`], VN = efx.d.step_vars;
+  if (!M) { el.innerHTML = '<p class="muted">Not enough elections with all the features for this window.</p>'; return; }
+  const vars = [...new Set(M.steps.flatMap((s) => s.vars))];
+  const cell = (c) => (c ? `${c.b > 0 ? "+" : ""}${c.b.toFixed(2)}<sup>${efxStars(c.p)}</sup><br><span class="muted">(${c.se.toFixed(2)})</span>` : "");
+  const swingVars = efx.kind === "signed" ? ["swing_left", "swing_right"] : ["swing"];
+  const first = M.steps[0].model.coef, last = M.steps.at(-1).model.coef;
+  const sw = swingVars.map((v) => {
+    const a = first[v], b = last[v];
+    const verdict = !a || !b ? "" : a.p < 0.1 && b.p >= 0.1 ? "is no longer clear once the other features are included"
+      : a.p >= 0.1 && b.p < 0.1 ? "only shows up once the other features are included" : Math.abs(b.b) < 0.5 * Math.abs(a.b) ? "shrinks by more than half" : a.p < 0.1 ? "holds up" : "is not clear with or without the other features";
+    return `${esc(VN[v].toLowerCase())}: ${a ? (a.b > 0 ? "+" : "") + a.b.toFixed(2) : "—"} → ${b ? (b.b > 0 ? "+" : "") + b.b.toFixed(2) : "—"} (${verdict})`;
+  });
+  const imp = M.importance.slice().sort((a, b) => b.unique - a.unique);
+  const top = imp.filter((x) => x.p < 0.1).slice(0, 3);
+  const what = efx.kind === "size" ? "how much the currency moved (either way)" : "the direction of the currency move (+ = stronger)";
+  el.innerHTML = `<p>Explaining <strong>${what}</strong>, ${esc(EFX_SHORT[efx.sw])}, across ${M.n} elections in ${M.countries} countries that have every feature. The swing effect ${sw.join("; ")}.
+      ${top.length ? `What matters most: ${top.map((x) => `<strong>${esc(VN[x.var].toLowerCase())}</strong> (${x.beta >= 0 ? "+" : "−"}${Math.abs(x.beta).toFixed(2)} SD, p = ${x.p.toFixed(2)})`).join(", ")}.` : "No feature has a clear effect in this window."}</p>
+    <div class="table-scroll"><table class="efx-ct"><thead><tr><th>Feature</th>${M.steps.map((s) => `<th class="num">${esc(s.label)}</th>`).join("")}</tr></thead><tbody>
+      ${vars.map((v) => `<tr><td>${esc(VN[v] || v)}</td>${M.steps.map((s) => `<td class="num">${cell(s.model.coef[v])}</td>`).join("")}</tr>`).join("")}
+      <tr class="efx-meta"><td>R² · elections</td>${M.steps.map((s) => `<td class="num">${s.model.r2} · ${s.model.n}</td>`).join("")}</tr></tbody></table></div>
+    ${M.loo?.length && last.supermajority ? `<p class="small">Supermajority check: ${M.supermajority_cases} elections had one (${esc([...new Set(efx.d.events.filter((e) => e.features?.supermajority && !e.excluded.length).map((e) => e.name))].join(", "))}). Leaving out each of those countries in turn, the effect stays between ${efxP(Math.min(...M.loo.map((x) => x.b)))} and ${efxP(Math.max(...M.loo.map((x) => x.b)))} (largest p = ${Math.max(...M.loo.map((x) => x.p)).toFixed(2)}), so ${Math.max(...M.loo.map((x) => x.p)) < 0.1 ? "no single country drives it" : "it depends on which countries are included"}. Some of these votes coincided with crises (Iceland 2007, Romania 2008), so treat it as a strong pattern, not proof.</p>` : ""}
+    <h4 style="margin:14px 0 6px">What matters most <span class="muted">(final model: own share of the variation explained, and effect in standard deviations)</span></h4>
+    <div class="cxe-imp">${imp.map((x) => `<div class="cxe-imp-row"><span>${esc(VN[x.var] || x.var)}</span><span class="cxe-imp-bar"><span style="width:${Math.min(100, (100 * x.unique) / Math.max(0.005, M.steps.at(-1).model.r2))}%"></span></span>
+      <span class="num">${(100 * x.unique).toFixed(1)} pts</span><span class="muted">${x.beta >= 0 ? "↑" : "↓"} ${Math.abs(x.beta).toFixed(2)} SD · p = ${x.p.toFixed(2)}</span></div>`).join("")}</div>
+    <p class="caption">Each column adds features to the one before; effects are % change in the currency per unit (dummies: yes vs no). Standard errors clustered by country in brackets; * p &lt; 0.1, ** p &lt; 0.05, *** p &lt; 0.01. Mandate = the governing coalition's seat share where known (ParlGov for parliamentary democracies, a few sourced cases such as Mexico), otherwise the largest party's share (IPU).</p>`;
 }
