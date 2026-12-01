@@ -86,12 +86,17 @@ IND = {
     "streak_now": ("Years the current side has governed", "years", "elecfx", "model", None, "Wikidata", 1, False),
     "swings_30y": ("Left-right swings since 1994", "swings", "elecfx", "model", None, "Wikidata / ParlGov", 0, False),
     "swing_last": ("Last election swung to the other side", "yes / no", "elecfx", "model", None, "Wikidata / ParlGov", 0, False),
+    "gov_family": ("Governing party family", "family", "elecfx", "model", None, "Wikidata / ParlGov", 0, False),
+    "gov_populist": ("Populist government", "yes / no", "elecfx", "model", None, "Wikidata", 0, False),
     "fx_after_swing": ("Currency 3 months after swings (average)", "%", "elecfx", "model", None, "BIS / W.E.D. model", 1, False),
     "growth_fc": ("Growth forecast, next 4 quarters", "% annualised", "forecast", "model", "higher", "W.E.D. model", 1, False),
     "rec_prob": ("Recession probability, next year", "%", "recession", "model", "lower", "W.E.D. model", 0, False),
 }
 # Categorical indicators (0/1 codes) and their labels; everything else is numeric
-CATEGORIES = {"gov_right": {"0": "Left side", "1": "Right side"}, "swing_last": {"0": "Same side stayed", "1": "Swung"}}
+FAMILIES = ["Social democratic", "Conservative", "Christian democratic", "Liberal", "Nationalist-populist right", "Populist or radical left",
+            "Green", "Centrist or big tent"]  # same order as scripts/elecfx.py
+CATEGORIES = {"gov_right": {"0": "Left side", "1": "Right side"}, "swing_last": {"0": "Same side stayed", "1": "Swung"},
+              "gov_family": {str(i): f for i, f in enumerate(FAMILIES)}, "gov_populist": {"0": "Not populist", "1": "Populist (left or right)"}}
 EURO_AREA = ["AUT", "BEL", "BGR", "HRV", "CYP", "EST", "FIN", "FRA", "DEU", "GRC", "IRL", "ITA", "LVA", "LTU", "LUX", "MLT",
              "NLD", "PRT", "SVK", "SVN", "ESP"]
 
@@ -316,6 +321,12 @@ def build_indicators() -> dict:
                 continue
             cur = terms[-1]
             add("gov_score", iso, cur.get("score"), cur["start"][:4])
+            fam = cur.get("family")
+            if fam in FAMILIES:
+                add("gov_family", iso, FAMILIES.index(fam), cur["start"][:4])
+                vals[iso]["gov_family"].append(cur.get("party"))
+                add("gov_populist", iso, 1 if fam in ("Nationalist-populist right", "Populist or radical left") else 0, cur["start"][:4])
+                vals[iso]["gov_populist"].append(cur.get("party"))
             side = next((x["side"] for x in reversed(terms) if x.get("side") in ("left", "right")), None)
             if cur.get("side") in ("left", "right"):
                 add("gov_right", iso, 1 if cur["side"] == "right" else 0, cur["start"][:4])

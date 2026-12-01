@@ -301,7 +301,9 @@ const CX_PRESETS = [
   ["rate_chg_12m", "house_yoy", "Rate rises vs house prices"], ["health_spend", "life_exp", "Health spending vs life expectancy"], ["inflation", "fx_y1", "Inflation vs currency moves"],
   ["gov_right", "fx_y1", "Government's side vs currency"], ["gov_right", "tax_total", "Government's side vs tax burden"], ["swings_30y", "distrust", "Swings vs distrust"],
   ["streak_now", "corruption", "Years in power vs corruption"], ["swings_30y", "y10", "Swings vs bond yields"], ["gov_score", "gini_cut", "Left-right score vs redistribution"],
-  ["swing_last", "unemployment", "Last vote swung vs unemployment"],
+  ["swing_last", "unemployment", "Last vote swung vs unemployment"], ["gov_family", "fx_y1", "Party family in power vs currency"],
+  ["gov_family", "tax_total", "Party family vs tax burden"], ["gov_family", "y10", "Party family vs bond yields"], ["gov_populist", "y10", "Populist government vs bond yields"],
+  ["gov_populist", "corruption", "Populist government vs corruption"],
 ];
 
 // ---------- statistics (plain JS so they can be tested outside the browser) ----------
@@ -475,6 +477,50 @@ function cxFisher(t) { // two-sided Fisher exact test for [[a, b], [c, d]]
   return Math.min(1, p);
 }
 
+// ---------- several groups ----------
+const cxMulti = (I) => I && I.kind === "cat" && Object.keys(I.cats || {}).length > 2;
+const cxFP = (F, d1, d2) => (F > 0 && d1 > 0 && d2 > 0 ? cxIbeta(d2 / 2, d1 / 2, d2 / (d2 + d1 * F)) : NaN);
+function cxGammaQ(a, x) { // regularised upper incomplete gamma Q(a, x)
+  if (x <= 0) return 1;
+  const gln = cxLgamma(a);
+  if (x < a + 1) {
+    let sum = 1 / a, del = sum, ap = a;
+    for (let n = 0; n < 300; n++) { ap += 1; del *= x / ap; sum += del; if (Math.abs(del) < Math.abs(sum) * 1e-12) break; }
+    return 1 - sum * Math.exp(-x + a * Math.log(x) - gln);
+  }
+  let b = x + 1 - a, c = 1e30, d = 1 / b, h = d;
+  for (let i = 1; i < 300; i++) {
+    const an = -i * (i - a);
+    b += 2; d = an * d + b; if (Math.abs(d) < 1e-30) d = 1e-30; c = b + an / c; if (Math.abs(c) < 1e-30) c = 1e-30;
+    d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-12) break;
+  }
+  return Math.exp(-x + a * Math.log(x) - gln) * h;
+}
+const cxChi2P = (x, df) => cxGammaQ(df / 2, x / 2);
+function cxAnova(groups) { // one-way ANOVA: F and p
+  const all = groups.flat(), gm = cxMean(all), k = groups.length, n = all.length;
+  const ssb = groups.reduce((s, g) => s + g.length * (cxMean(g) - gm) ** 2, 0), ssw = groups.reduce((s, g) => s + g.reduce((t, v) => t + (v - cxMean(g)) ** 2, 0), 0);
+  const F = ssb / (k - 1) / (ssw / (n - k));
+  return { F, p: cxFP(F, k - 1, n - k), eta2: ssb / (ssb + ssw) };
+}
+function cxKruskal(groups) { // Kruskal-Wallis H with tie correction
+  const all = groups.flat(), r = cxRanks(all), n = all.length;
+  let i = 0, H = 0;
+  for (const g of groups) { const R = r.slice(i, i + g.length).reduce((s, v) => s + v, 0); H += (R * R) / g.length; i += g.length; }
+  H = (12 / (n * (n + 1))) * H - 3 * (n + 1);
+  const t = {}; all.forEach((v) => (t[v] = (t[v] || 0) + 1));
+  const c = 1 - Object.values(t).reduce((s, v) => s + v ** 3 - v, 0) / (n ** 3 - n);
+  H = c > 0 ? H / c : H;
+  return { H, p: cxChi2P(H, groups.length - 1) };
+}
+function cxChi2Table(T) { // chi-square test of independence for an r × c table of counts
+  const R = T.map((r) => r.reduce((s, v) => s + v, 0)), C = T[0].map((_, j) => T.reduce((s, r) => s + r[j], 0)), N = R.reduce((s, v) => s + v, 0);
+  let x = 0;
+  T.forEach((r, i) => r.forEach((o, j) => { const e = (R[i] * C[j]) / N; if (e > 0) x += (o - e) ** 2 / e; }));
+  const df = (T.length - 1) * (T[0].length - 1);
+  return { chi2: x, df, p: cxChi2P(x, df), v: Math.sqrt(x / (N * (Math.min(T.length, T[0].length) - 1))) };
+}
+
 // ---------- multiple regression (several variables at once) ----------
 function cxMReg(X, y) { // OLS with heteroskedasticity-robust (HC1) standard errors
   const n = y.length, k = X[0].length;
@@ -505,23 +551,35 @@ function cxRows(ids) { // countries that have every one of the indicators
     .map((iso) => ({ iso, v: Object.fromEntries(ids.map((id) => [id, cxTr(cx.byId[id], V[iso][id][0])])) }));
 }
 // Step-by-step: X alone, then add each extra variable; all steps on the same countries
+function cxCols(id, rows) { // a variable's regression columns: itself, or one yes/no column per group of a multi-group variable
+  if (!cxMulti(cx.byId[id])) return [rows.map((r) => r.v[id])];
+  const counts = {};
+  rows.forEach((r) => (counts[r.v[id]] = (counts[r.v[id]] || 0) + 1));
+  const codes = Object.keys(counts).map(Number).sort((a, b) => counts[b] - counts[a]);
+  return codes.slice(1).map((c) => rows.map((r) => (r.v[id] === c ? 1 : 0)));
+}
 function cxSteps(yId, xId, zIds) {
   const rows = cxRows([yId, xId, ...zIds]);
   if (rows.length < Math.max(12, zIds.length + 6)) return { n: rows.length, steps: [] };
   const y = rows.map((r) => r.v[yId]), steps = [];
+  const cols = Object.fromEntries([xId, ...zIds].map((id) => [id, cxCols(id, rows)]));
+  const design = (ids) => rows.map((_, i) => [1, ...ids.flatMap((id) => cols[id].map((c) => c[i]))]);
   for (let s = 0; s <= zIds.length; s++) {
     const ids = [xId, ...zIds.slice(0, s)];
-    const m = cxMReg(rows.map((r) => [1, ...ids.map((id) => r.v[id])]), y);
+    const m = cxMReg(design(ids), y);
     if (!m) break;
     steps.push({ added: s ? zIds[s - 1] : null, ids, m, b: m.b[1], se: m.se[1], p: m.p[1] });
   }
   const sdy = Math.sqrt(cxVar(y)), last = steps.at(-1);
   if (last) {
-    last.importance = last.ids.map((id, j) => {
-      const xs = rows.map((r) => r.v[id]);
-      const others = last.ids.filter((o) => o !== id);
-      const r2w = others.length ? cxMReg(rows.map((r) => [1, ...others.map((o) => r.v[o])]), y)?.r2 ?? 0 : 0;
-      return { id, beta: (last.m.b[j + 1] * Math.sqrt(cxVar(xs))) / sdy, unique: Math.max(0, last.m.r2 - r2w), p: last.m.p[j + 1] };
+    let j = 1;
+    last.importance = last.ids.map((id) => {
+      const k = cols[id].length, others = last.ids.filter((o) => o !== id);
+      const r2w = others.length ? cxMReg(design(others), y)?.r2 ?? 0 : 0;
+      const beta = k === 1 ? (last.m.b[j] * Math.sqrt(cxVar(cols[id][0]))) / sdy : null;
+      const pv = k === 1 ? last.m.p[j] : Math.min(...last.m.p.slice(j, j + k));
+      j += k;
+      return { id, beta, unique: Math.max(0, last.m.r2 - r2w), p: pv, groups: k > 1 ? k + 1 : null };
     });
   }
   return { n: rows.length, steps, rows };
@@ -549,7 +607,7 @@ function cxSplit(yId, xId, byId) {
 function cxFind(yId) {
   const Y = cx.byId[yId], res = [];
   for (const X of cx.ind.indicators) {
-    if (X.id === yId || X.n < 15) continue;
+    if (X.id === yId || X.n < 15 || cxMulti(X)) continue;
     const base = cxRows([yId, X.id]);
     if (base.length < 15) continue;
     const m0 = cxMReg(base.map((r) => [1, r.v[X.id]]), base.map((r) => r.v[yId]));
@@ -606,7 +664,7 @@ async function initConnections() {
   const zopts = (first) => `<option value="">${first}</option>` + CX_BUNDLES.map(([b, label]) => `<optgroup label="${esc(label)}">${cx.ind.indicators.filter((i) => i.bundle === b && i.n >= 12)
     .map((i) => `<option value="${esc(i.id)}">${esc(i.label)}${i.kind === "cat" ? " · groups" : ""}</option>`).join("")}</optgroup>`).join("");
   document.getElementById("cxe-zadd").innerHTML = zopts("+ Add a variable…");
-  document.getElementById("cxe-by").innerHTML = zopts("— no split —");
+  document.getElementById("cxe-by").innerHTML = zopts("— no split —").replace(/<option value="(gov_family)">[^<]*<\/option>/g, "");
   document.getElementById("cxf-y").innerHTML = CX_BUNDLES.map(([b, label]) => `<optgroup label="${esc(label)}">${cx.ind.indicators.filter((i) => i.bundle === b && i.n >= 15 && i.kind !== "cat")
     .map((i) => `<option value="${esc(i.id)}">${esc(i.label)}</option>`).join("")}</optgroup>`).join("");
   document.getElementById("cxf-y").value = "happiness";
@@ -677,7 +735,8 @@ function cxeRender(push) {
   const box = document.getElementById("cxe-chart"), stats = document.getElementById("cxe-stats");
   document.getElementById("cxe-src").innerHTML = `${cxLink(X.tab, "", esc(X.label))} <span class="muted">${esc(X.source)}</span> · ${cxLink(Y.tab, "", esc(Y.label))} <span class="muted">${esc(Y.source)}</span>`;
   if (pts.length < 8) { box.innerHTML = `<div class="empty">Only ${pts.length} countries have both figures; pick another pair.</div>`; stats.innerHTML = ""; }
-  else if (X.kind === "cat" && Y.kind === "cat") cxeTwoCats(X, Y, pts, box, stats);
+  else if (X.kind === "cat" && Y.kind === "cat") (cxMulti(X) || cxMulti(Y) ? cxeCatTable(X, Y, pts, box, stats) : cxeTwoCats(X, Y, pts, box, stats));
+  else if (cxMulti(X) || cxMulti(Y)) cxeManyGroups(cxMulti(X) ? X : Y, cxMulti(X) ? Y : X, pts.map((p) => (cxMulti(X) ? p : { ...p, x: p.y, y: p.x })), box, stats);
   else if (X.kind === "cat" || Y.kind === "cat") cxeGroups(X.kind === "cat" ? X : Y, X.kind === "cat" ? Y : X, pts.map((p) => (X.kind === "cat" ? p : { ...p, x: p.y, y: p.x })), box, stats);
   else cxeNumeric(X, Y, pts, box, stats);
   cxeRenderSteps();
@@ -690,8 +749,9 @@ function cxeRenderSteps() {
   const X = cx.byId[cxe.x], Y = cx.byId[cxe.y];
   if (!cxe.z.length && !cxe.by) { el.innerHTML = '<p class="muted">Add variables above to test whether the link holds once other things are taken into account, or split the countries to see whether it depends on something.</p>'; return; }
   if (Y.kind === "cat") { el.innerHTML = '<p class="muted">Pick a numeric variable as the one going up (Y) to add variables.</p>'; return; }
+  if (cxMulti(X)) { el.innerHTML = `<p class="muted">${esc(X.label)} has several groups, so it has no single “effect”. Put it in “+ Add a variable” instead (it enters as one yes/no per group) with a numeric figure across, or read the group comparison above.</p>`; return; }
   const unit = X.kind === "cat" ? `being “${esc(X.cats["1"])}”` : X.log ? `10× more ${esc(cxLow(X.label))}` : `1 ${esc(X.unit)} more ${esc(cxLow(X.label))}`;
-  const yu = (v) => `${v > 0 ? "+" : ""}${Y.log ? (100 * (10 ** v - 1)).toFixed(0) + "%" : (+v).toFixed(Math.max(1, Y.decimals)) + (Y.unit.startsWith("%") ? " pts" : " " + esc(Y.unit))}`;
+  const yu = (v) => `${v > 0 ? "+" : ""}${Y.log ? (100 * (10 ** v - 1)).toFixed(Math.abs(v) < 0.005 ? 2 : 0) + "%" : (Math.abs(v) < 0.1 && v !== 0 ? (+v).toPrecision(2) : (+v).toFixed(Math.max(1, Y.decimals))) + (Y.unit.startsWith("%") ? " pts" : " " + esc(Y.unit))}`;
   let html = "";
   if (cxe.z.length) {
     const R = cxSteps(cxe.y, cxe.x, cxe.z);
@@ -717,7 +777,7 @@ function cxeRenderSteps() {
         <h4>Who explains what <span class="muted">(final model, ${(100 * last.m.r2).toFixed(0)}% of the differences explained)</span></h4>
         <div class="cxe-imp">${last.importance.slice().sort((a, b) => b.unique - a.unique).map((v) => `<div class="cxe-imp-row"><span>${esc(cx.byId[v.id].label)}</span>
           <span class="cxe-imp-bar"><span style="width:${Math.min(100, (100 * v.unique) / Math.max(0.01, last.m.r2))}%"></span></span>
-          <span class="num">${(100 * v.unique).toFixed(0)} pts</span><span class="muted">${v.beta >= 0 ? "↑" : "↓"} ${Math.abs(v.beta).toFixed(2)} SD · ${cxPf(v.p)}</span></div>`).join("")}</div>
+          <span class="num">${(100 * v.unique).toFixed(0)} pts</span><span class="muted">${v.beta == null ? `${v.groups} groups · lowest ${cxPf(v.p)}` : `${v.beta >= 0 ? "↑" : "↓"} ${Math.abs(v.beta).toFixed(2)} SD · ${cxPf(v.p)}`}</span></div>`).join("")}</div>
         <p class="caption">“Pts” = how much of the explained share is lost if that variable is dropped (its own contribution; the rest is shared). ↑/↓ = direction and size of the effect in standard deviations. Adding a variable that is itself a result of ${esc(cxLow(X.label))} can hide a real effect; adding variables never proves cause.</p>`;
     }
   }
@@ -902,4 +962,76 @@ function cxeTwoCats(X, Y, pts, box, stats) {
   box.innerHTML = `<table class="cxe-st cxe-2x2"><thead><tr><th></th><th class="num">${esc(ly(0))}</th><th class="num">${esc(ly(1))}</th><th class="num">Share “${esc(ly(1))}”</th></tr></thead><tbody>
     ${[0, 1].map((k) => `<tr><td>${esc(lx(k))}</td><td class="num">${t[k][0]}</td><td class="num">${t[k][1]}</td><td class="num">${sh(k).toFixed(0)}%</td></tr>`).join("")}</tbody></table>`;
   stats.innerHTML = `<p>“${esc(ly(1))}” is found in ${sh(1).toFixed(0)}% of “${esc(lx(1))}” countries vs ${sh(0).toFixed(0)}% of “${esc(lx(0))}” countries. ${p < 0.05 ? "<strong>Clear evidence</strong> of an association" : p < 0.1 ? "Weak evidence of an association" : "No clear association"} (Fisher's exact test, ${cxPf(p)}).</p>`;
+}
+
+// Several groups (e.g. governing party family): averages per group, ANOVA, Kruskal-Wallis, strip plot
+function cxeManyGroups(G, N, pts, box, stats) {
+  const counts = {};
+  pts.forEach((p) => (counts[p.x] = (counts[p.x] || 0) + 1));
+  const codes = Object.keys(counts).map(Number).filter((c) => counts[c] >= 2).sort((a, b) => a - b);
+  const groups = codes.map((c) => pts.filter((p) => p.x === c));
+  if (groups.length < 2) { box.innerHTML = '<div class="empty">Fewer than two groups with data; pick another figure.</div>'; stats.innerHTML = ""; return; }
+  const lab = (c) => G.cats[String(c)] || String(c), vals = groups.map((g) => g.map((p) => p.y));
+  const an = cxAnova(vals), kw = cxKruskal(vals), all = vals.flat(), gm = cxMean(all);
+  const party = (iso) => cx.ind.values[iso]?.[G.id]?.[2];
+  const rows = codes.map((c, i) => {
+    const v = vals[i];
+    const others = pts.filter((p) => p.x !== c).map((p) => p.y);
+    const w = v.length >= 2 && others.length >= 2 ? cxWelch(others, v) : null;
+    return { c, n: v.length, mean: cxMean(v), median: d3.median(v.map((x) => ({ x })), (o) => o.x), w, se: v.length > 1 ? Math.sqrt(cxVar(v) / v.length) : null };
+  });
+  let adj = null;
+  if (cxe.income) {
+    const wz = pts.filter((p) => p.z > 0 && codes.includes(p.x));
+    const base = codes.slice().sort((a, b) => counts[b] - counts[a])[0], others = codes.filter((c) => c !== base);
+    const full = cxMReg(wz.map((p) => [1, ...others.map((c) => (p.x === c ? 1 : 0)), Math.log10(p.z)]), wz.map((p) => p.y));
+    const red = cxMReg(wz.map((p) => [1, Math.log10(p.z)]), wz.map((p) => p.y));
+    if (full && red && wz.length > others.length + 3) {
+      const F = ((full.r2 - red.r2) / others.length) / ((1 - full.r2) / (wz.length - others.length - 2));
+      adj = { p: cxFP(F, others.length, wz.length - others.length - 2), n: wz.length };
+    }
+  }
+  const sig = Math.min(an.p, kw.p);
+  const hi = rows.slice().sort((a, b) => b.mean - a.mean)[0], lo = rows.slice().sort((a, b) => a.mean - b.mean)[0];
+  stats.innerHTML = `<table class="cxe-st"><thead><tr><th>${esc(G.label)}</th><th class="num">Countries</th><th class="num">Average</th><th class="num">Median</th><th class="num">vs all others</th></tr></thead><tbody>
+      ${rows.map((r) => `<tr><td>${esc(lab(r.c))}${r.n < 4 ? ' <span class="muted small">(few)</span>' : ""}</td><td class="num">${r.n}</td><td class="num">${cxUnit(N, r.mean)}</td><td class="num">${cxUnit(N, r.median)}</td>
+        <td class="num">${r.w ? `${r.w.diff >= 0 ? "+" : ""}${cxUnit(N, r.w.diff)} <span class="muted">${cxPf(r.w.p)}</span>` : na}</td></tr>`).join("")}</tbody></table>
+    <p>${sig < 0.05 ? "<strong>The groups clearly differ</strong>" : sig < 0.1 ? "<strong>Weak evidence</strong> that the groups differ" : "<strong>No clear difference</strong> between the groups"} in ${esc(cxLow(N.label))} (ANOVA ${cxPf(an.p)}; rank test ${cxPf(kw.p)}; the groups account for ${(100 * an.eta2).toFixed(0)}% of the differences).
+      Highest: ${esc(lab(hi.c))} (${cxUnit(N, hi.mean)}); lowest: ${esc(lab(lo.c))} (${cxUnit(N, lo.mean)}).${adj ? ` Comparing countries of similar income, the groups ${adj.p < 0.1 ? "still differ" : "no longer differ clearly"} (${cxPf(adj.p)}).` : ""}</p>
+    <p class="caption">“vs all others” compares one group with every other country (Welch t-test). Groups with one country are left out. The family describes who governs now, so it is a snapshot: most figures reflect years of earlier governments too.</p>`;
+  if (!box.clientWidth) return;
+  const W = box.clientWidth, H = Math.min(440, Math.max(320, W * 0.5)), m = { t: 14, r: 12, b: 62, l: 54 };
+  const x = d3.scaleBand().domain(codes).range([m.l, W - m.r]).padding(0.25);
+  const y = (N.log ? d3.scaleLog() : d3.scaleLinear()).domain(d3.extent(pts.filter((p) => codes.includes(p.x)), (p) => p.y)).nice().range([H - m.b, m.t]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("role", "img").attr("aria-label", `${N.label} by ${G.label}`);
+  svg.append("g").attr("class", "grid").selectAll("line").data(y.ticks(5)).join("line").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y).attr("y2", y);
+  svg.append("g").attr("class", "yax").selectAll("text").data(y.ticks(5)).join("text").attr("x", m.l - 6).attr("y", (v) => y(v) + 4).attr("text-anchor", "end").text((v) => d3.format("~g")(+v.toPrecision(3)));
+  svg.append("line").attr("class", "ref").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(gm)).attr("y2", y(gm));
+  rows.forEach((r, i) => {
+    const cx0 = x(r.c) + x.bandwidth() / 2;
+    const words = lab(r.c).split(" "), half = Math.ceil(words.length / 2);
+    [words.slice(0, half).join(" "), words.slice(half).join(" ")].filter(Boolean).forEach((t, k) => svg.append("text").attr("class", "cxe-glab").attr("x", cx0).attr("y", H - m.b + 16 + 13 * k).attr("text-anchor", "middle").text(t));
+    if (r.se) {
+      const [d0, d1] = y.domain(), lo2 = Math.max(Math.min(d0, d1), r.mean - 1.645 * r.se), hi2 = Math.min(Math.max(d0, d1), r.mean + 1.645 * r.se);
+      svg.append("rect").attr("class", "cxe-ci").attr("x", cx0 - x.bandwidth() * 0.32).attr("width", x.bandwidth() * 0.64).attr("y", y(hi2)).attr("height", Math.max(0, y(lo2) - y(hi2)));
+    }
+    svg.append("line").attr("class", "cxe-mean").attr("x1", cx0 - x.bandwidth() * 0.36).attr("x2", cx0 + x.bandwidth() * 0.36).attr("y1", y(r.mean)).attr("y2", y(r.mean));
+    for (const p of groups[i]) {
+      const j = ((p.iso.charCodeAt(0) * 31 + p.iso.charCodeAt(1) * 7 + p.iso.charCodeAt(2)) % 100) / 100 - 0.5;
+      const c = svg.append("circle").attr("cx", cx0 + j * x.bandwidth() * 0.6).attr("cy", y(p.y)).attr("r", p.top ? 5 : 3.5).attr("class", p.top ? "cxe-dot top" : "cxe-dot").attr("data-iso", p.iso);
+      c.append("title").text(`${p.name}${party(p.iso) ? ` (${party(p.iso)})` : ""}\n${G.label}: ${lab(r.c)}\n${N.label}: ${cxUnit(N, p.y)}\nClick for Country 360`);
+      if (p.top) svg.append("text").attr("class", "cxe-lab").attr("x", cx0 + j * x.bandwidth() * 0.6 + 6).attr("y", y(p.y) + 3).text(p.iso);
+    }
+  });
+  box.replaceChildren(svg.node());
+}
+
+// Two group variables where at least one has several groups: counts table and chi-square test
+function cxeCatTable(X, Y, pts, box, stats) {
+  const cx_ = [...new Set(pts.map((p) => p.x))].sort((a, b) => a - b), cy = [...new Set(pts.map((p) => p.y))].sort((a, b) => a - b);
+  const T = cx_.map((a) => cy.map((b) => pts.filter((p) => p.x === a && p.y === b).length));
+  const t = cxChi2Table(T);
+  box.innerHTML = `<div class="table-scroll"><table class="cxe-st"><thead><tr><th></th>${cy.map((b) => `<th class="num">${esc(Y.cats[String(b)])}</th>`).join("")}</tr></thead><tbody>
+    ${cx_.map((a, i) => `<tr><td>${esc(X.cats[String(a)])}</td>${T[i].map((v) => `<td class="num">${v}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  stats.innerHTML = `<p>${t.p < 0.05 ? "<strong>Clear association</strong>" : t.p < 0.1 ? "Weak evidence of an association" : "No clear association"} between ${esc(cxLow(X.label))} and ${esc(cxLow(Y.label))} (chi-square ${cxPf(t.p)}, strength ${t.v.toFixed(2)} on a 0–1 scale). With few countries per cell this test is rough.</p>`;
 }
