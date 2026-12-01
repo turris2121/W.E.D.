@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-01T21:05:43+00:00",
+  "generated_at": "2026-12-01T21:32:11+00:00",
   "count": 197,
   "sources": {
     "countries": {
@@ -165,7 +165,7 @@
     "elecfx": {
       "url": "https://query.wikidata.org + https://www.parlgov.org + https://data.bis.org + https://www.ecb.europa.eu",
       "status": "cached",
-      "fetched_at": "2026-12-01T18:10:33+00:00"
+      "fetched_at": "2026-12-01T21:16:51+00:00"
     },
     "internet": {
       "url": "https://data.worldbank.org (ITU) + https://data-explorer.oecd.org (broadband) + https://www.submarinecablemap.com",
