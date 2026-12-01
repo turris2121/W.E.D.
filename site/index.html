@@ -19,6 +19,8 @@
     </div>
   </header>
 
+  <section class="cx-signals" id="cx-signals" aria-label="What's moving" hidden></section>
+
   <nav class="tabs" role="tablist" aria-label="Dashboard sections">
     <button role="tab" id="tab-elections" aria-controls="pane-elections" data-tab="elections" aria-selected="true">Elections</button>
     <button role="tab" id="tab-countries" aria-controls="pane-countries" data-tab="countries" aria-selected="false">Countries</button>
@@ -52,6 +54,7 @@
     <button role="tab" id="tab-recession" aria-controls="pane-recession" data-tab="recession" aria-selected="false">Recession risk</button>
     <button role="tab" id="tab-scenario" aria-controls="pane-scenario" data-tab="scenario" aria-selected="false">Scenarios</button>
     <button role="tab" id="tab-modeldata" aria-controls="pane-modeldata" data-tab="modeldata" aria-selected="false">Data &amp; track record</button>
+    <button role="tab" id="tab-connections" aria-controls="pane-connections" data-tab="connections" aria-selected="false">Connections</button>
   </nav>
 
   <!-- ===================== Elections ===================== -->
@@ -1070,6 +1073,33 @@
       <div class="panel-head"><h2>Track record: would the model have helped?</h2><span class="muted">Forecasts made with data available at the time, 2015 onwards</span></div>
       <p class="muted intro">For every quarter since 2015 the model was re-estimated with only the data available then and asked to forecast 1 and 4 quarters ahead. Its errors (root mean squared, in percentage points) are compared with two simple rules: "nothing changes" and "back to the long-run average". Beating these is harder than it sounds, especially for GDP growth, which is noisy from quarter to quarter.</p>
       <div class="table-scroll so-table" id="md-track"></div>
+    </section>
+  </div>
+
+  <!-- ===================== Connections explorer ===================== -->
+  <div class="pane" id="pane-connections" role="tabpanel" aria-labelledby="tab-connections" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>Connections explorer</h2><span class="muted">Any two figures from any tab, across countries</span></div>
+      <p class="muted intro">Pick two indicators to see whether they move together across countries. Larger dots are the 25 largest economies; click a dot for that country's 360° view.</p>
+      <div class="cxe-controls">
+        <label>Across <select id="cxe-x" aria-label="Horizontal axis"></select></label>
+        <button type="button" id="cxe-swap" class="cx-chip" aria-label="Swap the two indicators">⇄ swap</button>
+        <label>Up <select id="cxe-y" aria-label="Vertical axis"></select></label>
+        <label class="cxe-check"><input type="checkbox" id="cxe-income"> Compare countries of similar income</label>
+      </div>
+      <div class="cx-chips" id="cxe-presets" style="margin-top:10px"></div>
+      <div class="chart" id="cxe-chart" style="margin-top:12px"></div>
+      <div id="cxe-stats"></div>
+      <div class="cx-chips" id="cxe-src" style="margin-top:6px"></div>
+    </section>
+    <section class="panel about">
+      <h2>How it is measured, and who measures it</h2>
+      <div class="how-grid">
+        <div><h3>The figures</h3><p>Every indicator comes from another tab of this dashboard and keeps that tab's source (IMF, World Bank, OECD, BIS, ILO, WHO, Ember, World Happiness Report…). The table is rebuilt every day from the tabs' outputs by <code>scripts/connect.py</code>.</p></div>
+        <div><h3>Correlation</h3><p><strong>Pearson r</strong> measures how closely the dots follow a straight line; <strong>Spearman</strong> uses ranks, so a few extreme countries matter less. Both run from −1 to +1. The line is a least-squares fit.</p></div>
+        <div><h3>Holding income fixed</h3><p>Rich countries score better on many things at once. The partial correlation removes the part of both figures explained by GDP per person (log scale). If the link mostly disappears, income is the common driver.</p></div>
+        <div><h3>Limits</h3><p>Correlation is not causation; figures come from different years; coverage differs (some indicators exist only for the 25 largest economies). Pairs with fewer than 15 countries are flagged as possibly chance.</p></div>
+      </div>
     </section>
   </div>
 

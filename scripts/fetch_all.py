@@ -1110,8 +1110,8 @@ def main() -> int:
 
     # Connections layer: reads the files written above, so it runs after every other build. Never breaks the build.
     try:
-        cxd = connect.build(OUT)
-        log(f"Wrote connections ({len(cxd['indicators'])} indicators for {len(cxd['values'])} countries)"
+        cxd = connect.build_all(OUT)
+        log(f"Wrote connections ({len(cxd['indicators'])} indicators for {len(cxd['values'])} countries, {cxd['signals']} signals)"
             + (f"; skipped: {'; '.join(cxd['log'])}" if cxd["log"] else ""))
     except Exception as e:  # noqa: BLE001
         log(f"Connections layer failed: {type(e).__name__}: {e}")
