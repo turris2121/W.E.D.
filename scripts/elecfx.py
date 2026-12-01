@@ -404,13 +404,13 @@ def _who(tl: list, date: str):
 
 
 def _streak(tl: list, date: str, side: str) -> float:
-    """Years since the first term of the given side's current run up to `date` (centre or unscored caretakers in
-    between keep the run going, but do not extend it backwards)."""
+    """Years the given side (left, centre or right) has governed without a break up to `date`; unscored caretakers in
+    between do not break the run."""
     start = date
     for t in sorted((t for t in tl if t["start"] <= date), key=lambda t: t["start"], reverse=True):
         if t["side"] == side:
             start = t["start"]
-        elif t["side"] in ("centre", None):
+        elif t["side"] is None:
             continue
         else:
             break
@@ -455,9 +455,10 @@ def select_elections(raw: dict) -> dict:
 
 
 def _side_before(tl: list, date: str):
-    """The last clearly left or right government before `date` (centre or unscored caretakers keep the previous side)."""
+    """The government's side at `date`: the leader's own coding (left, centre or right). Only caretakers with no party
+    (technocrats, interim cabinets) take the side of the last scored government before them."""
     for t in sorted((t for t in tl if t["start"] <= date), key=lambda t: t["start"], reverse=True):
-        if t["side"] in ("left", "right"):
+        if t["side"] is not None:
             return t
     return None
 
@@ -478,9 +479,14 @@ def build_events(raw: dict, tls: dict) -> list[dict]:
             if not before or not after or not holder:
                 continue
             new_side = after["side"] if after["side"] in ("left", "right") else None
-            swing = new_side is not None and new_side != before["side"]
+            # a swing is a direct left <-> right change; a change to or from the centre is a "move", not a swing
+            swing = new_side is not None and before["side"] in ("left", "right") and new_side != before["side"]
+            a_side = after["side"] or before["side"]
+            move = None if a_side == before["side"] else f"{before['side']} → {a_side}"
             ev.append({"iso3": iso, "date": e["date"], "first_round": e.get("first_round"), "label": e["label"], "date_source": e["source"],
-                       "before": {**{k: holder.get(k) for k in ("holder", "party", "score", "pq", "family")}, "side": before["side"]},
+                       "before": {**{k: holder.get(k) for k in ("holder", "party", "score", "pq", "family")}, "side": before["side"],
+                                  "caretaker": holder.get("side") is None},
+                       "move": move,
                        "after": {k: after.get(k) for k in ("holder", "party", "score", "side", "pq", "family")},
                        "swing": swing, "direction": new_side if swing else None,
                        "streak": round(_streak(tl, day_before, before["side"]), 1),

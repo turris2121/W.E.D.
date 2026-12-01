@@ -327,7 +327,7 @@ def build_indicators() -> dict:
                 vals[iso]["gov_family"].append(cur.get("party"))
                 add("gov_populist", iso, 1 if fam in ("Nationalist-populist right", "Populist or radical left") else 0, cur["start"][:4])
                 vals[iso]["gov_populist"].append(cur.get("party"))
-            side = next((x["side"] for x in reversed(terms) if x.get("side") in ("left", "right")), None)
+            side = next((x["side"] for x in reversed(terms) if x.get("side") is not None), None)  # own coding; caretakers skipped
             if cur.get("side") in ("left", "right"):
                 add("gov_right", iso, 1 if cur["side"] == "right" else 0, cur["start"][:4])
             if side:  # run of the current side (centre/unscored caretakers in between do not break it)
@@ -335,7 +335,7 @@ def build_indicators() -> dict:
                 for x in sorted(terms, key=lambda x: x["start"], reverse=True):
                     if x.get("side") == side:
                         start = x["start"]
-                    elif x.get("side") in ("centre", None):
+                    elif x.get("side") is None:
                         continue
                     else:
                         break
