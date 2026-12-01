@@ -5,25 +5,29 @@
       "name": "Álvaro Uribe",
       "label": "Colombia First / Democratic Centre",
       "score": 8.0,
-      "source": "Wikipedia, Democratic Centre (Colombia): political position right-wing"
+      "source": "Wikipedia, Democratic Centre (Colombia): political position right-wing; ideology Uribism, conservatism, right-wing populism",
+      "family": "Nationalist-populist right"
     },
     "Q57311": {
       "name": "Juan Manuel Santos",
       "label": "Social Party of National Unity (Partido de la U)",
       "score": 6.5,
-      "source": "Wikipedia, Social Party of National Unity: political position centre-right"
+      "source": "Wikipedia, Social Party of National Unity: political position centre-right; family set to conservative to match (Wikidata's Third Way label would make it social democratic)",
+      "family": "Conservative"
     },
     "Q137204778": {
       "name": "Abelardo de la Espriella",
       "label": "Defenders of the Homeland (independent)",
       "score": 8.0,
-      "source": "Wikipedia, Abelardo de la Espriella: right-wing candidate"
+      "source": "Wikipedia, Abelardo de la Espriella: right-wing candidate (right-wing populist)",
+      "family": "Nationalist-populist right"
     },
     "Q5937916": {
       "name": "José Antonio Kast",
       "label": "Republican Party (Chile)",
       "score": 8.75,
-      "source": "Wikipedia, Republican Party (Chile): political position right-wing to far-right"
+      "source": "Wikipedia, Republican Party (Chile): political position right-wing to far-right; national conservatism, right-wing populism",
+      "family": "Nationalist-populist right"
     },
     "Q2642828": {
       "name": "Alberto Fernández",
@@ -44,6 +48,20 @@
     "Q131426522": {
       "drop": true,
       "source": "Not a UK prime minister (data error in Wikidata)"
+    },
+    "Q306": {
+      "name": "Sebastián Piñera",
+      "label": "National Renewal (RN)",
+      "score": 6.5,
+      "family": "Conservative",
+      "source": "Wikipedia, National Renewal (Chile): political position centre-right; liberal conservatism"
+    },
+    "Q55920": {
+      "name": "Kazimierz Marcinkiewicz",
+      "label": "Law and Justice (PiS)",
+      "score": 8.0,
+      "family": "Nationalist-populist right",
+      "source": "Wikipedia, Law and Justice: political position right-wing; national conservatism, right-wing populism (Wikidata lists a different party for him)"
     }
   },
   "party_scores": {
@@ -85,5 +103,6 @@
         "source": "Wikipedia, 2024 Mexican general election: Sigamos Haciendo Historia (Morena, PT, PVEM) won 364 of 500 seats, a two-thirds supermajority"
       }
     }
-  }
+  },
+  "_about_family": "Party families come from Wikidata ideology labels (scripts/elecfx.py, party_family); 'family' in holder_party fixes leaders whose party has no labels. Families are fixed per party, so a party that changed over time is classified by its current profile."
 }

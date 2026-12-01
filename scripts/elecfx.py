@@ -279,6 +279,41 @@ def _overrides() -> dict:
         return {}
 
 
+EUROPE = {"GBR", "DEU", "ITA", "ESP", "NLD", "BEL", "AUT", "PRT", "GRC", "FIN", "IRL", "SWE", "NOR", "DNK", "POL", "CZE", "HUN", "ROU", "ISL",
+          "SVK", "SVN", "HRV", "BGR", "LTU", "LVA", "EST", "FRA", "CHE"}
+FAMILIES = ["Social democratic", "Conservative", "Christian democratic", "Liberal", "Nationalist-populist right", "Populist or radical left",
+            "Green", "Centrist or big tent"]
+
+
+def party_family(pq: str | None, pinfo: dict, iso3: str, ov: dict) -> str | None:
+    """Party family from Wikidata ideology labels (first matching rule wins), with the side as a fallback."""
+    if pq in ov.get("party_family", {}):
+        return ov["party_family"][pq]["family"]
+    d = pinfo.get(pq or "", {})
+    ide, al = set(d.get("ideo", [])), set(d.get("align", []))
+    if not ide and not al:
+        return None
+    if ide & {"left-wing populism", "communism", "Marxism–Leninism", "Marxism", "Stalinism", "Maoism"} or al & {"far-left politics", "radical left"}:
+        return "Populist or radical left"
+    if ide & {"right-wing populism", "national conservatism", "neo-fascism", "Hindu nationalism", "Hindutva"} or al & {"right-wing extremism", "alt-right"}:
+        return "Nationalist-populist right"
+    if "Christian democracy" in ide and iso3 in EUROPE:
+        return "Christian democratic"
+    if ide & {"conservatism", "liberal conservatism", "conservative liberalism", "gaullism", "neoconservatism", "social conservatism", "Fujimorism"}:
+        return "Conservative"
+    if ide & {"social democracy", "Third Way", "democratic socialism", "labourism", "socialism"}:
+        return "Social democratic"
+    if ide & {"liberalism", "social liberalism", "classical liberalism", "economic liberalism"}:
+        return "Liberal"
+    if ide & {"green politics", "environmentalism"}:
+        return "Green"
+    if al & {"centre-left", "left-wing"}:
+        return "Social democratic"
+    if al & {"centre-right", "right-wing"}:
+        return "Conservative"
+    return "Centrist or big tent"
+
+
 def party_score(pq: str | None, pinfo: dict, ov: dict):
     if pq in ov.get("party_scores", {}):
         return ov["party_scores"][pq]["score"], "correction"
@@ -338,7 +373,8 @@ def build_timelines(raw: dict) -> dict:
                 sc, how = fix["score"], "correction"
             label = (fix or {}).get("label") or (pinfo.get(pq or "", {}).get("label") if pq else None)
             tl.append({"holder": t["holder"] if t["holder"] and not t["holder"].startswith("Q") else (fix or {}).get("name") or t["holder"],
-                       "start": t["start"], "end": t["end"], "party": label, "score": round(sc, 2) if sc is not None else None, "how": how})
+                       "start": t["start"], "end": t["end"], "party": label, "score": round(sc, 2) if sc is not None else None, "how": how,
+                       "pq": (fix or {}).get("party_qid") or pq, "family": (fix or {}).get("family") or party_family(pq, pinfo, iso, ov)})
         tl.sort(key=lambda t: t["start"])
         for k, t in enumerate(tl[:-1]):  # an open-ended term followed by a later holder ends when the next one starts
             if t["end"] is None or t["end"] > tl[k + 1]["start"]:
@@ -444,8 +480,8 @@ def build_events(raw: dict, tls: dict) -> list[dict]:
             new_side = after["side"] if after["side"] in ("left", "right") else None
             swing = new_side is not None and new_side != before["side"]
             ev.append({"iso3": iso, "date": e["date"], "first_round": e.get("first_round"), "label": e["label"], "date_source": e["source"],
-                       "before": {**{k: holder[k] for k in ("holder", "party", "score")}, "side": before["side"]},
-                       "after": {k: after[k] for k in ("holder", "party", "score", "side")},
+                       "before": {**{k: holder.get(k) for k in ("holder", "party", "score", "pq", "family")}, "side": before["side"]},
+                       "after": {k: after.get(k) for k in ("holder", "party", "score", "side", "pq", "family")},
                        "swing": swing, "direction": new_side if swing else None,
                        "streak": round(_streak(tl, day_before, before["side"]), 1),
                        "shift": round((after["score"] if after["score"] is not None else before["score"]) - before["score"], 2)})
@@ -869,6 +905,57 @@ def step_models(ev: list) -> dict:
     return out
 
 
+def party_analysis(ev: list) -> dict:
+    """By party family (cross-country regression with controls) and by individual party (averages)."""
+    use = [e for e in ev if not e["excluded"]]
+    win = {"pre3": lambda e: -e["path"][-3] if e["path"].get(-3) is not None else None, "jump1": lambda e: e.get("jump1"),
+           "post3": lambda e: e["path"].get(3), "post12": lambda e: e["path"].get(12)}
+    base = "Conservative"
+    fams = {}
+    for key, f in win.items():
+        rows = []
+        for e in use:
+            y, fam, ft = f(e), e["after"].get("family"), e.get("features", {})
+            if y is None or not fam or ft.get("vix") is None or e.get("infl_gap") is None:
+                continue
+            ctl = [float(ft.get("supermajority") or 0), ft["vix"], e["infl_gap"]] + ([-e["path"].get(-3, 0.0)] if key.startswith("post") else [])
+            rows.append((y, fam, ctl, e["iso3"], 1.0 if e["after"].get("pq") != e["before"].get("pq") else 0.0))
+        present = [fm for fm in FAMILIES if fm != base and sum(1 for r in rows if r[1] == fm) >= 5]
+        names = ["Constant"] + present + ["Party changed", "Supermajority", "Market fear (VIX)", "Inflation gap"] + (["Trend before"] if key.startswith("post") else [])
+        X = [[1.0] + [1.0 if r[1] == fm else 0.0 for fm in present] + [r[4]] + r[2] for r in rows if r[1] in present or r[1] == base]
+        y = [r[0] for r in rows if r[1] in present or r[1] == base]
+        cl = [r[3] for r in rows if r[1] in present or r[1] == base]
+        if len(y) < 40:
+            continue
+        m = ols(y, X, names, clusters=cl)
+        m.pop("V", None)
+        stats = {}
+        for fm in FAMILIES:
+            v = [r[0] for r in rows if r[1] == fm]
+            if v:
+                stats[fm] = {"n": len(v), "countries": len({r[3] for r in rows if r[1] == fm}), "mean": round(float(np.mean(v)), 2),
+                             "median": round(float(np.median(v)), 2)}
+        fams[key] = {"model": m, "baseline": base, "families": stats}
+    # individual parties that took or kept power at least twice
+    by = {}
+    for e in use:
+        a = e["after"]
+        if a.get("pq") and a["pq"] != "Q327591":  # "independent politician" is not a party
+            by.setdefault(a["pq"], []).append(e)
+    table = []
+    for pq, es in by.items():
+        if len(es) < 2:
+            continue
+        avg = lambda k: (round(float(np.mean(v)), 2) if (v := [x for x in (win[k](e) for e in es) if x is not None]) else None)  # noqa: E731
+        zz = [e["z"].get("post3") for e in es if e.get("z", {}).get("post3") is not None]
+        table.append({"pq": pq, "party": es[-1]["after"]["party"], "family": es[-1]["after"].get("family"), "iso3": es[0]["iso3"], "name": es[0].get("name"),
+                      "flag": es[0].get("flag"), "n": len(es), "took_power": sum(1 for e in es if e["after"].get("pq") != e["before"].get("pq")),
+                      "pre3": avg("pre3"), "jump1": avg("jump1"), "post3": avg("post3"), "post12": avg("post12"),
+                      "z_post3": round(float(np.mean(zz)), 2) if zz else None, "years": [e["date"][:4] for e in es]})
+    table.sort(key=lambda r: (-r["n"], r["party"] or ""))
+    return {"families": fams, "parties": table, "family_list": FAMILIES}
+
+
 def build_elecfx(raw: dict | None, countries: list[dict]) -> dict:
     if not raw:
         return {"events": []}
@@ -921,14 +1008,16 @@ def build_elecfx(raw: dict | None, countries: list[dict]) -> dict:
         upcoming.append({"iso3": iso, "name": c.get("name"), "flag": c.get("flag"), "election": nx.get("name"), "date": d,
                          "side": cur["side"], "holder": cur["holder"], "party": cur["party"], "streak_at_vote": streak, "swing_to": to, "model": res})
     upcoming.sort(key=lambda u: u["date"])
+
+    used = [e for e in ev if not e["excluded"]]
     for e in ev:
         c = by_iso.get(e["iso3"]) or {}
         e["name"], e["flag"] = c.get("name") or e["iso3"], c.get("flag")
-    used = [e for e in ev if not e["excluded"]]
     country_fx = country_series(ev, raw)
     add_features(ev, raw, countries)
     steps = step_models(ev)
-    return {"events": ev, "models": models, "terms": TERMS, "event_study": es, "upcoming": upcoming, "country_fx": country_fx, "steps": steps, "step_vars": STEP_VARS,
+    parties = party_analysis(ev)
+    return {"events": ev, "models": models, "terms": TERMS, "event_study": es, "upcoming": upcoming, "country_fx": country_fx, "steps": steps, "step_vars": STEP_VARS, "parties": parties,
             "timelines": {k: v for k, v in tls.items() if v["terms"]},
             "coverage": {"countries": len({e["iso3"] for e in used}), "elections": len(used), "swings": sum(1 for e in used if e["swing"]),
                          "long_streak_swings": sum(1 for e in used if e["swing"] and e["streak"] >= 8),

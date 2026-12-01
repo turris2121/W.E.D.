@@ -3,7 +3,7 @@
    more so after a long streak, and when (before the vote, as a jump on the result, or afterwards)?
    Data: data/elecfx.json (scripts/elecfx.py). Reuses dbLines() from debt.js and d3. */
 
-const efx = { d: null, win: "pre3", sort: { k: "date", asc: false }, country: "", tl: "USA", cv: "MEX", sw: "post3", kind: "size" };
+const efx = { d: null, win: "pre3", sort: { k: "date", asc: false }, country: "", tl: "USA", cv: "MEX", sw: "post3", kind: "size", pw: "post3", psort: { k: "n", asc: false } };
 const EFX_SHORT = { pre6: "6 months before", pre3: "3 months before", jump1: "Next trading day", jump5: "First week", post3: "3 months after", post6: "6 months after", post12: "12 months after" };
 const EFX_COLORS = { left: "var(--k-leg)", right: "var(--k-pres)", none: "var(--muted)" };
 const efxP = (v, d = 1) => (v == null ? na : `<span class="${v >= 0 ? "pos" : "neg"}">${v > 0 ? "+" : ""}${(+v).toFixed(d)}%</span>`);
@@ -19,6 +19,9 @@ async function initElecfx() {
     const sw = ev.target.closest("[data-efs]"), sk = ev.target.closest("[data-efk]");
     if (sw) { efx.sw = sw.dataset.efs; renderEfxSteps(); return; }
     if (sk) { efx.kind = sk.dataset.efk; renderEfxSteps(); return; }
+    const pw = ev.target.closest("[data-efp]"), pth = ev.target.closest("#efx-ptable th[data-k]");
+    if (pw) { efx.pw = pw.dataset.efp; renderEfxParties(); return; }
+    if (pth) { const k = pth.dataset.k; efx.psort = { k, asc: efx.psort.k === k ? !efx.psort.asc : false }; renderEfxParties(); return; }
     if (th && th.closest("#efx-events")) { const k = th.dataset.k; efx.sort = { k, asc: efx.sort.k === k ? !efx.sort.asc : false }; renderEfxEvents(); }
   });
   pane.addEventListener("change", (ev) => {
@@ -39,7 +42,7 @@ async function initElecfx() {
     document.getElementById("efx-cv").value = efx.cv;
     document.getElementById("efx-tl").value = efx.tl;
     document.getElementById("efx-country").value = efx.country;
-    renderEfxAnswers(); renderEfxCountry(); renderEfxCoef(); renderEfxSteps(); renderEfxScatter(); renderEfxStudy(); renderEfxUpcoming(); renderEfxEvents(); renderEfxTimeline();
+    renderEfxAnswers(); renderEfxCountry(); renderEfxCoef(); renderEfxSteps(); renderEfxParties(); renderEfxScatter(); renderEfxStudy(); renderEfxUpcoming(); renderEfxEvents(); renderEfxTimeline();
   };
   if (tabState.active === "elecfx") show(tabState.sub);
   document.addEventListener("tabshow", (ev) => { if (ev.detail.name === "elecfx") show(ev.detail.sub); });
@@ -202,6 +205,11 @@ function renderEfxCountry() {
     const a1 = avgAbs(sw, "post3"), a0 = avgAbs(ns, "post3");
     if (a1 != null && a0 != null) lines.push(`On average the currency moved ${a1.toFixed(1)}% (either way) in the 3 months after swings vs ${a0.toFixed(1)}% after elections that kept the same side${C.sd3 ? `; a normal 3-month move here is about ±${C.sd3.toFixed(1)}%` : ""}. With ${sw.length} swing${sw.length === 1 ? "" : "s"} this is a description of ${esc(name)}${name.endsWith("s") ? "’" : "’s"} history, not a statistical test.`);
   }
+  const byParty = {};
+  for (const e of es) if (e.after.party && e.after.party !== "independent politician") (byParty[e.after.party] ||= { fam: e.after.family, es: [] }).es.push(e);
+  const pav = (g, k) => { const x = g.map((e) => v(e, k)).filter((y) => y != null); return x.length ? x.reduce((a, b) => a + b, 0) / x.length : null; };
+  const pk = Object.entries(byParty);
+  if (pk.length) lines.push(`By party (average after the elections it won): ${pk.map(([nm, g]) => `<strong>${esc(nm)}</strong> (${esc(g.fam || "unclassified")}; ${g.es.map((e) => e.date.slice(0, 4)).join(", ")}) ${efxP(pav(g.es, "post3"))} after 3 months, ${efxP(pav(g.es, "post12"))} after 12`).join("; ")}.`);
   el.innerHTML = `<div class="bd-head"><span class="bd-flag">${esc(flag)}</span><div><h2>${esc(name)}</h2>
       <div class="muted">${es.length} elections since 1994 · ${sw.length} left↔right swing${sw.length === 1 ? "" : "s"} · typical 3-month currency move ±${C.sd3 ?? "—"}%${C.sd1 ? `, typical day ±${C.sd1}%` : ""}</div></div></div>
     <ul class="fx-read">${lines.map((l) => `<li>${l}</li>`).join("")}</ul>
@@ -209,7 +217,7 @@ function renderEfxCountry() {
     <div class="legend"><span><span class="sw" style="background:var(--k-leg);opacity:.35"></span>Left side governs</span><span><span class="sw" style="background:var(--k-pres);opacity:.35"></span>Right side governs</span>
       <span><span class="sw" style="background:var(--muted);opacity:.35"></span>Centre</span><span>│ election (coloured if it swung)</span></div>
     <div class="table-scroll so-table" style="margin-top:10px"><table><thead><tr><th>Election</th><th>Before → after</th><th class="num">Streak</th><th class="num">3 months before</th><th class="num">Next day</th><th class="num">3 months after</th><th class="num">12 months after</th><th>What kind of election</th></tr></thead><tbody>
-      ${es.slice().reverse().map((e) => `<tr class="${e.excluded.length ? "efx-x" : ""}"><td>${esc(e.date)}</td><td>${esc(e.before.holder)} <span class="efx-side ${e.before.side}">${esc(e.before.side)}</span> → ${esc(e.after.holder)} <span class="efx-side ${e.after.side || "none"}">${esc(e.after.side || "—")}</span>${e.swing ? ` <strong>swing</strong>` : ""}</td>
+      ${es.slice().reverse().map((e) => `<tr class="${e.excluded.length ? "efx-x" : ""}"><td>${esc(e.date)}</td><td>${esc(e.before.holder)} <span class="efx-side ${e.before.side}">${esc(e.before.side)}</span> → ${esc(e.after.holder)} <span class="efx-side ${e.after.side || "none"}">${esc(e.after.side || "—")}</span>${e.swing ? ` <strong>swing</strong>` : ""}<br><span class="muted small">${esc(e.after.party || "")}${e.after.family ? " · " + esc(e.after.family) : ""}</span></td>
         <td class="num">${e.streak} yrs</td><td class="num">${efxP(v(e, "pre3"))} ${efxZ(e.z?.pre3)}</td><td class="num">${efxP(v(e, "jump1"), 2)} ${efxZ(e.z?.jump1)}</td>
         <td class="num">${efxP(v(e, "post3"))} ${efxZ(e.z?.post3)}</td><td class="num">${efxP(v(e, "post12"))}</td><td class="small">${efxFeat(e)}</td></tr>`).join("")}</tbody></table></div>
     <p class="caption">Trade-weighted currency (BIS, 2020 = 100; up = stronger). “Larger than usual” = 1.5–2.5 times this country's typical move over the same length of time, outside election periods; “very unusual” = over 2.5 times.</p>`;
@@ -282,4 +290,38 @@ function renderEfxSteps() {
     <div class="cxe-imp">${imp.map((x) => `<div class="cxe-imp-row"><span>${esc(VN[x.var] || x.var)}</span><span class="cxe-imp-bar"><span style="width:${Math.min(100, (100 * x.unique) / Math.max(0.005, M.steps.at(-1).model.r2))}%"></span></span>
       <span class="num">${(100 * x.unique).toFixed(1)} pts</span><span class="muted">${x.beta >= 0 ? "↑" : "↓"} ${Math.abs(x.beta).toFixed(2)} SD · p = ${x.p.toFixed(2)}</span></div>`).join("")}</div>
     <p class="caption">Each column adds features to the one before; effects are % change in the currency per unit (dummies: yes vs no). Standard errors clustered by country in brackets; * p &lt; 0.1, ** p &lt; 0.05, *** p &lt; 0.01. Mandate = the governing coalition's seat share where known (ParlGov for parliamentary democracies, a few sourced cases such as Mexico), otherwise the largest party's share (IPU).</p>`;
+}
+
+// By party family (regression with controls) and by individual party (averages)
+function renderEfxParties() {
+  const P = efx.d.parties, el = document.getElementById("efx-parties");
+  if (!P || !el) return;
+  document.querySelectorAll("#efx-pw button").forEach((b) => b.classList.toggle("on", b.dataset.efp === efx.pw));
+  const F = P.families[efx.pw];
+  let html = "";
+  if (F) {
+    const c = F.model.coef, fams = P.family_list.filter((f) => F.families[f]);
+    const sig = fams.filter((f) => c[f] && c[f].p < 0.1);
+    html += `<p>${esc(EFX_SHORT[efx.pw])}: compared with elections won by <strong>conservative</strong> parties, holding fixed supermajorities, market fear, inflation${efx.pw.startsWith("post") ? " and the trend before" : ""} and whether the party in power changed (${F.model.n} elections). ${
+      sig.length ? sig.map((f) => `<strong>${esc(f.toLowerCase())}</strong> wins: ${efxP(c[f].b)} (p = ${c[f].p.toFixed(2)}${F.families[f].n < 10 ? `, only ${F.families[f].n} elections` : ""})`).join("; ") + "." : "no party family differs clearly from conservatives."}
+      ${c["Supermajority"] ? ` A supermajority, whoever wins it: ${efxP(c["Supermajority"].b)} (p = ${c["Supermajority"].p.toFixed(2)}).` : ""}</p>
+      <div class="table-scroll"><table class="efx-ct"><thead><tr><th>Party family that took or kept power</th><th class="num">Elections</th><th class="num">Countries</th><th class="num">Average move</th><th class="num">Effect vs conservatives, with controls</th></tr></thead><tbody>
+      ${fams.map((f) => { const s = F.families[f], k = c[f];
+        return `<tr><td>${esc(f)}${s.n < 10 ? ' <span class="muted small">(few cases)</span>' : ""}</td><td class="num">${s.n}</td><td class="num">${s.countries}</td><td class="num">${efxP(s.mean)}</td>
+          <td class="num">${f === F.baseline ? '<span class="muted">baseline</span>' : k ? `${k.b > 0 ? "+" : ""}${k.b.toFixed(2)}<sup>${efxStars(k.p)}</sup> <span class="muted">(${k.se.toFixed(2)})</span>` : '<span class="muted">too few</span>'}</td></tr>`; }).join("")}</tbody></table></div>`;
+  }
+  const cols = [["party", "Party"], ["n", "Elections won"], ["took", "Took power"], ["pre3", "3 m before"], ["jump1", "Next day"], ["post3", "3 m after"], ["post12", "12 m after"]];
+  const val = (r, k) => (k === "party" ? r.party || "" : k === "took" ? r.took_power : r[k]);
+  const rows = P.parties.slice().sort((a, b) => {
+    const va = val(a, efx.psort.k), vb = val(b, efx.psort.k);
+    if (va == null) return 1;
+    if (vb == null) return -1;
+    return (efx.psort.asc ? 1 : -1) * (typeof va === "string" ? va.localeCompare(vb) : va - vb);
+  });
+  html += `<h4 style="margin:16px 0 6px">Every party that won at least two elections <span class="muted">(${P.parties.length})</span></h4>
+    <div class="table-scroll so-table" id="efx-ptable"><table><thead><tr>${cols.map(([k, l]) => `<th data-k="${k}" class="${k === "party" ? "" : "num"}${efx.psort.k === k ? " sorted" + (efx.psort.asc ? " asc" : "") : ""}">${esc(l)}</th>`).join("")}</tr></thead><tbody>
+    ${rows.map((r) => `<tr><td><span class="flag">${esc(r.flag || "")}</span>${esc(r.party)} <span class="muted small">${esc(r.family || "unclassified")} · ${esc(r.years.join(", "))}</span></td>
+      <td class="num">${r.n}</td><td class="num">${r.took_power}</td><td class="num">${efxP(r.pre3)}</td><td class="num">${efxP(r.jump1, 2)}</td><td class="num">${efxP(r.post3)}</td><td class="num">${efxP(r.post12)}</td></tr>`).join("")}</tbody></table></div>
+    <p class="caption">Averages over the elections each party won (kept or took power), trade-weighted currency, + = stronger. “Took power” = the party was not in office before the vote. Party families come from each party's ideology in Wikidata (e.g. right-wing populism or national conservatism → nationalist-populist right; social democracy → social democratic; Christian democracy in Europe → Christian democratic), with sourced corrections; families are fixed per party, so a party that changed over time is classified by its current profile.</p>`;
+  el.innerHTML = html;
 }
