@@ -65,6 +65,8 @@ def fetch_bis(session) -> dict:
 OECD_EO = ("https://sdmx.oecd.org/public/rest/data/OECD.ECO.MAD,DSD_EO@DF_EO,/{areas}.NLGQ+GGFLQ.A"
            "?startPeriod={start}&format=csvfilewithlabels")
 DBNOMICS = "https://api.db.nomics.world/v22/series"
+STEO_XLSX = "https://www.eia.gov/outlooks/steo/xls/STEO_m.xlsx"  # EIA Short-Term Energy Outlook, monthly tables
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 IMF_DM = "https://www.imf.org/external/datamapper/api/v1/{ind}"
 IMF_BALANCE, IMF_DEBT = "GGXCNL_G01_GDP_PT", "G_XWDG_G01_GDP_PT"  # Fiscal Monitor: overall balance, gross debt (% of GDP)
 # BIS area -> OECD Economic Outlook area / ISO3 used by the IMF and World Bank
@@ -108,7 +110,7 @@ def fetch_macro(session) -> dict:
         if still:
             dims = json.dumps({"weo-country": [OECD_AREA[a] for a in still],
                                "weo-subject": ["GGXCNL_NGDP", "GGXWDG_NGDP"]})
-            r = session.get(f"{DBNOMICS}/IMF/WEO:latest", params={"dimensions": dims, "observations": 1, "limit": 100}, timeout=120)
+            r = session.get(f"{DBNOMICS}/IMF/WEO:latest", params={"dimensions": dims, "observations": 1, "limit": 100}, timeout=45)
             r.raise_for_status()
             for s in r.json()["series"]["docs"]:
                 iso, subj = s["series_code"].split(".")[:2]
@@ -123,15 +125,20 @@ def fetch_macro(session) -> dict:
         if gaps:
             raise RuntimeError(f"macro: no budget data for {', '.join(gaps)}; keeping the last complete cache")
 
-    # 3) Energy prices: EIA Short-Term Energy Outlook (history + EIA projection), via DBnomics
-    energy = {}
-    for key, sid in (("brent", "BREPUUS.M"), ("gas_us", "NGHHUUS.M")):
-        r = session.get(f"{DBNOMICS}/EIA/STEO/{sid}", params={"observations": 1}, timeout=120)
-        r.raise_for_status()
-        s = r.json()["series"]["docs"][0]
-        energy[key] = [[p, round(v, 2)] for p, v in zip(s["period"], s["value"])
-                       if isinstance(v, (int, float)) and p >= START]
-    energy["last_actual"] = _shift(dt.date.today().strftime("%Y-%m"), 1)  # STEO: later months are projections
+    # 3) Energy prices: EIA Short-Term Energy Outlook (history + EIA projection). Straight from eia.gov;
+    #    the DBnomics mirror is only a backup (it was down for days in Nov-Dec 2026 and stalled this source).
+    try:
+        energy = _steo_direct(session)
+    except Exception as e:  # noqa: BLE001
+        print(f"  macro: EIA STEO workbook failed ({type(e).__name__}: {str(e)[:120]}); trying DBnomics")
+        energy = {}
+        for key, sid in (("brent", "BREPUUS.M"), ("gas_us", "NGHHUUS.M")):
+            r = session.get(f"{DBNOMICS}/EIA/STEO/{sid}", params={"observations": 1}, timeout=45)
+            r.raise_for_status()
+            s = r.json()["series"]["docs"][0]
+            energy[key] = [[p, round(v, 2)] for p, v in zip(s["period"], s["value"])
+                           if isinstance(v, (int, float)) and p >= START]
+        energy["last_actual"] = _shift(dt.date.today().strftime("%Y-%m"), 1)  # STEO: later months are projections
 
     # 4) Energy import dependence: net energy imports, % of energy use (negative = net exporter)
     dep = {}
@@ -148,6 +155,38 @@ def fetch_macro(session) -> dict:
     if not any(f["balance"] for f in fiscal.values()) or not energy.get("brent"):
         raise RuntimeError("macro: no fiscal or energy data")
     return {"fiscal": fiscal, "energy": energy, "energy_dependence": dep}
+
+
+def _steo_direct(session) -> dict:
+    """Brent and Henry Hub monthly prices (history + EIA projection) from the STEO Excel tables on eia.gov."""
+    import tempfile
+    import openpyxl
+    r = session.get(STEO_XLSX, timeout=120)
+    r.raise_for_status()
+    with tempfile.NamedTemporaryFile(suffix=".xlsx") as f:
+        f.write(r.content)
+        f.flush()
+        wb = openpyxl.load_workbook(f.name, read_only=True, data_only=True)
+        dates = list(wb["Dates"].iter_rows(values_only=True))
+        rows = list(wb["2tab"].iter_rows(values_only=True))
+    last = next(str(r[3]) for r in dates if r and str(r[0] or "").startswith("Last Historical Month"))
+    yi = next(i for i, r in enumerate(rows) if r and str(r[0] or "").startswith("Forecast date"))
+    years, months = rows[yi], rows[yi + 1]
+    periods, y = {}, None
+    for j in range(2, len(months)):
+        if isinstance(years[j], (int, float)):
+            y = int(years[j])
+        if y and months[j] in MONTHS:
+            periods[j] = f"{y}-{MONTHS.index(months[j]) + 1:02d}"
+    out = {}
+    for key, sid in (("brent", "BREPUUS"), ("gas_us", "NGHHUUS")):
+        row = next(r for r in rows if r and r[0] == sid)
+        out[key] = [[p, round(float(row[j]), 2)] for j, p in periods.items()
+                    if j < len(row) and isinstance(row[j], (int, float)) and p >= START]
+    if not out.get("brent"):
+        raise RuntimeError("STEO workbook: Brent row not found")
+    out["last_actual"] = f"{last[:4]}-{last[4:6]}"  # later months are EIA projections
+    return out
 
 
 # --------------------------------------------------------------------------- #
