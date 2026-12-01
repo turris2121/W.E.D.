@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-01T14:42:54+00:00",
+  "generated_at": "2026-12-01T14:59:35+00:00",
   "count": 197,
   "sources": {
     "countries": {
@@ -115,7 +115,7 @@
     },
     "earnings": {
       "url": "https://finnhub.io",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-01T14:42:54+00:00"
     },
     "taxes": {
@@ -125,7 +125,7 @@
     },
     "crypto": {
       "url": "https://www.coingecko.com + https://alternative.me/crypto/fear-and-greed-index/",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-01T14:42:54+00:00"
     },
     "housing": {
@@ -152,6 +152,11 @@
       "url": "https://www.ecb.europa.eu/stats/eurofxref + https://data.bis.org + https://fred.stlouisfed.org",
       "status": "cached",
       "fetched_at": "2026-11-30T23:20:15+00:00"
+    },
+    "purchasing": {
+      "url": "https://pip.worldbank.org + https://data-explorer.oecd.org (Taxing Wages, Income Distribution Database)",
+      "status": "cached",
+      "fetched_at": "2026-12-01T14:53:33+00:00"
     },
     "internet": {
       "url": "https://data.worldbank.org (ITU) + https://data-explorer.oecd.org (broadband) + https://www.submarinecablemap.com",
