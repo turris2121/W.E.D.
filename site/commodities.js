@@ -28,13 +28,20 @@ async function initCommodities() {
   const pane = document.getElementById("pane-commodities");
   pane.addEventListener("click", (ev) => {
     const g = ev.target.closest("[data-cmg]"), th = ev.target.closest("th[data-k]"), row = ev.target.closest("[data-cm]");
-    if (g) { cm.group = g.dataset.cmg; cm.sel = cm.d.groups.find((x) => x.name === cm.group)?.items[0]?.name; renderCmTable(); renderCmDetail(); return; }
+    if (g) { cm.group = g.dataset.cmg; cm.sel = cm.d.groups.find((x) => x.name === cm.group)?.items[0]?.name; setTabSub(cm.sel); renderCmTable(); renderCmDetail(); return; }
     if (th) { const k = th.dataset.k; cm.sort = { k, asc: cm.sort.k === k ? !cm.sort.asc : false }; renderCmTable(); return; }
-    if (row) { cm.sel = row.dataset.cm; renderCmTable(); renderCmDetail(); document.getElementById("cm-detail").scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+    if (row) { cm.sel = row.dataset.cm; setTabSub(cm.sel); renderCmTable(); renderCmDetail(); document.getElementById("cm-detail").scrollIntoView({ behavior: "smooth", block: "nearest" }); }
   });
-  const show = () => { renderCmTop(); renderCmTable(); renderCmDetail(); renderCmIdx(); };
-  if (tabState.active === "commodities") show();
-  document.addEventListener("tabshow", (ev) => { if (ev.detail.name === "commodities") show(); });
+  // sub = a commodity name (#commodities/Copper), e.g. from search or the related links
+  const show = (sub) => {
+    let n = sub || "";
+    try { n = decodeURIComponent(n); } catch { /* keep as is */ }
+    const g = n && cm.d.groups.find((x) => x.items.some((i) => i.name === n));
+    if (g) { cm.group = g.name; cm.sel = n; }
+    renderCmTop(); renderCmTable(); renderCmDetail(); renderCmIdx();
+  };
+  if (tabState.active === "commodities") show(tabState.sub);
+  document.addEventListener("tabshow", (ev) => { if (ev.detail.name === "commodities") show(ev.detail.sub); });
   let rz;
   addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (tabState.active === "commodities") { renderCmDetail(); renderCmIdx(); } }, 150); });
   // producers from Key materials (optional)

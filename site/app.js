@@ -105,6 +105,7 @@ async function load() {
   if (typeof initStocks === "function") initStocks();
   if (typeof initCommodities === "function") initCommodities();
   if (typeof initCurrencies === "function") initCurrencies();
+  if (typeof initConnect === "function") initConnect();
   if (typeof initPower === "function") initPower();
   if (typeof initHealth === "function") initHealth();
 }
@@ -186,8 +187,9 @@ function initFilters() {
     state.sort = { k, asc: state.sort.k === k ? !state.sort.asc : k === "name" || k === "next" };
     renderTable();
   }));
-  document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
-    document.querySelectorAll(".seg button").forEach((x) => x.classList.toggle("on", x === b));
+  // Only the elections "next 90 days / 12 months / 5 years" switch (other tabs have their own .seg groups).
+  document.querySelectorAll(".seg button[data-days]").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll(".seg button[data-days]").forEach((x) => x.classList.toggle("on", x === b));
     state.days = +b.dataset.days;
     renderUpcoming();
   }));
@@ -331,6 +333,7 @@ function openDetail(iso3) {
     </div>
     ${typeof bankLinkFor === "function" ? bankLinkFor(c.iso3) : ""}
     ${typeof tradeLinkFor === "function" ? tradeLinkFor(c.iso3) : ""}
+    ${typeof country360For === "function" ? `<div class="cards">${country360For(c.iso3)}</div>` : ""}
     ${c.wikidata ? `<p class="muted" style="margin-top:12px">Political data: <a href="${esc(c.wikidata)}" target="_blank" rel="noopener">Wikidata</a>. Spot an error? Add a correction in <code>scripts/overrides.json</code>.</p>` : ""}`;
   history.replaceState(null, "", "#" + c.iso3);
   const d = $("#detail");

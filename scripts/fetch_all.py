@@ -44,6 +44,7 @@ import model  # scripts/model.py (BVAR forecasts, scenarios, recession risk, tra
 import stocks  # scripts/stocks.py (daily indices from FRED, monthly national indices from the OECD)
 import commodities  # scripts/commodities.py (World Bank Pink Sheet + FRED daily oil and gas)
 import currencies  # scripts/currencies.py (ECB reference rates, BIS exchange rates, FRED dollar index)
+import connect  # scripts/connect.py (one indicator table + cross-links from every tab's output; runs last)
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -1106,6 +1107,14 @@ def main() -> int:
         fxd = currencies.build_currencies(src["currencies"], countries)
         (OUT / "currencies.json").write_text(json.dumps(fxd, ensure_ascii=False, separators=(",", ":")))
         log(f"Wrote exchange rates ({len(fxd['currencies'])} currencies)")
+
+    # Connections layer: reads the files written above, so it runs after every other build. Never breaks the build.
+    try:
+        cxd = connect.build(OUT)
+        log(f"Wrote connections ({len(cxd['indicators'])} indicators for {len(cxd['values'])} countries)"
+            + (f"; skipped: {'; '.join(cxd['log'])}" if cxd["log"] else ""))
+    except Exception as e:  # noqa: BLE001
+        log(f"Connections layer failed: {type(e).__name__}: {e}")
 
     log(f"\nWrote {len(countries)} countries to {OUT / 'countries.json'}")
     log("Coverage (% of countries with field):")

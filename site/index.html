@@ -13,7 +13,10 @@
       <h1>World Economic Dashboard</h1>
       <p class="sub">Elections, political systems, economies, trade and central banks. Refreshed daily from open data.</p>
     </div>
-    <div class="updated" id="updated">Loading…</div>
+    <div class="top-r">
+      <button class="cx-open" id="cx-open" type="button" aria-label="Search the dashboard">Search countries, currencies, commodities… <kbd>⌘K</kbd></button>
+      <div class="updated" id="updated">Loading…</div>
+    </div>
   </header>
 
   <nav class="tabs" role="tablist" aria-label="Dashboard sections">
@@ -1189,6 +1192,12 @@
   <footer class="foot" id="foot"></footer>
 </div>
 
+<dialog id="cx-search" class="cx-search" aria-label="Search the dashboard">
+  <input id="cx-q" type="search" placeholder="Country, currency, commodity, company, coin, indicator…" aria-label="Search" aria-controls="cx-results" autocomplete="off">
+  <ul id="cx-results" role="listbox" aria-label="Results"></ul>
+  <p class="cx-hint muted">↑ ↓ to move · Enter to open · Esc to close</p>
+</dialog>
+
 <dialog id="detail" aria-labelledby="d-title">
   <div class="d-inner">
     <button class="close" id="d-close" aria-label="Close">×</button>
@@ -1218,6 +1227,7 @@
 <script src="stocks.js"></script>
 <script src="commodities.js"></script>
 <script src="currencies.js"></script>
+<script src="connect.js"></script>
 <script src="tabs.js"></script>
 <script src="trade.js"></script>
 <script src="labour.js"></script>
