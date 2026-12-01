@@ -5,14 +5,14 @@
    Load order: banks.js, then this file. banks.js has its own 3-tab versions of initTabs/tabHash;
    these later declarations replace them, and activateTab() below keeps banks.js's calls working. */
 
-const TAB_NAMES = ["elections", "countries", "trade", "labour", "food", "energy", "health", "banks", "banking", "debt", "costs", "mood", "education", "happiness", "unhappiness", "fiscal", "production", "supply", "materials", "earnings", "taxes", "crypto", "housing", "grid", "internet", "forecast", "recession", "scenario", "modeldata", "stocks", "commodities", "currencies", "connections", "purchasing", "elecfx", "bonds"];
+const TAB_NAMES = ["elections", "countries", "trade", "labour", "food", "energy", "health", "banks", "banking", "debt", "costs", "mood", "education", "happiness", "unhappiness", "fiscal", "production", "supply", "materials", "earnings", "taxes", "crypto", "housing", "grid", "internet", "forecast", "recession", "scenario", "modeldata", "stocks", "commodities", "currencies", "connections", "purchasing", "elecfx", "bonds", "inflation"];
 const tabState = { active: "elections", sub: "" };
 
 // Two-level navigation: bundles (top row) group the tabs (second row). Tab ids and #hash links are unchanged;
 // opening a tab from any link selects its bundle. A tab not listed in a bundle goes to the last bundle.
 // A bundle may split its tabs into labelled sub-groups ("groups"), each on its own row with a label.
 const BUNDLES = [
-  { id: "government", label: "Government", hint: "Politics, money and the state", tabs: ["countries", "elections", "trade", "debt", "bonds", "currencies", "banks", "banking", "fiscal", "taxes"] },
+  { id: "government", label: "Government", hint: "Politics, money and the state", tabs: ["countries", "elections", "trade", "debt", "bonds", "currencies", "banks", "inflation", "banking", "fiscal", "taxes"] },
   { id: "industry", label: "Industry", hint: "Infrastructure, production and markets", tabs: ["energy", "grid", "internet", "production", "supply", "materials", "earnings", "stocks", "commodities", "crypto"],
     groups: [{ label: "Infrastructure & production", tabs: ["energy", "grid", "internet", "production", "supply", "materials"] },
              { label: "Markets", tabs: ["earnings", "stocks", "commodities", "crypto"] }] },

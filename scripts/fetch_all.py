@@ -47,6 +47,7 @@ import currencies  # scripts/currencies.py (ECB reference rates, BIS exchange ra
 import purchasing  # scripts/purchasing.py (income by class: World Bank PIP; before/after tax: OECD)
 import elecfx  # scripts/elecfx.py (elections, left/right swings and the currency: regressions)
 import bonds  # scripts/bonds.py (government bond yields, yield curves, real yields, recession signal)
+import inflation  # scripts/inflation.py (monthly inflation, drivers, targets, IMF forecasts, annual for all countries)
 import connect  # scripts/connect.py (one indicator table + cross-links from every tab's output; runs last)
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -94,6 +95,7 @@ MAX_AGE_HOURS = {
     "stocks": 20,          # daily: FRED index closes + OECD monthly share prices
     "commodities": 20,     # World Bank Pink Sheet (monthly, early each month) + FRED daily oil and gas
     "currencies": 20,      # ECB daily reference rates, BIS monthly rates, FRED broad dollar index
+    "inflation": 20,       # BIS monthly CPI, OECD breakdown, World Bank annual, IMF forecasts
     "bonds": 20,           # daily: OECD monthly yields, FRED/ECB/MOF/BoE/BoC curves
     "elecfx": 24 * 7,      # Wikidata office holders and elections, ParlGov, BIS monthly FX, ECB daily
     "purchasing": 24 * 7,  # World Bank PIP surveys, OECD Taxing Wages and Income Distribution (yearly updates)
@@ -134,6 +136,7 @@ SOURCE_URLS = {
     "stocks": "https://fred.stlouisfed.org + https://data-explorer.oecd.org",
     "commodities": "https://www.worldbank.org/en/research/commodity-markets + https://fred.stlouisfed.org",
     "currencies": "https://www.ecb.europa.eu/stats/eurofxref + https://data.bis.org + https://fred.stlouisfed.org",
+    "inflation": "https://data.bis.org + https://data-explorer.oecd.org + https://data.worldbank.org + https://www.imf.org/external/datamapper",
     "bonds": "https://data-explorer.oecd.org + https://fred.stlouisfed.org + https://data.ecb.europa.eu + https://www.mof.go.jp + https://www.bankofengland.co.uk + https://www.bankofcanada.ca",
     "elecfx": "https://query.wikidata.org + https://www.parlgov.org + https://data.bis.org + https://www.ecb.europa.eu",
     "purchasing": "https://pip.worldbank.org + https://data-explorer.oecd.org (Taxing Wages, Income Distribution Database)",
@@ -449,6 +452,7 @@ FETCHERS = {
     "commodities": lambda: commodities.fetch_commodities(SESSION),
     "currencies": lambda: currencies.fetch_currencies(SESSION),
     "purchasing": lambda: purchasing.fetch_purchasing(SESSION, dt.date.today().year),
+    "inflation": lambda: inflation.fetch_inflation(SESSION),
     "bonds": lambda: bonds.fetch_bonds(SESSION, json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else []),
     "elecfx": lambda: elecfx.fetch_elecfx(SESSION, sparql, json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [],
                                           (load_cache("elecfx") or {}).get("data")),
@@ -1126,6 +1130,12 @@ def main() -> int:
         (OUT / "purchasing.json").write_text(json.dumps(ppd, ensure_ascii=False, separators=(",", ":")))
         log(f"Wrote purchasing power ({sum(1 for c in ppd['countries'] if c.get('q_day'))} countries by class, "
             f"{sum(1 for c in ppd['countries'] if c.get('tax'))} with before/after-tax pay)")
+
+    if src.get("inflation"):
+        cbs = json.loads((OUT / "central_banks.json").read_text()) if (OUT / "central_banks.json").exists() else []
+        inf = inflation.build_inflation(src["inflation"], countries, cbs)
+        (OUT / "inflation.json").write_text(json.dumps(inf, ensure_ascii=False, separators=(",", ":")))
+        log(f"Wrote inflation ({len(inf['countries'])} economies monthly, {len(inf['annual'])} annual)")
 
     if src.get("bonds"):
         bnd = bonds.build_bonds(src["bonds"], countries)

@@ -26,6 +26,12 @@ IND = {
     "int_rev": ("Interest bill", "% of revenue", "fiscal", "government", "lower", "IMF", 1, False),
     "y10": ("10-year bond yield", "%", "bonds", "government", None, "OECD", 2, False),
     "term_spread": ("Yield curve slope (10y − 3m)", "points", "bonds", "government", None, "OECD", 2, False),
+    "infl_m": ("Inflation, latest month", "%", "inflation", "government", None, "BIS", 1, False),
+    "infl_core": ("Core inflation (excl. food and energy)", "%", "inflation", "government", None, "OECD", 1, False),
+    "infl_trend": ("Inflation trend, last 3 months", "points", "inflation", "government", None, "BIS", 1, False),
+    "infl_gap": ("Inflation vs central-bank target", "points", "inflation", "government", None, "BIS / central banks", 1, False),
+    "infl_fc": ("Inflation forecast, next year", "%", "inflation", "government", None, "IMF", 1, False),
+    "infl_cum5": ("Price rise over 5 years", "%", "inflation", "government", None, "World Bank", 0, True),
     "real_y10": ("Real 10-year bond yield", "%", "bonds", "government", None, "OECD / BIS", 2, False),
     "spread_us": ("10-year yield vs US Treasuries", "points", "bonds", "government", None, "OECD", 2, False),
     "policy_rate": ("Central bank rate", "%", "banks", "government", None, "BIS", 2, False),
@@ -348,6 +354,23 @@ def build_indicators() -> dict:
                 if len(mv) >= 2:
                     add("fx_after_swing", iso, sum(mv) / len(mv), max(e["date"] for e in es if e.get("swing"))[:4])
 
+    def inflation_(d):
+        import datetime as _dt
+        nxt = str(_dt.date.today().year + 1)
+        for c in d.get("countries", []):
+            iso = c["iso3"]
+            if iso == "EA":
+                continue
+            add("infl_m", iso, c.get("value"), c.get("month"))
+            add("infl_core", iso, ((c.get("parts") or {}).get("core") or {}).get("value"), ((c.get("parts") or {}).get("core") or {}).get("month"))
+            add("infl_trend", iso, c.get("trend"), c.get("month"))
+            add("infl_gap", iso, c.get("gap"), c.get("month"))
+            link(iso, "inflation")
+        for c in d.get("annual", []):
+            add("infl_cum5", c["iso3"], c.get("cum5"), c.get("year"))
+            add("infl_fc", c["iso3"], (c.get("imf") or {}).get(nxt), nxt)
+            link(c["iso3"], "inflation")
+
     def bonds_(d):
         for c in d.get("countries", []):
             if c.get("stale") or c["iso3"] == "EA20":
@@ -382,7 +405,7 @@ def build_indicators() -> dict:
                      ("trade", trade), ("currencies", currencies), ("banking", banking), ("power", power), ("grid", grid),
                      ("internet", internet), ("production", production), ("stocks", stocks), ("materials", materials),
                      ("supply", supply), ("labour", labour), ("food", food), ("health", health), ("housing", housing),
-                     ("society", society), ("purchasing", purchasing), ("elecfx", elecfx_), ("bonds", bonds_), ("model", model), ("earnings", earnings)):
+                     ("society", society), ("purchasing", purchasing), ("elecfx", elecfx_), ("bonds", bonds_), ("inflation", inflation_), ("model", model), ("earnings", earnings)):
         safe(name, fn)
 
     inds = [{"id": k, "label": v[0], "unit": v[1], "tab": v[2], "bundle": v[3], "better": v[4], "source": v[5],

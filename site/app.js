@@ -108,6 +108,7 @@ async function load() {
   if (typeof initPurchasing === "function") initPurchasing();
   if (typeof initElecfx === "function") initElecfx();
   if (typeof initBonds === "function") initBonds();
+  if (typeof initInflation === "function") initInflation();
   if (typeof initConnect === "function") initConnect();
   if (typeof initPower === "function") initPower();
   if (typeof initHealth === "function") initHealth();

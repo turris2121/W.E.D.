@@ -977,3 +977,9 @@ a.pick { text-decoration: none; }
 @media (max-width: 560px) { .cxe-imp-row { grid-template-columns: 1fr 70px; } .cxe-imp-row .cxe-imp-bar, .cxe-imp-row .muted { display: none; } }
 .cxf-ok, .cxf-luck { display: inline-block; font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 4px; margin-left: 4px; }
 .cxf-ok { color: var(--k-pres); border: 1px solid var(--k-pres); } .cxf-luck { color: var(--muted); border: 1px dashed var(--border); }
+
+/* ---------- Inflation ---------- */
+#inf-table tr.on, #inf-drivers tr:hover { background: var(--surface-2); }
+#inf-table tr, #inf-drivers tr { cursor: pointer; }
+#inf-scope { flex-wrap: wrap; }
+#inf-table tr.inf-stale { opacity: .55; }

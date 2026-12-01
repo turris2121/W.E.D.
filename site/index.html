@@ -31,6 +31,7 @@
     <button role="tab" id="tab-health" aria-controls="pane-health" data-tab="health" aria-selected="false">Health</button>
     <button role="tab" id="tab-currencies" aria-controls="pane-currencies" data-tab="currencies" aria-selected="false">Exchange rates</button>
     <button role="tab" id="tab-banks" aria-controls="pane-banks" data-tab="banks" aria-selected="false">Central banks</button>
+    <button role="tab" id="tab-inflation" aria-controls="pane-inflation" data-tab="inflation" aria-selected="false">Inflation</button>
     <button role="tab" id="tab-banking" aria-controls="pane-banking" data-tab="banking" aria-selected="false">Private banks</button>
     <button role="tab" id="tab-debt" aria-controls="pane-debt" data-tab="debt" aria-selected="false">Debt &amp; capital flows</button>
     <button role="tab" id="tab-bonds" aria-controls="pane-bonds" data-tab="bonds" aria-selected="false">Bond yields</button>
@@ -1256,6 +1257,32 @@
     </section>
   </div>
 
+  <!-- ===================== Inflation ===================== -->
+  <div class="pane" id="pane-inflation" role="tabpanel" aria-labelledby="tab-inflation" hidden>
+    <section class="kpis" id="inf-kpis" aria-label="Inflation summary"></section>
+    <section class="panel">
+      <div class="panel-head"><h2>Inflation by country</h2>
+        <div class="seg" id="inf-scope" role="group" aria-label="Countries"><button data-infs="top" class="on">25 largest economies</button><button data-infs="all">All ~60 (monthly)</button><button data-infs="annual">All ~185 (annual)</button></div></div>
+      <p class="muted intro" id="inf-note"></p>
+      <div class="table-scroll so-table" id="inf-table"></div>
+    </section>
+    <section class="panel" id="inf-detail" aria-live="polite"></section>
+    <section class="panel">
+      <div class="panel-head"><h2>What drives it</h2><span class="muted">Countries with a current breakdown</span></div>
+      <p class="muted intro">Core inflation leaves out food and energy, whose prices jump with harvests and oil markets; central banks watch it to judge whether inflation is spreading through the economy. Services inflation follows wages closely.</p>
+      <div class="table-scroll so-table" id="inf-drivers"></div>
+    </section>
+    <section class="panel about">
+      <h2>How it is measured, and who measures it</h2>
+      <div class="how-grid">
+        <div><h3>Monthly inflation</h3><p>National statistics offices price a fixed basket of goods and services every month; inflation is the change in its cost over 12 months. The <strong>BIS</strong> collects these consumer price indices for about 60 economies in one comparable series. Euro-area countries use the harmonised index (HICP).</p></div>
+        <div><h3>Core, food, energy</h3><p>From national statistics via the <strong>OECD</strong> prices database, shown only where they are no more than 3 months older than the headline figure. Eurostat and the ECB moved to a new product classification in 2026, and the new breakdown for EU countries is not yet in the free databases, so EU countries show the headline rate only.</p></div>
+        <div><h3>All countries and forecasts</h3><p>The <strong>World Bank</strong> publishes annual inflation for about 185 countries (the 5-year price rise compounds the last five annual rates). Forecasts are the <strong>IMF</strong> World Economic Outlook.</p></div>
+        <div><h3>Targets</h3><p>Most central banks aim for about 2% (some emerging economies 3–5%). Targets come from the <a href="#banks" data-go="banks" data-sub="">Central banks</a> tab and, for other inflation-targeting banks, from their published mandates (point target or the middle of the band).</p></div>
+      </div>
+    </section>
+  </div>
+
   <!-- ===================== Costs of life: insurance, accidents and having a baby ===================== -->
   <div class="pane" id="pane-costs" role="tabpanel" aria-labelledby="tab-costs" hidden>
     <section class="panel">
@@ -1413,6 +1440,7 @@
 <script src="purchasing.js"></script>
 <script src="elecfx.js"></script>
 <script src="bonds.js"></script>
+<script src="inflation.js"></script>
 <script src="connect.js"></script>
 <script src="tabs.js"></script>
 <script src="trade.js"></script>
