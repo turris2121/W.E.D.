@@ -1,0 +1,170 @@
+"use strict";
+/* Elections & currencies tab (Econometric model): does a swing to the other side of politics move the currency,
+   more so after a long streak, and when (before the vote, as a jump on the result, or afterwards)?
+   Data: data/elecfx.json (scripts/elecfx.py). Reuses dbLines() from debt.js and d3. */
+
+const efx = { d: null, win: "pre3", sort: { k: "date", asc: false }, country: "", tl: "USA" };
+const EFX_SHORT = { pre6: "6 months before", pre3: "3 months before", jump1: "Next trading day", jump5: "First week", post3: "3 months after", post6: "6 months after", post12: "12 months after" };
+const EFX_COLORS = { left: "var(--k-leg)", right: "var(--k-pres)", none: "var(--muted)" };
+const efxP = (v, d = 1) => (v == null ? na : `<span class="${v >= 0 ? "pos" : "neg"}">${v > 0 ? "+" : ""}${(+v).toFixed(d)}%</span>`);
+const efxStars = (p) => (p < 0.01 ? "***" : p < 0.05 ? "**" : p < 0.1 ? "*" : "");
+
+async function initElecfx() {
+  try { efx.d = await fetch("data/elecfx.json", { cache: "no-cache" }).then((r) => r.json()); }
+  catch { document.getElementById("pane-elecfx").insertAdjacentHTML("afterbegin", '<div class="panel empty">Election data not available yet.</div>'); return; }
+  const pane = document.getElementById("pane-elecfx");
+  pane.addEventListener("click", (ev) => {
+    const w = ev.target.closest("[data-efw]"), th = ev.target.closest("th[data-k]");
+    if (w) { efx.win = w.dataset.efw; renderEfxCoef(); renderEfxScatter(); return; }
+    if (th && th.closest("#efx-events")) { const k = th.dataset.k; efx.sort = { k, asc: efx.sort.k === k ? !efx.sort.asc : false }; renderEfxEvents(); }
+  });
+  pane.addEventListener("change", (ev) => {
+    if (ev.target.id === "efx-country") { efx.country = ev.target.value; renderEfxEvents(); }
+    if (ev.target.id === "efx-tl") { efx.tl = ev.target.value; setTabSub(efx.tl); renderEfxTimeline(); }
+  });
+  const names = [...new Set(efx.d.events.map((e) => e.iso3))].map((i) => [i, efx.d.events.find((e) => e.iso3 === i).name]).sort((a, b) => a[1].localeCompare(b[1]));
+  document.getElementById("efx-country").innerHTML = '<option value="">All countries</option>' + names.map(([i, n]) => `<option value="${esc(i)}">${esc(n)}</option>`).join("");
+  document.getElementById("efx-tl").innerHTML = Object.keys(efx.d.timelines).map((i) => [i, (names.find((x) => x[0] === i) || [i, i])[1]]).sort((a, b) => a[1].localeCompare(b[1]))
+    .map(([i, n]) => `<option value="${esc(i)}">${esc(n)}</option>`).join("");
+  const show = (sub) => {
+    if (sub && efx.d.timelines[sub]) { efx.tl = sub; efx.country = efx.d.events.some((e) => e.iso3 === sub) ? sub : ""; }
+    document.getElementById("efx-tl").value = efx.tl;
+    document.getElementById("efx-country").value = efx.country;
+    renderEfxAnswers(); renderEfxCoef(); renderEfxScatter(); renderEfxStudy(); renderEfxUpcoming(); renderEfxEvents(); renderEfxTimeline();
+  };
+  if (tabState.active === "elecfx") show(tabState.sub);
+  document.addEventListener("tabshow", (ev) => { if (ev.detail.name === "elecfx") show(ev.detail.sub); });
+  let rz;
+  addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (tabState.active === "elecfx") { renderEfxScatter(); renderEfxStudy(); } }, 150); });
+}
+
+// Plain-language answers to the four questions, written from the estimates (nothing hand-typed)
+function efxCoef(win, term) { return efx.d.models[win]?.coef?.[term]; }
+function efxSay(c, what) {
+  if (!c) return "not enough data";
+  const sig = c.p < 0.05 ? "clear" : c.p < 0.1 ? "weak" : null;
+  return sig ? `${what} ${c.b > 0 ? "+" : ""}${c.b.toFixed(1)}% (${sig} evidence, p = ${c.p.toFixed(2)})` : `${what} ${c.b > 0 ? "+" : ""}${c.b.toFixed(1)}%, which could be chance (p = ${c.p.toFixed(2)})`;
+}
+function renderEfxAnswers() {
+  const d = efx.d, es = d.event_study, cov = d.coverage;
+  const L = "Swing to left", R = "Swing to right", LS = "Swing to left × streak (years)", RS = "Swing to right × streak (years)";
+  const fe = (w, t) => d.models[w]?.robust?.["Country fixed effects"]?.[t];
+  const anyInter = ["pre6", "pre3", "jump1", "jump5", "post3", "post6", "post12"].some((w) => [LS, RS].some((t) => efxCoef(w, t)?.p < 0.05));
+  const jumps = Object.entries(es).filter(([, v]) => v.jump1 != null && v.jump1_n >= 5);
+  const pre = Object.entries(es).filter(([k, v]) => k !== "No swing" && v.first_clear_pre != null);
+  const q = [
+    ["Do investors price a change in before the vote?",
+      `Compared with elections where the same side stays, in the 3 months before a vote that ends in a swing to the right the currency moves ${efxSay(efxCoef("pre3", R), "")}; before a swing to the left, ${efxSay(efxCoef("pre3", L), "")}.
+       Within the same country (fixed effects): right ${efxP(fe("pre3", R)?.b)} (p = ${fe("pre3", R)?.p ?? "—"}).
+       ${pre.length ? `The average path is clearly away from its pre-vote level ${pre.map(([k, v]) => { const lv = v.path.find((p) => p[0] === v.first_clear_pre)?.[1] ?? 0;
+         return `${Math.abs(v.first_clear_pre)} months before for “${k.toLowerCase()}” (the currency was ${Math.abs(lv).toFixed(1)}% ${lv > 0 ? "stronger then, so it weakened going into the vote" : "weaker then, so it rose going into the vote"})`; }).join("; ")}; other groups show no clear move before the vote.` : "No group's average path moves clearly before the vote."}
+       ${(efxCoef("pre3", R)?.b ?? 0) < 0 ? "A currency that weakens before a swing fits voters turning on the government when the economy (and the currency) is doing badly, more than investors betting on the change." : ""}`],
+    ["How big is the jump when the result comes out?",
+      `Next trading day, against the dollar with the dollar's own move removed: ${jumps.map(([k, v]) => `${k.toLowerCase()} ${efxP(v.jump1, 2)} (±${(1.645 * (v.jump1_se || 0)).toFixed(2)}, ${v.jump1_n} elections)`).join("; ")}.
+       In the regression the extra jump after a swing to the right is ${efxSay(efxCoef("jump1", R), "")} and after a swing to the left ${efxSay(efxCoef("jump1", L), "")}. Jumps are measured for ${cov.with_daily_jump} elections with daily rates (ECB data since 1999).`],
+    ["Does a long streak make the swing matter more?",
+      anyInter ? `Yes, in some windows: see the “× streak” rows of the table (each extra year of the previous side's streak changes the move by that many percentage points).`
+        : `Not detectably. In every window the “× streak” terms are small and could be chance: ending a 15-year run moves the currency about as much as ending a 4-year run. With ${cov.long_streak_swings} swings after streaks of 8+ years, a modest effect could still be missed.`],
+    ["What happens over the following year?",
+      `Twelve months after the vote, compared with no swing: after a swing to the left ${efxSay(efxCoef("post12", L), "")}; after a swing to the right ${efxSay(efxCoef("post12", R), "")}.
+       ${d.models.post12?.robust?.["Placebo: same calendar months a year earlier"] ? `Placebo (the same months a year earlier, when nothing happened): left ${efxP(d.models.post12.robust["Placebo: same calendar months a year earlier"][L]?.b)}, right ${efxP(d.models.post12.robust["Placebo: same calendar months a year earlier"][R]?.b)}. A large placebo means part of the “effect” is a trend that was already there.` : ""}`],
+  ];
+  document.getElementById("efx-answers").innerHTML = q.map(([h, t]) => `<div class="efx-q"><h3>${esc(h)}</h3><p>${t.replace(/\s+/g, " ")}</p></div>`).join("");
+  document.getElementById("efx-cov").textContent = `${cov.elections} elections in ${cov.countries} countries since 1994 · ${cov.swings} swings (${cov.long_streak_swings} after a streak of 8+ years) · ${cov.excluded} excluded (shared euro, pegged currency or inflation above 40%) · coding agrees with ParlGov's expert scores in ${d.parlgov_check.agree_pct}% of ${d.parlgov_check.checks} checks`;
+}
+
+function renderEfxCoef() {
+  document.querySelectorAll("#efx-win button").forEach((b) => b.classList.toggle("on", b.dataset.efw === efx.win));
+  const M = efx.d.models, wins = Object.keys(EFX_SHORT).filter((w) => M[w]);
+  const rows = [...efx.d.terms, "Trend in the 3 months before"];
+  document.getElementById("efx-coef").innerHTML = `<table class="efx-ct"><thead><tr><th>Effect on the currency (%)</th>${wins.map((w) => `<th class="num${w === efx.win ? " sorted" : ""}">${esc(EFX_SHORT[w])}</th>`).join("")}</tr></thead><tbody>
+    ${rows.map((t) => `<tr><td>${esc(t)}</td>${wins.map((w) => { const c = M[w].coef[t]; return `<td class="num${w === efx.win ? " on" : ""}" title="${c ? `standard error ${c.se}; 90% range ${c.lo90} to ${c.hi90}; p = ${c.p}` : ""}">${c ? `${c.b > 0 ? "+" : ""}${c.b.toFixed(2)}<sup>${efxStars(c.p)}</sup><br><span class="muted">(${c.se.toFixed(2)})</span>` : ""}</td>`; }).join("")}</tr>`).join("")}
+    <tr class="efx-meta"><td>Elections · R²</td>${wins.map((w) => `<td class="num">${M[w].n} · ${M[w].r2}</td>`).join("")}</tr></tbody></table>`;
+  const m = M[efx.win];
+  document.getElementById("efx-rob").innerHTML = m ? `<h3>Robustness: ${esc(m.label.toLowerCase())}</h3><div class="table-scroll"><table class="efx-ct"><thead><tr><th>Check</th><th class="num">Swing to left</th><th class="num">Swing to right</th></tr></thead><tbody>
+    <tr><td>Main model <span class="muted">${esc(m.se_kind)}</span></td><td class="num">${efxCell(m.coef["Swing to left"])}</td><td class="num">${efxCell(m.coef["Swing to right"])}</td></tr>
+    ${Object.entries(m.robust).map(([k, v]) => k === "Continuous left-right shift" ? `<tr><td>${esc(k)} <span class="muted">per point toward the right, and × streak</span></td><td class="num">${efxCell(v["Shift to the right (score points)"])}</td><td class="num">${efxCell(v["Shift × streak"])}</td></tr>`
+      : `<tr><td>${esc(k)}</td><td class="num">${efxCell(v["Swing to left"])}</td><td class="num">${efxCell(v["Swing to right"])}</td></tr>`).join("")}</tbody></table></div>` : "";
+}
+const efxCell = (c) => (c ? `${c.b > 0 ? "+" : ""}${c.b.toFixed(2)}<sup>${efxStars(c.p)}</sup> <span class="muted">p ${c.p.toFixed(2)}</span>` : na);
+
+function efxVal(e, w) {
+  if (w === "jump1" || w === "jump5") return e[w];
+  const k = { pre6: -6, pre3: -3, post3: 3, post6: 6, post12: 12 }[w];
+  const v = e.path?.[k];
+  return v == null ? null : k < 0 ? -v : v;
+}
+
+function renderEfxScatter() {
+  const box = document.getElementById("efx-scatter");
+  const w = efx.win, m = efx.d.models[w];
+  const pts = efx.d.events.filter((e) => !e.excluded.length).map((e) => ({ e, x: e.streak, y: efxVal(e, w), g: e.direction || "none" })).filter((p) => p.y != null);
+  document.getElementById("efx-sc-title").textContent = `${EFX_SHORT[w]}: currency move by length of the previous side's streak`;
+  if (!box.clientWidth || !pts.length) return;
+  const W = box.clientWidth, H = Math.min(420, Math.max(280, W * 0.5)), mg = { t: 12, r: 14, b: 38, l: 50 };
+  const lim = d3.quantile(pts.map((p) => Math.abs(p.y)).sort(d3.ascending), 0.97) || 10;
+  const x = d3.scaleLinear().domain([0, 20]).range([mg.l, W - mg.r]);
+  const y = d3.scaleLinear().domain([-lim * 1.1, lim * 1.1]).nice().range([H - mg.b, mg.t]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("role", "img").attr("aria-label", "Currency move against streak length");
+  svg.append("g").attr("class", "grid").selectAll("line").data(y.ticks(6)).join("line").attr("x1", mg.l).attr("x2", W - mg.r).attr("y1", y).attr("y2", y);
+  svg.append("g").attr("class", "yax").selectAll("text").data(y.ticks(6)).join("text").attr("x", mg.l - 6).attr("y", (v) => y(v) + 4).attr("text-anchor", "end").text((v) => v + "%");
+  svg.append("g").attr("class", "xax").selectAll("text").data(x.ticks(10)).join("text").attr("x", x).attr("y", H - mg.b + 15).attr("text-anchor", "middle").text((v) => v);
+  svg.append("text").attr("class", "cxe-axl").attr("x", (mg.l + W - mg.r) / 2).attr("y", H - 5).attr("text-anchor", "middle").text("Years the outgoing side had governed (capped at 20)");
+  svg.append("line").attr("class", "ref").attr("x1", mg.l).attr("x2", W - mg.r).attr("y1", y(0)).attr("y2", y(0));
+  if (m) { // fitted lines from the regression (other controls at zero)
+    const b = (t) => m.coef[t]?.b || 0;
+    const lines = [["left", (s) => b("Constant") + b("Swing to left") + b("Swing to left × streak (years)") * s],
+                   ["right", (s) => b("Constant") + b("Swing to right") + b("Swing to right × streak (years)") * s],
+                   ["none", (s) => b("Constant") + b("Streak (no swing)") * s]];
+    for (const [g, f] of lines) svg.append("line").attr("class", "efx-fit").attr("stroke", EFX_COLORS[g]).attr("x1", x(0)).attr("x2", x(20)).attr("y1", y(Math.max(-lim * 1.1, Math.min(lim * 1.1, f(0))))).attr("y2", y(Math.max(-lim * 1.1, Math.min(lim * 1.1, f(20)))));
+  }
+  for (const p of pts.sort((a, b) => (a.g === "none") - (b.g === "none")).reverse()) {
+    const c = svg.append("circle").attr("cx", x(p.x)).attr("cy", y(Math.max(-lim * 1.1, Math.min(lim * 1.1, p.y)))).attr("r", p.g === "none" ? 3 : 4.5)
+      .attr("fill", EFX_COLORS[p.g]).attr("class", "efx-dot" + (p.g === "none" ? " none" : "")).attr("data-iso", p.e.iso3);
+    c.append("title").text(`${p.e.name}, ${p.e.date}\n${p.e.before.holder} (${p.e.before.side}) → ${p.e.after.holder} (${p.e.after.side})\nStreak ${p.e.streak} years · move ${p.y > 0 ? "+" : ""}${p.y.toFixed(2)}%`);
+  }
+  box.replaceChildren(svg.node());
+}
+
+function renderEfxStudy() {
+  const es = efx.d.event_study, col = ["var(--k-pres)", "#6b9be6", "var(--k-leg)", "#f0a37f", "var(--muted)"];
+  const series = Object.entries(es).filter(([, v]) => v.path.length).map(([k, v], i) => ({ name: `${k} (${v.n})`, color: col[i], pts: v.path.map((p) => [p[0], p[1], `month ${p[0]}`]) }));
+  document.getElementById("efx-es-legend").innerHTML = series.map((s) => `<span><span class="sw" style="background:${s.color}"></span>${esc(s.name)}</span>`).join("");
+  if (typeof dbLines === "function") dbLines(document.getElementById("efx-study"), series, { yFmt: (v) => v.toFixed(1) + "%", refs: [[0, ""]] });
+}
+
+function renderEfxUpcoming() {
+  const U = efx.d.upcoming;
+  document.getElementById("efx-up").innerHTML = U.length ? `<table><thead><tr><th>Country</th><th>Election</th><th>Governing now</th><th class="num">Streak at the vote</th>
+      <th class="num">Next day if it swings to the ${"other side"}</th><th class="num">3 months after, if it swings</th><th class="num">… if it does not</th></tr></thead><tbody>
+    ${U.map((u) => { const m = u.model || {}; const r = (x) => (x ? `${efxP(x[0], 2)} <span class="muted">(${x[1]} to ${x[2]})</span>` : na);
+      return `<tr><td><span class="flag">${esc(u.flag || "")}</span>${esc(u.name)}</td><td>${esc(u.election || "")} <span class="muted">${esc(u.date)}</span></td>
+        <td>${esc(u.holder || "")} <span class="efx-side ${u.side}">${esc(u.side)}</span></td><td class="num">${u.streak_at_vote} yrs</td>
+        <td class="num">${r(m.jump1?.swing)}</td><td class="num">${r(m.post3?.swing)}</td><td class="num">${r(m.post3?.no_swing)}</td></tr>`; }).join("")}</tbody></table>
+    <p class="caption">Model averages across past elections with a 90% range, not forecasts for these countries; a swing means the ${"other side"} (${"left ↔ right"}) takes over.</p>`
+    : '<p class="muted">No upcoming elections in the covered countries in the next 18 months.</p>';
+}
+
+function renderEfxEvents() {
+  const cols = [["date", "Date"], ["name", "Country"], ["streak", "Streak (yrs)"], ["pre3", "3 months before"], ["jump1", "Next day"], ["post3", "3 months after"], ["post12", "12 months after"]];
+  const val = (e, k) => (k === "date" ? e.date : k === "name" ? e.name : k === "streak" ? e.streak : efxVal(e, k));
+  const rows = efx.d.events.filter((e) => !efx.country || e.iso3 === efx.country).sort((a, b) => {
+    const va = val(a, efx.sort.k), vb = val(b, efx.sort.k);
+    if (va == null) return 1;
+    if (vb == null) return -1;
+    return (efx.sort.asc ? 1 : -1) * (typeof va === "string" ? va.localeCompare(vb) : va - vb);
+  });
+  const side = (s) => `<span class="efx-side ${s || "none"}">${esc(s || "—")}</span>`;
+  document.getElementById("efx-events").innerHTML = `<table><thead><tr>${cols.map(([k, l]) => `<th data-k="${k}" class="${k === "date" || k === "name" ? "" : "num"}${efx.sort.k === k ? " sorted" + (efx.sort.asc ? " asc" : "") : ""}">${esc(l)}</th>`).join("")}<th>Before → after</th></tr></thead><tbody>
+    ${rows.map((e) => `<tr class="${e.excluded.length ? "efx-x" : ""}"><td>${esc(e.date)}</td><td><span class="flag">${esc(e.flag || "")}</span>${esc(e.name)}</td><td class="num">${e.streak}</td>
+      ${["pre3", "jump1", "post3", "post12"].map((k) => `<td class="num">${efxP(efxVal(e, k), k === "jump1" ? 2 : 1)}</td>`).join("")}
+      <td>${esc(e.before.holder)} ${side(e.before.side)} → ${esc(e.after.holder)} ${side(e.after.side)}${e.swing ? ` <strong>swing ${esc(e.direction)}</strong>` : ""}${e.excluded.length ? ` <span class="muted">excluded: ${esc(e.excluded.join(", "))}</span>` : ""}</td></tr>`).join("")}</tbody></table>`;
+}
+
+function renderEfxTimeline() {
+  const t = efx.d.timelines[efx.tl], el = document.getElementById("efx-timeline");
+  if (!t || !el) return;
+  el.innerHTML = `<p class="muted">Dividing line for this country: score ${t.mid} (its time-weighted average since 1990); within 0.5 of it counts as centre. 0 = far left, 10 = far right.</p>
+    <div class="efx-tl">${t.terms.filter((x) => (x.end || "9999") >= "1990").map((x) => `<div class="efx-term ${x.side || "none"}"><span>${esc(x.start.slice(0, 4))}–${esc(x.end ? x.end.slice(0, 4) : "now")}</span>
+      <strong>${esc(x.holder || "")}</strong><span class="muted">${esc(x.party || "no party")} · ${x.score ?? "unscored"}${x.how === "correction" ? " (corrected)" : ""}</span></div>`).join("")}</div>`;
+}

@@ -1,0 +1,76 @@
+{
+  "_about": "Corrections for the Elections & currencies coding (scripts/elecfx.py), used only where Wikidata has no usable party position or a clear error. Score 0 = far left, 10 = far right. Each entry cites its source.",
+  "holder_party": {
+    "Q187413": {
+      "name": "Álvaro Uribe",
+      "label": "Colombia First / Democratic Centre",
+      "score": 8.0,
+      "source": "Wikipedia, Democratic Centre (Colombia): political position right-wing"
+    },
+    "Q57311": {
+      "name": "Juan Manuel Santos",
+      "label": "Social Party of National Unity (Partido de la U)",
+      "score": 6.5,
+      "source": "Wikipedia, Social Party of National Unity: political position centre-right"
+    },
+    "Q137204778": {
+      "name": "Abelardo de la Espriella",
+      "label": "Defenders of the Homeland (independent)",
+      "score": 8.0,
+      "source": "Wikipedia, Abelardo de la Espriella: right-wing candidate"
+    },
+    "Q5937916": {
+      "name": "José Antonio Kast",
+      "label": "Republican Party (Chile)",
+      "score": 8.75,
+      "source": "Wikipedia, Republican Party (Chile): political position right-wing to far-right"
+    },
+    "Q2642828": {
+      "name": "Alberto Fernández",
+      "label": "Frente de Todos",
+      "score": 3.5,
+      "source": "Wikipedia, Frente de Todos: political position centre-left"
+    },
+    "Q76179": {
+      "name": "Megawati Soekarnoputri",
+      "label": "Indonesian Democratic Party of Struggle (PDI-P)",
+      "score": 3.5,
+      "source": "Wikipedia, Indonesian Democratic Party of Struggle: political position centre-left"
+    },
+    "Q107054330": {
+      "drop": true,
+      "source": "Not a US president (data error in Wikidata)"
+    },
+    "Q131426522": {
+      "drop": true,
+      "source": "Not a UK prime minister (data error in Wikidata)"
+    }
+  },
+  "party_scores": {
+    "Q23731823": {
+      "score": 5.75,
+      "label": "Renaissance (France)",
+      "source": "Wikipedia, Renaissance (French political party): political position centre to centre-right"
+    }
+  },
+  "missing_elections": [
+    {
+      "iso3": "IND",
+      "date": "2004-05-13",
+      "label": "2004 Indian general election",
+      "source": "Wikipedia, 2004 Indian general election (results declared 13 May 2004)"
+    }
+  ],
+  "result_dates": {
+    "_about": "Multi-phase elections: Wikidata gives the first polling day; the currency reacts to the count. Source: Wikipedia article of each election (results / counting day).",
+    "IND": {
+      "1996-04-27": "1996-05-10",
+      "1998-02-16": "1998-03-02",
+      "1999-10-03": "1999-10-06",
+      "2009-04-16": "2009-05-16",
+      "2014-05-12": "2014-05-16",
+      "2019-05-19": "2019-05-23",
+      "2024-04-19": "2024-06-04"
+    }
+  }
+}

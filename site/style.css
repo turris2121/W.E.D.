@@ -896,3 +896,27 @@ a.pick { text-decoration: none; }
 .pp-db-a, .pp-db-b { position: absolute; top: 2px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; }
 .pp-db-a { background: var(--muted); } .pp-db-b { background: var(--k-pres); }
 @media (max-width: 560px) { .pp-bars .bar-row { grid-template-columns: 80px minmax(40px, 1fr) 52px; } .pp-bars .bv { display: none; } .pp-db-row { grid-template-columns: 100px minmax(80px, 1fr) 40px; } }
+
+/* ---------- Elections & currencies ---------- */
+.efx-answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px 22px; }
+.efx-q h3 { margin: 0 0 4px; font-size: 15px; }
+.efx-q p { margin: 0; font-size: 13px; color: var(--text-2); line-height: 1.55; }
+.efx-ct { font-size: 13px; }
+.efx-ct td.on, .efx-ct th.sorted { background: var(--surface-2); }
+.efx-ct sup { color: var(--accent); font-weight: 700; }
+.efx-ct .efx-meta td { color: var(--muted); font-size: 12px; }
+#efx-win { flex-wrap: wrap; }
+#efx-scatter svg { width: 100%; height: auto; display: block; }
+.efx-dot { opacity: .85; cursor: pointer; stroke: var(--bg); stroke-width: 1; }
+.efx-dot.none { opacity: .35; }
+.efx-dot:hover { opacity: 1; stroke: var(--text); }
+.efx-fit { stroke-width: 2; stroke-dasharray: 6 4; }
+.efx-side { display: inline-block; font-size: 11px; padding: 0 5px; border-radius: 4px; border: 1px solid var(--border); color: var(--muted); }
+.efx-side.left { color: var(--k-leg); border-color: var(--k-leg); } .efx-side.right { color: var(--k-pres); border-color: var(--k-pres); }
+#efx-events tr.efx-x { opacity: .55; }
+#efx-events td { font-size: 13px; }
+.efx-tl { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
+.efx-term { display: grid; gap: 1px; padding: 6px 8px; border-left: 4px solid var(--border); background: var(--bg); border-radius: 4px; font-size: 13px; }
+.efx-term.left { border-left-color: var(--k-leg); } .efx-term.right { border-left-color: var(--k-pres); } .efx-term.centre { border-left-color: var(--muted); }
+.efx-term span:first-child { font-size: 11px; color: var(--muted); }
+#efx-country, #efx-tl { font: inherit; font-size: 13px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; }

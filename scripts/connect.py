@@ -78,6 +78,7 @@ IND = {
     "suicide": ("Suicide rate", "per 100,000", "unhappiness", "society", "lower", "WHO", 1, False),
     "homicide": ("Homicide rate", "per 100,000", "unhappiness", "society", "lower", "UNODC", 1, True),
     # Econometric model
+    "fx_after_vote": ("Currency 3 months after the last election", "%", "elecfx", "model", None, "BIS / W.E.D. model", 1, False),
     "growth_fc": ("Growth forecast, next 4 quarters", "% annualised", "forecast", "model", "higher", "W.E.D. model", 1, False),
     "rec_prob": ("Recession probability, next year", "%", "recession", "model", "lower", "W.E.D. model", 0, False),
 }
@@ -290,6 +291,16 @@ def build_indicators() -> dict:
             add("gini_cut", iso, (c.get("redistribution") or {}).get("gini_cut"), (c.get("redistribution") or {}).get("year"))
             link(iso, "purchasing")
 
+    def elecfx_(d):
+        last = {}
+        for e in d.get("events", []):
+            if not e.get("excluded") and (e.get("path") or {}).get("3") is not None:
+                last[e["iso3"]] = e
+        for iso, e in last.items():
+            add("fx_after_vote", iso, e["path"]["3"], e["date"])
+        for iso in d.get("timelines", {}):
+            link(iso, "elecfx")
+
     def model(d):
         for c in d["countries"]:
             iso = c["iso3"]
@@ -313,7 +324,7 @@ def build_indicators() -> dict:
                      ("trade", trade), ("currencies", currencies), ("banking", banking), ("power", power), ("grid", grid),
                      ("internet", internet), ("production", production), ("stocks", stocks), ("materials", materials),
                      ("supply", supply), ("labour", labour), ("food", food), ("health", health), ("housing", housing),
-                     ("society", society), ("purchasing", purchasing), ("model", model), ("earnings", earnings)):
+                     ("society", society), ("purchasing", purchasing), ("elecfx", elecfx_), ("model", model), ("earnings", earnings)):
         safe(name, fn)
 
     inds = [{"id": k, "label": v[0], "unit": v[1], "tab": v[2], "bundle": v[3], "better": v[4], "source": v[5],

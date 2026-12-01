@@ -56,6 +56,7 @@
     <button role="tab" id="tab-scenario" aria-controls="pane-scenario" data-tab="scenario" aria-selected="false">Scenarios</button>
     <button role="tab" id="tab-modeldata" aria-controls="pane-modeldata" data-tab="modeldata" aria-selected="false">Data &amp; track record</button>
     <button role="tab" id="tab-connections" aria-controls="pane-connections" data-tab="connections" aria-selected="false">Connections</button>
+    <button role="tab" id="tab-elecfx" aria-controls="pane-elecfx" data-tab="elecfx" aria-selected="false">Elections &amp; currencies</button>
   </nav>
 
   <!-- ===================== Elections ===================== -->
@@ -1136,6 +1137,54 @@
     </section>
   </div>
 
+  <!-- ===================== Elections & currencies ===================== -->
+  <div class="pane" id="pane-elecfx" role="tabpanel" aria-labelledby="tab-elecfx" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>Do elections move the currency?</h2><span class="muted" id="efx-cov"></span></div>
+      <p class="muted intro">When one side of politics hands power to the other, does the currency react, more so after a long streak, and when: before the vote, as a jump on the result, or in the months after? Answers below are written from the regression estimates.</p>
+      <div class="efx-answers" id="efx-answers"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>The regression</h2>
+        <div class="seg" id="efx-win" role="group" aria-label="Window"><button data-efw="pre6">6 m before</button><button data-efw="pre3" class="on">3 m before</button><button data-efw="jump1">Next day</button><button data-efw="jump5">First week</button><button data-efw="post3">3 m after</button><button data-efw="post6">6 m after</button><button data-efw="post12">12 m after</button></div></div>
+      <p class="muted intro">Each column is one regression: change in the currency (%, + = stronger) over that window, explained by whether the vote ended in a swing to the left or right, how many years the outgoing side had governed, and their interaction. Effects are relative to elections where the same side stayed in power. Standard errors in brackets; * p &lt; 0.1, ** p &lt; 0.05, *** p &lt; 0.01.</p>
+      <div class="table-scroll" id="efx-coef"></div>
+      <div id="efx-rob" style="margin-top:14px"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2 id="efx-sc-title">Currency move by streak length</h2>
+        <div class="legend"><span><span class="sw" style="background:var(--k-leg)"></span>Swing to left</span><span><span class="sw" style="background:var(--k-pres)"></span>Swing to right</span><span><span class="sw" style="background:var(--muted)"></span>Same side stays</span></div></div>
+      <div class="chart" id="efx-scatter"></div>
+      <p class="caption">Each dot is one election; lines are the regression's fitted values. Pick another window above. Click a dot for that country's 360° view.</p>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>The average path around the vote</h2><div class="legend" id="efx-es-legend"></div></div>
+      <div class="chart" id="efx-study"></div>
+      <p class="caption">Trade-weighted currency, % change from the month before the election (−1) to 12 months before and after. Rising before 0 = priced in ahead of the vote.</p>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Upcoming elections</h2><span class="muted">Next 3 years · countries with their own floating currency</span></div>
+      <div class="table-scroll so-table" id="efx-up"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Every election in the sample</h2><select id="efx-country" aria-label="Country"></select></div>
+      <div class="table-scroll so-table" id="efx-events"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>How each country is coded</h2><select id="efx-tl" aria-label="Country"></select></div>
+      <div id="efx-timeline"></div>
+    </section>
+    <section class="panel about">
+      <h2>How it is measured, and who measures it</h2>
+      <div class="how-grid">
+        <div><h3>Who governs and which side</h3><p><strong>Wikidata</strong> lists who held the office that runs the government (the president in presidential systems and France, the prime minister elsewhere), their party at the time and the party's political position. Positions are turned into a 0–10 score; each country's dividing line is its own average since 1990, so US Democrats count as the left side even though they are centrist by European standards. A few gaps are filled in <code>scripts/elecfx_overrides.json</code>, each with a source. Checked against <strong>ParlGov</strong>'s expert party scores.</p></div>
+        <div><h3>Currency</h3><p><strong>BIS</strong> monthly nominal effective exchange rates (against about 60 trading partners), so a dollar rally does not count as an election effect. The result-day jump uses <strong>ECB</strong> daily reference rates against the dollar, minus the dollar's own move (Federal Reserve broad index); for the United States, the broad dollar index itself.</p></div>
+        <div><h3>The regression</h3><p>Ordinary least squares with standard errors clustered by country. Post-election windows control for the trend in the 3 months before. Checks: country fixed effects, dropping extreme moves, a continuous left-right shift, and a placebo on the same months a year earlier, when no election happened.</p></div>
+        <div><h3>Limits</h3><p>Correlation is not causation, and causation can run backwards: a currency crisis can cause the swing. Euro members after joining, pegged currencies and months with inflation above 40% are excluded. Mexico in 2000 (PRI, a centrist party, losing after 71 years) is coded centre → right, not a left↔right swing. Not investment advice.</p></div>
+      </div>
+    </section>
+  </div>
+
   <!-- ===================== Costs of life: insurance, accidents and having a baby ===================== -->
   <div class="pane" id="pane-costs" role="tabpanel" aria-labelledby="tab-costs" hidden>
     <section class="panel">
@@ -1291,6 +1340,7 @@
 <script src="commodities.js"></script>
 <script src="currencies.js"></script>
 <script src="purchasing.js"></script>
+<script src="elecfx.js"></script>
 <script src="connect.js"></script>
 <script src="tabs.js"></script>
 <script src="trade.js"></script>
