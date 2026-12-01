@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-01T20:09:16+00:00",
+  "generated_at": "2026-12-01T20:50:14+00:00",
   "count": 197,
   "sources": {
     "countries": {
@@ -14,7 +14,7 @@
     },
     "fx": {
       "url": "https://www.exchangerate-api.com (open.er-api.com)",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-01T20:09:16+00:00"
     },
     "politics": {
@@ -139,17 +139,17 @@
     },
     "stocks": {
       "url": "https://fred.stlouisfed.org + https://data-explorer.oecd.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-01T20:09:16+00:00"
     },
     "commodities": {
       "url": "https://www.worldbank.org/en/research/commodity-markets + https://fred.stlouisfed.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-01T20:09:16+00:00"
     },
     "currencies": {
       "url": "https://www.ecb.europa.eu/stats/eurofxref + https://data.bis.org + https://fred.stlouisfed.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-01T20:09:16+00:00"
     },
     "purchasing": {
