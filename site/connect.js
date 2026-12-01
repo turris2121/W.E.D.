@@ -46,6 +46,7 @@ const cxLink = (tab, sub, label, cls = "") => `<a class="cx-chip${cls}" href="#$
 
 function cxFmt(ind, v) {
   if (v == null) return na;
+  if (ind.kind === "cat") return esc(ind.cats?.[String(Math.round(v))] ?? String(v));
   const d = ind.decimals ?? 1;
   const n = Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("en") : (+v).toFixed(d);
   if (ind.unit === "US$" || ind.unit === "US$ per person") return "$" + n + (ind.unit === "US$" ? "" : ' <span class="muted">per person</span>');
@@ -58,7 +59,7 @@ function cxFmt(ind, v) {
 // and enough of them have data; otherwise every country with data). score 0–100: 100 = best (or highest if no "better").
 function cxRank(id, iso) {
   const V = cx.ind.values, ind = cx.byId[id], me = V[iso]?.[id];
-  if (!me) return null;
+  if (!me || ind.kind === "cat") return null;
   const top = (c) => (cxCountry(c)?.economy?.gdp_rank || 999) <= 25;
   let peers = Object.keys(V).filter((c) => V[c][id]);
   const big = peers.filter(top);
@@ -292,16 +293,21 @@ function cxSignalsFor(iso) {
 }
 
 // ---------- Connections explorer (tab "connections") ----------
-const cxe = { x: "gdp_pc", y: "happiness", income: false };
+const cxe = { x: "gdp_pc", y: "happiness", income: false, fit: "best" };
 const CX_PRESETS = [
-  ["internet_users", "gdp_pc", "Internet use vs income"], ["tax_total", "happiness", "Tax burden vs happiness"], ["debt", "y10", "Debt vs bond yields"],
-  ["corruption", "distrust", "Corruption vs distrust"], ["clean_share", "carbon_int", "Clean power vs carbon intensity"],
-  ["rate_chg_12m", "house_yoy", "Rate rises vs house prices"], ["health_spend", "life_exp", "Health spending vs life expectancy"],
-  ["inflation", "fx_y1", "Inflation vs currency moves"],
+  ["internet_users", "gdp_pc", "Internet use vs income"], ["gdp_pc", "life_exp", "Income vs life expectancy (curved)"], ["tax_total", "happiness", "Tax burden vs happiness"],
+  ["debt", "y10", "Debt vs bond yields"], ["corruption", "distrust", "Corruption vs distrust"], ["clean_share", "carbon_int", "Clean power vs carbon intensity"],
+  ["rate_chg_12m", "house_yoy", "Rate rises vs house prices"], ["health_spend", "life_exp", "Health spending vs life expectancy"], ["inflation", "fx_y1", "Inflation vs currency moves"],
+  ["gov_right", "fx_y1", "Government's side vs currency"], ["gov_right", "tax_total", "Government's side vs tax burden"], ["swings_30y", "distrust", "Swings vs distrust"],
+  ["streak_now", "corruption", "Years in power vs corruption"], ["swings_30y", "y10", "Swings vs bond yields"], ["gov_score", "gini_cut", "Left-right score vs redistribution"],
+  ["swing_last", "unemployment", "Last vote swung vs unemployment"],
 ];
 
+// ---------- statistics (plain JS so they can be tested outside the browser) ----------
+const cxMean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+const cxVar = (a) => { const m = cxMean(a); return a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - 1); };
 function cxPearson(a, b) {
-  const n = a.length, ma = d3.mean(a), mb = d3.mean(b);
+  const n = a.length, ma = cxMean(a), mb = cxMean(b);
   let sab = 0, saa = 0, sbb = 0;
   for (let i = 0; i < n; i++) { const da = a[i] - ma, db = b[i] - mb; sab += da * db; saa += da * da; sbb += db * db; }
   return saa && sbb ? sab / Math.sqrt(saa * sbb) : NaN;
@@ -321,6 +327,152 @@ function cxPartial(x, y, z) { // correlation of x and y holding z fixed
   const d = Math.sqrt((1 - rxz * rxz) * (1 - ryz * ryz));
   return d ? (rxy - rxz * ryz) / d : NaN;
 }
+function cxKendall(x, y) { // tau-b and a normal-approximation p-value
+  const n = x.length;
+  let c = 0, d = 0, tx = 0, ty = 0;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    const a = Math.sign(x[i] - x[j]), b = Math.sign(y[i] - y[j]);
+    if (a && b) { if (a === b) c++; else d++; } else if (!a && b) tx++; else if (a && !b) ty++;
+  }
+  const tau = (c - d) / Math.sqrt((c + d + tx) * (c + d + ty));
+  const z = (3 * tau * Math.sqrt(n * (n - 1))) / Math.sqrt(2 * (2 * n + 5));
+  return { tau, p: cxNormP(z) };
+}
+function cxDcorRaw(x, y) {
+  const n = x.length, A = [], B = [];
+  const dbl = (v) => { const D = v.map((a) => v.map((b) => Math.abs(a - b))); const rm = D.map(cxMean), gm = cxMean(rm); return D.map((row, i) => row.map((d, j) => d - rm[i] - rm[j] + gm)); };
+  const a = dbl(x), b = dbl(y);
+  let ab = 0, aa = 0, bb = 0;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { ab += a[i][j] * b[i][j]; aa += a[i][j] ** 2; bb += b[i][j] ** 2; }
+  return aa && bb ? Math.sqrt(Math.max(0, ab) / Math.sqrt(aa * bb)) : 0;
+}
+function cxDcor(x, y, perms = 200) { // distance correlation + permutation p-value (fixed seed, so it is reproducible)
+  const d = cxDcorRaw(x, y);
+  let s = 12345, ge = 0;
+  const rnd = () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
+  const yy = y.slice();
+  for (let k = 0; k < perms; k++) {
+    for (let i = yy.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [yy[i], yy[j]] = [yy[j], yy[i]]; }
+    if (cxDcorRaw(x, yy) >= d) ge++;
+  }
+  return { d, p: (ge + 1) / (perms + 1) };
+}
+function cxSolve(A, b) { // small linear system by Gaussian elimination
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let piv = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
+    [M[c], M[piv]] = [M[piv], M[c]];
+    if (Math.abs(M[c][c]) < 1e-12) return null;
+    for (let r = 0; r < n; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; }
+  }
+  return M.map((r, i) => r[n] / r[i]);
+}
+function cxLS(X, y) { // least squares: coefficients and residual sum of squares
+  const k = X[0].length, XtX = Array.from({ length: k }, () => new Array(k).fill(0)), Xty = new Array(k).fill(0);
+  X.forEach((row, i) => { for (let a = 0; a < k; a++) { Xty[a] += row[a] * y[i]; for (let b = 0; b < k; b++) XtX[a][b] += row[a] * row[b]; } });
+  const b = cxSolve(XtX, Xty);
+  return b ? { b, XtX } : null;
+}
+function cxFits(x, y) { // five curve shapes, scored on the original y scale (R², AIC)
+  const n = x.length, my = cxMean(y), tss = y.reduce((s, v) => s + (v - my) ** 2, 0);
+  const posX = x.every((v) => v > 0), posY = y.every((v) => v > 0);
+  const shapes = [
+    ["linear", "Straight line", "y = a + b·x", 2, (v) => [1, v], (v) => v, (v) => v, true],
+    ["log", "Logarithmic", "y = a + b·ln x", 2, (v) => [1, Math.log(v)], (v) => v, (v) => v, posX],
+    ["exp", "Exponential", "ln y = a + b·x", 2, (v) => [1, v], Math.log, Math.exp, posY],
+    ["power", "Power", "ln y = a + b·ln x", 2, (v) => [1, Math.log(v)], Math.log, Math.exp, posX && posY],
+    ["quad", "Quadratic (curve with one bend)", "y = a + b·x + c·x²", 3, (v) => [1, v, v * v], (v) => v, (v) => v, true],
+  ];
+  const out = [];
+  for (const [id, name, formula, k, row, fy, inv, ok] of shapes) {
+    if (!ok) continue;
+    const ls = cxLS(x.map(row), y.map(fy));
+    if (!ls) continue;
+    const pred = (v) => inv(row(v).reduce((s, xx, i) => s + xx * ls.b[i], 0));
+    const rss = x.reduce((s, v, i) => s + (y[i] - pred(v)) ** 2, 0);
+    out.push({ id, name, formula, b: ls.b, r2: 1 - rss / tss, aic: n * Math.log(rss / n) + 2 * (k + 1), pred });
+  }
+  const best = Math.min(...out.map((f) => f.aic));
+  out.forEach((f) => (f.daic = f.aic - best));
+  return out.sort((a, b) => a.aic - b.aic);
+}
+function cxLoess(x, y, frac = 0.6, steps = 40) { // local straight lines with tricube weights
+  const n = x.length, h = Math.max(3, Math.ceil(frac * n)), lo = Math.min(...x), hi = Math.max(...x), out = [];
+  for (let s = 0; s <= steps; s++) {
+    const x0 = lo + ((hi - lo) * s) / steps;
+    const dist = x.map((v) => Math.abs(v - x0)), md = dist.slice().sort((a, b) => a - b)[h - 1] || 1;
+    let sw = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (let i = 0; i < n; i++) {
+      const u = dist[i] / md, w = u < 1 ? (1 - u ** 3) ** 3 : 0;
+      sw += w; sx += w * x[i]; sy += w * y[i]; sxx += w * x[i] * x[i]; sxy += w * x[i] * y[i];
+    }
+    const den = sw * sxx - sx * sx;
+    const b = Math.abs(den) > 1e-12 ? (sw * sxy - sx * sy) / den : 0, a = (sy - b * sx) / (sw || 1);
+    if (sw > 0) out.push([x0, a + b * x0]);
+  }
+  return out;
+}
+// p-values: Student t via the regularised incomplete beta function; normal for large samples
+function cxBetacf(a, b, x) {
+  let qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - (qab * x) / qap;
+  d = 1 / (Math.abs(d) < 1e-30 ? 1e-30 : d);
+  let h = d;
+  for (let m = 1; m <= 200; m++) {
+    const m2 = 2 * m;
+    let aa = (m * (b - m) * x) / ((qam + m2) * (a + m2));
+    d = 1 + aa * d; d = 1 / (Math.abs(d) < 1e-30 ? 1e-30 : d); c = 1 + aa / c; c = Math.abs(c) < 1e-30 ? 1e-30 : c; h *= d * c;
+    aa = (-(a + m) * (qab + m) * x) / ((a + m2) * (qap + m2));
+    d = 1 + aa * d; d = 1 / (Math.abs(d) < 1e-30 ? 1e-30 : d); c = 1 + aa / c; c = Math.abs(c) < 1e-30 ? 1e-30 : c;
+    const del = d * c; h *= del;
+    if (Math.abs(del - 1) < 3e-10) break;
+  }
+  return h;
+}
+function cxLgamma(z) {
+  const g = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+  let x = z, y = z, t = x + 5.5; t -= (x + 0.5) * Math.log(t);
+  let s = 1.000000000190015;
+  for (const c of g) s += c / ++y;
+  return -t + Math.log((2.5066282746310005 * s) / x);
+}
+function cxIbeta(a, b, x) {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  const bt = Math.exp(cxLgamma(a + b) - cxLgamma(a) - cxLgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+  return x < (a + 1) / (a + b + 2) ? (bt * cxBetacf(a, b, x)) / a : 1 - (bt * cxBetacf(b, a, 1 - x)) / b;
+}
+const cxTP = (t, df) => (isFinite(t) && df > 0 ? cxIbeta(df / 2, 0.5, df / (df + t * t)) : NaN); // two-sided
+function cxNormP(z) { // two-sided normal p-value
+  const t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989423 * Math.exp((-z * z) / 2);
+  const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+  return 2 * p;
+}
+const cxRP = (r, n) => cxTP(r * Math.sqrt((n - 2) / Math.max(1e-12, 1 - r * r)), n - 2);
+function cxWelch(a, b) {
+  const va = cxVar(a) / a.length, vb = cxVar(b) / b.length, t = (cxMean(b) - cxMean(a)) / Math.sqrt(va + vb);
+  const df = (va + vb) ** 2 / (va ** 2 / (a.length - 1) + vb ** 2 / (b.length - 1));
+  const sp = Math.sqrt(((a.length - 1) * cxVar(a) + (b.length - 1) * cxVar(b)) / (a.length + b.length - 2));
+  return { diff: cxMean(b) - cxMean(a), t, df, p: cxTP(t, df), d: (cxMean(b) - cxMean(a)) / sp };
+}
+function cxMannWhitney(a, b) { // U for group b, normal approximation with tie correction
+  const all = [...a, ...b], r = cxRanks(all), n1 = a.length, n2 = b.length, N = n1 + n2;
+  const R2 = r.slice(n1).reduce((s, v) => s + v, 0), U = R2 - (n2 * (n2 + 1)) / 2;
+  const ties = {};
+  all.forEach((v) => (ties[v] = (ties[v] || 0) + 1));
+  const tc = Object.values(ties).reduce((s, t) => s + t ** 3 - t, 0);
+  const sd = Math.sqrt(((n1 * n2) / 12) * (N + 1 - tc / (N * (N - 1))));
+  return { U, p: sd ? cxNormP((U - (n1 * n2) / 2) / sd) : 1, auc: U / (n1 * n2) };
+}
+function cxFisher(t) { // two-sided Fisher exact test for [[a, b], [c, d]]
+  const [[a, b], [c, d]] = t, r1 = a + b, r2 = c + d, c1 = a + c, n = r1 + r2;
+  const lf = (k) => cxLgamma(k + 1);
+  const pr = (x) => Math.exp(lf(r1) + lf(r2) + lf(c1) + lf(n - c1) - lf(n) - lf(x) - lf(r1 - x) - lf(c1 - x) - lf(r2 - c1 + x));
+  const p0 = pr(a);
+  let p = 0;
+  for (let x = Math.max(0, c1 - r2); x <= Math.min(r1, c1); x++) { const px = pr(x); if (px <= p0 * (1 + 1e-7)) p += px; }
+  return Math.min(1, p);
+}
 
 async function initConnections() {
   const pane = document.getElementById("pane-connections");
@@ -328,7 +480,7 @@ async function initConnections() {
   await cxLoad();
   if (!cx.ind) { pane.insertAdjacentHTML("afterbegin", '<div class="panel empty">Connections data not available yet.</div>'); return; }
   const opts = CX_BUNDLES.map(([b, label]) => `<optgroup label="${esc(label)}">${cx.ind.indicators.filter((i) => i.bundle === b && i.n >= 12)
-    .map((i) => `<option value="${esc(i.id)}">${esc(i.label)} (${i.n})</option>`).join("")}</optgroup>`).join("");
+    .map((i) => `<option value="${esc(i.id)}">${esc(i.label)}${i.kind === "cat" ? " · groups" : ""} (${i.n})</option>`).join("")}</optgroup>`).join("");
   document.getElementById("cxe-x").innerHTML = opts;
   document.getElementById("cxe-y").innerHTML = opts;
   document.getElementById("cxe-presets").innerHTML = CX_PRESETS.filter(([a, b]) => cx.byId[a] && cx.byId[b])
@@ -340,13 +492,15 @@ async function initConnections() {
     cxeRender(true);
   });
   pane.addEventListener("click", (ev) => {
-    const p = ev.target.closest("[data-px]");
+    const p = ev.target.closest("[data-px]"), f = ev.target.closest("[data-fit]");
     if (p) { cxe.x = p.dataset.px; cxe.y = p.dataset.py; cxeRender(true); }
+    if (f) { cxe.fit = f.dataset.fit; cxeRender(true); }
     if (ev.target.closest("#cxe-swap")) { [cxe.x, cxe.y] = [cxe.y, cxe.x]; cxeRender(true); }
   });
   const show = (sub) => {
-    const [a, b] = decodeURIComponent(sub || "").split("~");
+    const [a, b, f] = decodeURIComponent(sub || "").split("~");
     if (cx.byId[a] && cx.byId[b]) { cxe.x = a; cxe.y = b; }
+    if (["linear", "best", "loess", "none"].includes(f)) cxe.fit = f;
     cxeRender(false);
   };
   if (tabState.active === "connections") show(tabState.sub);
@@ -355,60 +509,171 @@ async function initConnections() {
   addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (tabState.active === "connections") cxeRender(false); }, 150); });
 }
 
+const cxPf = (p) => (p == null || isNaN(p) ? "—" : p < 0.001 ? "p &lt; 0.001" : "p = " + p.toFixed(p < 0.01 ? 3 : 2));
+const cxLow = (s) => (s && !/^[A-Z]{2}/.test(s) ? s[0].toLowerCase() + s.slice(1) : s); // "GDP" stays "GDP"
+const cxStr = (r) => { const a = Math.abs(r); return a < 0.2 ? "no clear" : a < 0.4 ? "a weak" : a < 0.6 ? "a moderate" : "a strong"; };
+const cxUnit = (I, v) => `${+(+v).toFixed(I.decimals)}${I.unit.startsWith("%") ? "%" : " " + I.unit}`;
+
 function cxeRender(push) {
   const X = cx.byId[cxe.x], Y = cx.byId[cxe.y];
   if (!X || !Y) return;
   document.getElementById("cxe-x").value = cxe.x;
   document.getElementById("cxe-y").value = cxe.y;
   document.getElementById("cxe-income").checked = cxe.income;
-  if (push) setTabSub(cxe.x + "~" + cxe.y);
+  document.querySelectorAll("#cxe-fit button").forEach((b) => b.classList.toggle("on", b.dataset.fit === cxe.fit));
+  const fitBar = document.getElementById("cxe-fit");
+  if (fitBar) fitBar.hidden = X.kind === "cat" || Y.kind === "cat";
+  if (push) setTabSub(cxe.x + "~" + cxe.y + (cxe.fit !== "best" ? "~" + cxe.fit : ""));
   const V = cx.ind.values;
   const top = (iso) => (cxCountry(iso)?.economy?.gdp_rank || 999) <= 25;
-  const pts = Object.entries(V).filter(([, v]) => v[cxe.x] && v[cxe.y] && (!X.log || v[cxe.x][0] > 0) && (!Y.log || v[cxe.y][0] > 0))
+  const pts = Object.entries(V).filter(([, v]) => v[cxe.x] && v[cxe.y] && (X.kind === "cat" || !X.log || v[cxe.x][0] > 0) && (Y.kind === "cat" || !Y.log || v[cxe.y][0] > 0))
     .map(([iso, v]) => ({ iso, x: v[cxe.x][0], y: v[cxe.y][0], z: v.gdp_pc?.[0], top: top(iso), name: cxCountry(iso)?.name || iso }));
-  const n = pts.length;
   const box = document.getElementById("cxe-chart"), stats = document.getElementById("cxe-stats");
-  if (n < 8) { box.innerHTML = `<div class="empty">Only ${n} countries have both figures; pick another pair.</div>`; stats.innerHTML = ""; return; }
-  // statistics on the scales shown (log where the indicator is skewed)
+  document.getElementById("cxe-src").innerHTML = `${cxLink(X.tab, "", esc(X.label))} <span class="muted">${esc(X.source)}</span> · ${cxLink(Y.tab, "", esc(Y.label))} <span class="muted">${esc(Y.source)}</span>`;
+  if (pts.length < 8) { box.innerHTML = `<div class="empty">Only ${pts.length} countries have both figures; pick another pair.</div>`; stats.innerHTML = ""; return; }
+  if (X.kind === "cat" && Y.kind === "cat") return cxeTwoCats(X, Y, pts, box, stats);
+  if (X.kind === "cat" || Y.kind === "cat") return cxeGroups(X.kind === "cat" ? X : Y, X.kind === "cat" ? Y : X, pts.map((p) => (X.kind === "cat" ? p : { ...p, x: p.y, y: p.x })), box, stats);
+  cxeNumeric(X, Y, pts, box, stats);
+}
+
+function cxeNumeric(X, Y, pts, box, stats) {
+  const n = pts.length;
+  // correlations on the scales shown (log where the indicator is skewed); curve fits on the raw values
   const tx = (v) => (X.log ? Math.log10(v) : v), ty = (v) => (Y.log ? Math.log10(v) : v);
   const xs = pts.map((p) => tx(p.x)), ys = pts.map((p) => ty(p.y));
-  const r = cxPearson(xs, ys), rho = cxPearson(cxRanks(xs), cxRanks(ys));
+  const r = cxPearson(xs, ys), rho = cxPearson(cxRanks(xs), cxRanks(ys)), kd = cxKendall(xs, ys), dc = cxDcor(xs, ys);
   const withZ = pts.filter((p) => p.z > 0 && cxe.x !== "gdp_pc" && cxe.y !== "gdp_pc");
   const rp = cxe.income && withZ.length >= 12 ? cxPartial(withZ.map((p) => tx(p.x)), withZ.map((p) => ty(p.y)), withZ.map((p) => Math.log10(p.z))) : null;
-  const slope = r * d3.deviation(ys) / d3.deviation(xs), icpt = d3.mean(ys) - slope * d3.mean(xs);
-  const tval = (rr, nn) => Math.abs(rr) * Math.sqrt((nn - 2) / Math.max(1e-9, 1 - rr * rr));
-  const word = (rr) => { const a = Math.abs(rr); return a < 0.2 ? "no clear link" : (a < 0.4 ? "a weak " : a < 0.6 ? "a moderate " : "a strong ") + (rr > 0 ? "positive link" : "negative link"); };
-  const chance = n < 15 || tval(r, n) < 2;
-  let verdict = `<strong>${word(r)[0].toUpperCase() + word(r).slice(1)}</strong> across ${n} countries: when ${esc(X.label.toLowerCase())} is higher, ${esc(Y.label.toLowerCase())} tends to be ${r > 0 ? "higher" : "lower"}${Math.abs(r) < 0.2 ? " only by chance" : ""}.`;
-  if (chance && Math.abs(r) >= 0.2) verdict += " With this few countries the pattern could still be chance.";
+  const fits = cxFits(pts.map((p) => p.x), pts.map((p) => p.y)), lin = fits.find((f) => f.id === "linear"), best = fits[0];
+  const curved = best.id !== "linear" && lin.daic >= 2;
+  const shape = (f) => {
+    if (f.id === "log") return f.b[1] > 0 ? "rises quickly at first, then flattens out" : "falls quickly at first, then flattens out";
+    if (f.id === "exp") return f.b[1] > 0 ? "grows faster and faster" : "drops off fast, then levels out";
+    if (f.id === "power") return f.b[1] > 1 ? "grows more than proportionally" : f.b[1] > 0 ? "grows less than proportionally" : "falls with diminishing effect";
+    if (f.id === "quad") {
+      const xv = -f.b[1] / (2 * f.b[2]), [lo, hi] = [Math.min(...pts.map((p) => p.x)), Math.max(...pts.map((p) => p.x))];
+      if (xv > lo && xv < hi) return f.b[2] > 0 ? `is U-shaped (lowest around ${cxUnit(X, xv)})` : `peaks in the middle (highest around ${cxUnit(X, xv)})`;
+      return f.b[2] > 0 ? "curves upward" : "curves downward";
+    }
+    return "follows a straight line";
+  };
+  const xl = esc(cxLow(X.label)), yl = esc(cxLow(Y.label));
+  let verdict;
+  if (Math.abs(r) < 0.2 && dc.p < 0.05) verdict = `<strong>No straight-line link (r = ${r.toFixed(2)}), but a real non-linear pattern</strong>: distance correlation ${dc.d.toFixed(2)} (${cxPf(dc.p)}). ${curved ? `The relationship ${shape(best)}.` : "The shape is irregular; look at the smoothed line."}`;
+  else if (Math.abs(r) < 0.2 && Math.abs(rho) < 0.2) verdict = `<strong>No clear link</strong> across ${n} countries (r = ${r.toFixed(2)}, Spearman ${rho.toFixed(2)}; distance correlation ${dc.d.toFixed(2)}, ${cxPf(dc.p)}).`;
+  else {
+    verdict = `<strong>${cxStr(r)[0].toUpperCase() + cxStr(r).slice(1)} ${r > 0 ? "positive" : "negative"} link</strong> across ${n} countries: when ${xl} is higher, ${yl} tends to be ${r > 0 ? "higher" : "lower"} (r = ${r.toFixed(2)}, ${cxPf(cxRP(r, n))}).`;
+    if (Math.abs(rho) - Math.abs(r) >= 0.12) verdict += ` The rank correlation is stronger (${rho.toFixed(2)}): the link is consistent but not straight.`;
+    if (curved) verdict += ` <strong>Best described as ${best.name.toLowerCase()}</strong> (explains ${(100 * best.r2).toFixed(0)}% of the differences vs ${(100 * lin.r2).toFixed(0)}% for a straight line): ${yl} ${shape(best)}.`;
+  }
+  if (n < 15) verdict += " With this few countries any pattern could still be chance.";
   if (rp != null) verdict += Math.abs(rp) < Math.abs(r) / 2 ? ` <strong>Mostly explained by income:</strong> comparing countries of similar wealth, the link drops to ${rp.toFixed(2)}.` : ` It survives comparing countries of similar wealth (${rp.toFixed(2)}).`;
-  stats.innerHTML = `<div class="bd-stats compact">
-      <div><span class="l">Countries</span><span class="v">${n}</span></div>
-      <div><span class="l">Correlation (Pearson r)</span><span class="v">${r.toFixed(2)}</span></div>
-      <div><span class="l">Rank correlation (Spearman)</span><span class="v">${rho.toFixed(2)}</span></div>
-      ${rp != null ? `<div><span class="l">Holding income fixed</span><span class="v">${rp.toFixed(2)}</span></div>` : ""}
-    </div><p>${verdict}</p>
-    <p class="caption">Correlation is not causation: a third factor (income, geography, history) can drive both. Figures come from different years. −1 = perfect opposite, 0 = none, +1 = perfect together.${X.log || Y.log ? " Skewed figures (marked log) are compared on a log scale." : ""}</p>`;
-  // scatter
+  stats.innerHTML = `<div class="cxe-two"><div><h4>How they move together</h4><table class="cxe-st"><tbody>
+      <tr><td>Straight line <span class="muted">Pearson r</span></td><td class="num">${r.toFixed(2)}</td><td class="muted">${cxPf(cxRP(r, n))}</td></tr>
+      <tr><td>Rising or falling, any shape <span class="muted">Spearman ρ</span></td><td class="num">${rho.toFixed(2)}</td><td class="muted">${cxPf(cxRP(rho, n))}</td></tr>
+      <tr><td>Pairs in the same order <span class="muted">Kendall τ</span></td><td class="num">${kd.tau.toFixed(2)}</td><td class="muted">${cxPf(kd.p)}</td></tr>
+      <tr><td>Any dependence, incl. U-shapes <span class="muted">distance correlation</span></td><td class="num">${dc.d.toFixed(2)}</td><td class="muted">${cxPf(dc.p)} <span title="200 random shuffles">(perm.)</span></td></tr>
+      ${rp != null ? `<tr><td>Straight line, holding income fixed <span class="muted">partial r</span></td><td class="num">${rp.toFixed(2)}</td><td class="muted">${cxPf(cxRP(rp, withZ.length - 1))}</td></tr>` : ""}
+      <tr><td>Countries</td><td class="num">${n}</td><td></td></tr></tbody></table></div>
+    <div><h4>Which curve fits best</h4><table class="cxe-st"><thead><tr><th>Shape</th><th class="num">Explains</th><th class="num">ΔAIC</th></tr></thead><tbody>
+      ${fits.map((f) => `<tr class="${f === best ? "on" : ""}"><td>${esc(f.name)} <span class="muted">${esc(f.formula)}</span></td><td class="num">${(100 * f.r2).toFixed(0)}%</td><td class="num">${f.daic.toFixed(1)}</td></tr>`).join("")}</tbody></table>
+      <p class="caption">“Explains” = R², the share of the differences in ${yl} the curve accounts for. ΔAIC compares shapes with a penalty for extra parameters: 0 = best; above 2 = clearly worse.</p></div></div>
+    <p>${verdict}</p>
+    <p class="caption">Correlation is not causation: a third factor (income, geography, history) can drive both. Figures come from different years.${X.log || Y.log ? " Skewed figures (marked log) are correlated on a log scale." : ""}</p>`;
   if (!box.clientWidth) return;
   const W = box.clientWidth, H = Math.min(440, Math.max(300, W * 0.55)), m = { t: 14, r: 16, b: 42, l: 54 };
   const x = (X.log ? d3.scaleLog() : d3.scaleLinear()).domain(d3.extent(pts, (p) => p.x)).nice().range([m.l, W - m.r]);
   const y = (Y.log ? d3.scaleLog() : d3.scaleLinear()).domain(d3.extent(pts, (p) => p.y)).nice().range([H - m.b, m.t]);
-  const f = (ind) => (v) => (Math.abs(v) >= 1000 ? d3.format("~s")(v) : d3.format("~g")(+v.toPrecision(3)));
+  const f = () => (v) => (Math.abs(v) >= 1000 ? d3.format("~s")(v) : d3.format("~g")(+v.toPrecision(3)));
   const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("role", "img").attr("aria-label", `${Y.label} against ${X.label}`);
   svg.append("g").attr("class", "grid").selectAll("line").data(y.ticks(5)).join("line").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y).attr("y2", y);
-  svg.append("g").attr("class", "yax").selectAll("text").data(y.ticks(5)).join("text").attr("x", m.l - 6).attr("y", (v) => y(v) + 4).attr("text-anchor", "end").text(f(Y));
-  svg.append("g").attr("class", "xax").selectAll("text").data(x.ticks(Math.max(3, Math.floor(W / 110)))).join("text").attr("x", x).attr("y", H - m.b + 16).attr("text-anchor", "middle").text(f(X));
+  svg.append("g").attr("class", "yax").selectAll("text").data(y.ticks(5)).join("text").attr("x", m.l - 6).attr("y", (v) => y(v) + 4).attr("text-anchor", "end").text(f());
+  svg.append("g").attr("class", "xax").selectAll("text").data(x.ticks(Math.max(3, Math.floor(W / 110)))).join("text").attr("x", x).attr("y", H - m.b + 16).attr("text-anchor", "middle").text(f());
   svg.append("text").attr("class", "cxe-axl").attr("x", (m.l + W - m.r) / 2).attr("y", H - 6).attr("text-anchor", "middle").text(`${X.label} (${X.unit})${X.log ? " · log" : ""}`);
   svg.append("text").attr("class", "cxe-axl").attr("transform", `translate(13,${(m.t + H - m.b) / 2}) rotate(-90)`).attr("text-anchor", "middle").text(`${Y.label} (${Y.unit})${Y.log ? " · log" : ""}`);
-  const [x0, x1] = x.domain(), inv = (v) => (Y.log ? 10 ** v : v), lx = (v) => (X.log ? Math.log10(v) : v);
-  if (Math.abs(r) >= 0.2) svg.append("line").attr("class", "cxe-fit").attr("x1", x(x0)).attr("x2", x(x1)).attr("y1", y(inv(icpt + slope * lx(x0)))).attr("y2", y(inv(icpt + slope * lx(x1))));
+  const [x0, x1] = x.domain(), [y0, y1] = y.domain();
+  const clip = (v) => Math.max(Math.min(y0, y1), Math.min(Math.max(y0, y1), v));
+  let curve = null, cls = "cxe-fit";
+  if (cxe.fit === "linear") curve = lin;
+  if (cxe.fit === "best") curve = best;
+  if (curve) {
+    const xsPlot = d3.range(0, 61).map((i) => (X.log ? x0 * (x1 / x0) ** (i / 60) : x0 + ((x1 - x0) * i) / 60)).filter((v) => curve.id === "linear" || curve.id === "quad" || curve.id === "exp" || v > 0);
+    const line = xsPlot.map((v) => [v, curve.pred(v)]).filter(([, v]) => isFinite(v) && (!Y.log || v > 0));
+    svg.append("path").attr("class", cls).attr("fill", "none").attr("d", d3.line().x((p) => x(p[0])).y((p) => y(clip(p[1])))(line));
+  } else if (cxe.fit === "loess") {
+    const lo = cxLoess(xs, ys).map(([a, b]) => [X.log ? 10 ** a : a, Y.log ? 10 ** b : b]);
+    svg.append("path").attr("class", "cxe-fit loess").attr("fill", "none").attr("d", d3.line().x((p) => x(p[0])).y((p) => y(clip(p[1])))(lo));
+  }
   const g = svg.append("g");
   for (const p of pts.sort((a, b) => a.top - b.top)) {
     const c = g.append("circle").attr("cx", x(p.x)).attr("cy", y(p.y)).attr("r", p.top ? 5 : 3.5).attr("class", p.top ? "cxe-dot top" : "cxe-dot").attr("data-iso", p.iso);
-    c.append("title").text(`${p.name}\n${X.label}: ${+p.x.toFixed(X.decimals)}${X.unit.startsWith("%") ? "%" : " " + X.unit}\n${Y.label}: ${+p.y.toFixed(Y.decimals)}${Y.unit.startsWith("%") ? "%" : " " + Y.unit}\nClick for Country 360`);
+    c.append("title").text(`${p.name}\n${X.label}: ${cxUnit(X, p.x)}\n${Y.label}: ${cxUnit(Y, p.y)}\nClick for Country 360`);
     if (p.top || n <= 30) g.append("text").attr("class", "cxe-lab").attr("x", x(p.x) + 6).attr("y", y(p.y) + 3).text(p.iso);
   }
   box.replaceChildren(svg.node());
-  document.getElementById("cxe-src").innerHTML = `${cxLink(X.tab, "", esc(X.label))} <span class="muted">${esc(X.source)}</span> · ${cxLink(Y.tab, "", esc(Y.label))} <span class="muted">${esc(Y.source)}</span>`;
+}
+
+// One variable is a group (e.g. government's side): compare the groups
+function cxeGroups(G, N, pts, box, stats) {
+  const lab = (k) => G.cats[String(k)] || String(k);
+  const a = pts.filter((p) => p.x === 0), b = pts.filter((p) => p.x === 1);
+  if (a.length < 3 || b.length < 3) { box.innerHTML = `<div class="empty">One group has fewer than 3 countries; pick another pair.</div>`; stats.innerHTML = ""; return; }
+  const va = a.map((p) => p.y), vb = b.map((p) => p.y), w = cxWelch(va, vb), mw = cxMannWhitney(va, vb);
+  let adj = null;
+  const wz = pts.filter((p) => p.z > 0);
+  if (cxe.income && wz.length >= 12 && N.id !== "gdp_pc") {
+    const ls = cxLS(wz.map((p) => [1, p.x, Math.log10(p.z)]), wz.map((p) => p.y));
+    if (ls) {
+      const res = wz.map((p) => p.y - (ls.b[0] + ls.b[1] * p.x + ls.b[2] * Math.log10(p.z)));
+      const s2 = res.reduce((s, e) => s + e * e, 0) / (wz.length - 3);
+      const inv = [0, 1, 2].map((j) => cxSolve(ls.XtX, [0, 1, 2].map((i) => (i === j ? 1 : 0))));
+      const se = Math.sqrt(s2 * inv[1][1]);
+      adj = { b: ls.b[1], p: cxTP(ls.b[1] / se, wz.length - 3) };
+    }
+  }
+  const sig = Math.min(w.p, mw.p) < 0.05 ? "clear" : Math.min(w.p, mw.p) < 0.1 ? "weak" : null;
+  let verdict = `Countries in “${esc(lab(1))}” have ${esc(cxLow(N.label))} ${w.diff >= 0 ? "higher" : "lower"} by <strong>${cxUnit(N, Math.abs(w.diff))}</strong> on average than “${esc(lab(0))}” (${b.length} vs ${a.length} countries). `;
+  verdict += sig ? `This is ${sig} evidence of a difference (Welch ${cxPf(w.p)}; rank test ${cxPf(mw.p)}).` : `The difference could easily be chance (Welch ${cxPf(w.p)}; rank test ${cxPf(mw.p)}).`;
+  if (adj) verdict += ` Comparing countries of similar income, the gap is ${cxUnit(N, adj.b)} (${cxPf(adj.p)}).`;
+  stats.innerHTML = `<table class="cxe-st"><thead><tr><th>Group</th><th class="num">Countries</th><th class="num">Average</th><th class="num">Median</th></tr></thead><tbody>
+      ${[[0, a], [1, b]].map(([k, g]) => `<tr><td>${esc(lab(k))}</td><td class="num">${g.length}</td><td class="num">${cxUnit(N, cxMean(g.map((p) => p.y)))}</td><td class="num">${cxUnit(N, d3.median(g, (p) => p.y))}</td></tr>`).join("")}
+      <tr><td>Difference <span class="muted">Welch t-test</span></td><td></td><td class="num">${w.diff >= 0 ? "+" : ""}${cxUnit(N, w.diff)}</td><td class="muted">${cxPf(w.p)}</td></tr>
+      <tr><td>Rank test <span class="muted">Mann-Whitney: chance a “${esc(lab(1))}” country is higher</span></td><td></td><td class="num">${(100 * mw.auc).toFixed(0)}%</td><td class="muted">${cxPf(mw.p)}</td></tr>
+      <tr><td>Effect size <span class="muted">Cohen's d (0.2 small, 0.5 medium, 0.8 large)</span></td><td></td><td class="num">${w.d.toFixed(2)}</td><td></td></tr>
+      ${adj ? `<tr><td>Gap holding income fixed <span class="muted">regression with log GDP per person</span></td><td></td><td class="num">${cxUnit(N, adj.b)}</td><td class="muted">${cxPf(adj.p)}</td></tr>` : ""}</tbody></table>
+    <p>${verdict}</p><p class="caption">Groups are compared directly instead of drawing a line. Correlation is not causation: which side governs is itself shaped by the economy.</p>`;
+  if (!box.clientWidth) return;
+  const W = box.clientWidth, H = Math.min(420, Math.max(300, W * 0.5)), m = { t: 14, r: 16, b: 42, l: 54 };
+  const x = d3.scaleBand().domain([0, 1]).range([m.l, W - m.r]).padding(0.3);
+  const y = (N.log ? d3.scaleLog() : d3.scaleLinear()).domain(d3.extent(pts, (p) => p.y)).nice().range([H - m.b, m.t]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("role", "img").attr("aria-label", `${N.label} by ${G.label}`);
+  svg.append("g").attr("class", "grid").selectAll("line").data(y.ticks(5)).join("line").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y).attr("y2", y);
+  svg.append("g").attr("class", "yax").selectAll("text").data(y.ticks(5)).join("text").attr("x", m.l - 6).attr("y", (v) => y(v) + 4).attr("text-anchor", "end").text((v) => d3.format("~g")(+v.toPrecision(3)));
+  svg.append("text").attr("class", "cxe-axl").attr("transform", `translate(13,${(m.t + H - m.b) / 2}) rotate(-90)`).attr("text-anchor", "middle").text(`${N.label} (${N.unit})${N.log ? " · log" : ""}`);
+  for (const [k, g] of [[0, a], [1, b]]) {
+    const cx0 = x(k) + x.bandwidth() / 2, mu = cxMean(g.map((p) => p.y)), se = Math.sqrt(cxVar(g.map((p) => p.y)) / g.length);
+    svg.append("text").attr("class", "cxe-glab").attr("x", cx0).attr("y", H - m.b + 18).attr("text-anchor", "middle").text(`${lab(k)} (${g.length})`);
+    const [d0, d1] = y.domain(), lo = Math.max(Math.min(d0, d1), mu - 1.645 * se), hi = Math.min(Math.max(d0, d1), mu + 1.645 * se);
+    svg.append("rect").attr("class", "cxe-ci").attr("x", cx0 - x.bandwidth() * 0.3).attr("width", x.bandwidth() * 0.6)
+      .attr("y", y(hi)).attr("height", Math.max(0, y(lo) - y(hi)));
+    svg.append("line").attr("class", "cxe-mean").attr("x1", cx0 - x.bandwidth() * 0.35).attr("x2", cx0 + x.bandwidth() * 0.35).attr("y1", y(mu)).attr("y2", y(mu));
+    for (const p of g) {
+      const j = ((p.iso.charCodeAt(0) * 31 + p.iso.charCodeAt(1) * 7 + p.iso.charCodeAt(2)) % 100) / 100 - 0.5;
+      const c = svg.append("circle").attr("cx", cx0 + j * x.bandwidth() * 0.55).attr("cy", y(p.y)).attr("r", p.top ? 5 : 3.5).attr("class", p.top ? "cxe-dot top" : "cxe-dot").attr("data-iso", p.iso);
+      c.append("title").text(`${p.name}\n${G.label}: ${lab(k)}\n${N.label}: ${cxUnit(N, p.y)}\nClick for Country 360`);
+      if (p.top) svg.append("text").attr("class", "cxe-lab").attr("x", cx0 + j * x.bandwidth() * 0.55 + 6).attr("y", y(p.y) + 3).text(p.iso);
+    }
+  }
+  box.replaceChildren(svg.node());
+}
+
+// Both variables are groups: a 2×2 table and Fisher's exact test
+function cxeTwoCats(X, Y, pts, box, stats) {
+  const t = [[0, 0], [0, 0]];
+  pts.forEach((p) => { if ((p.x === 0 || p.x === 1) && (p.y === 0 || p.y === 1)) t[p.x][p.y]++; });
+  const p = cxFisher(t), lx = (k) => X.cats[String(k)], ly = (k) => Y.cats[String(k)];
+  const sh = (k) => (t[k][0] + t[k][1] ? (100 * t[k][1]) / (t[k][0] + t[k][1]) : 0);
+  box.innerHTML = `<table class="cxe-st cxe-2x2"><thead><tr><th></th><th class="num">${esc(ly(0))}</th><th class="num">${esc(ly(1))}</th><th class="num">Share “${esc(ly(1))}”</th></tr></thead><tbody>
+    ${[0, 1].map((k) => `<tr><td>${esc(lx(k))}</td><td class="num">${t[k][0]}</td><td class="num">${t[k][1]}</td><td class="num">${sh(k).toFixed(0)}%</td></tr>`).join("")}</tbody></table>`;
+  stats.innerHTML = `<p>“${esc(ly(1))}” is found in ${sh(1).toFixed(0)}% of “${esc(lx(1))}” countries vs ${sh(0).toFixed(0)}% of “${esc(lx(0))}” countries. ${p < 0.05 ? "<strong>Clear evidence</strong> of an association" : p < 0.1 ? "Weak evidence of an association" : "No clear association"} (Fisher's exact test, ${cxPf(p)}).</p>`;
 }

@@ -1088,6 +1088,7 @@
         <button type="button" id="cxe-swap" class="cx-chip" aria-label="Swap the two indicators">⇄ swap</button>
         <label>Up <select id="cxe-y" aria-label="Vertical axis"></select></label>
         <label class="cxe-check"><input type="checkbox" id="cxe-income"> Compare countries of similar income</label>
+        <div class="seg" id="cxe-fit" role="group" aria-label="Line on the chart"><button data-fit="linear">Straight line</button><button data-fit="best" class="on">Best curve</button><button data-fit="loess">Smoothed</button><button data-fit="none">No line</button></div>
       </div>
       <div class="cx-chips" id="cxe-presets" style="margin-top:10px"></div>
       <div class="chart" id="cxe-chart" style="margin-top:12px"></div>
@@ -1098,7 +1099,9 @@
       <h2>How it is measured, and who measures it</h2>
       <div class="how-grid">
         <div><h3>The figures</h3><p>Every indicator comes from another tab of this dashboard and keeps that tab's source (IMF, World Bank, OECD, BIS, ILO, WHO, Ember, World Happiness Report…). The table is rebuilt every day from the tabs' outputs by <code>scripts/connect.py</code>.</p></div>
-        <div><h3>Correlation</h3><p><strong>Pearson r</strong> measures how closely the dots follow a straight line; <strong>Spearman</strong> uses ranks, so a few extreme countries matter less. Both run from −1 to +1. The line is a least-squares fit.</p></div>
+        <div><h3>Kinds of relationship</h3><p><strong>Pearson r</strong>: how closely the dots follow a straight line. <strong>Spearman ρ</strong> and <strong>Kendall τ</strong>: whether one rises when the other rises, whatever the shape (ranks, so extreme countries matter less). <strong>Distance correlation</strong> (0 to 1): any kind of dependence, including U-shapes that the others miss; its p-value comes from 200 random shuffles of the data.</p></div>
+        <div><h3>Curves</h3><p>Five shapes are fitted by least squares: straight line, logarithmic (fast then flattening), exponential (accelerating), power and quadratic (one bend, e.g. a U). They are ranked by <strong>AIC</strong>, which rewards fit but penalises extra parameters; a curve must beat the straight line by 2 or more to count. <strong>Smoothed</strong> draws a LOESS line that assumes no shape at all.</p></div>
+        <div><h3>Groups</h3><p>For yes/no or left/right variables (e.g. the government's side, from the Elections &amp; currencies tab) the explorer compares the groups: difference in averages with <strong>Welch's t-test</strong>, the <strong>Mann-Whitney</strong> rank test, effect size (Cohen's d), and <strong>Fisher's exact test</strong> when both variables are groups.</p></div>
         <div><h3>Holding income fixed</h3><p>Rich countries score better on many things at once. The partial correlation removes the part of both figures explained by GDP per person (log scale). If the link mostly disappears, income is the common driver.</p></div>
         <div><h3>Limits</h3><p>Correlation is not causation; figures come from different years; coverage differs (some indicators exist only for the 25 largest economies). Pairs with fewer than 15 countries are flagged as possibly chance.</p></div>
       </div>

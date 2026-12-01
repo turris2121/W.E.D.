@@ -79,9 +79,17 @@ IND = {
     "homicide": ("Homicide rate", "per 100,000", "unhappiness", "society", "lower", "UNODC", 1, True),
     # Econometric model
     "fx_after_vote": ("Currency 3 months after the last election", "%", "elecfx", "model", None, "BIS / W.E.D. model", 1, False),
+    "gov_score": ("Government's left-right score", "0 = far left, 10 = far right", "elecfx", "model", None, "Wikidata / ParlGov", 1, False),
+    "gov_right": ("Government's side", "left / right", "elecfx", "model", None, "Wikidata / ParlGov", 0, False),
+    "streak_now": ("Years the current side has governed", "years", "elecfx", "model", None, "Wikidata", 1, False),
+    "swings_30y": ("Left-right swings since 1994", "swings", "elecfx", "model", None, "Wikidata / ParlGov", 0, False),
+    "swing_last": ("Last election swung to the other side", "yes / no", "elecfx", "model", None, "Wikidata / ParlGov", 0, False),
+    "fx_after_swing": ("Currency 3 months after swings (average)", "%", "elecfx", "model", None, "BIS / W.E.D. model", 1, False),
     "growth_fc": ("Growth forecast, next 4 quarters", "% annualised", "forecast", "model", "higher", "W.E.D. model", 1, False),
     "rec_prob": ("Recession probability, next year", "%", "recession", "model", "lower", "W.E.D. model", 0, False),
 }
+# Categorical indicators (0/1 codes) and their labels; everything else is numeric
+CATEGORIES = {"gov_right": {"0": "Left side", "1": "Right side"}, "swing_last": {"0": "Same side stayed", "1": "Swung"}}
 EURO_AREA = ["AUT", "BEL", "BGR", "HRV", "CYP", "EST", "FIN", "FRA", "DEU", "GRC", "IRL", "ITA", "LVA", "LTU", "LUX", "MLT",
              "NLD", "PRT", "SVK", "SVN", "ESP"]
 
@@ -298,8 +306,38 @@ def build_indicators() -> dict:
                 last[e["iso3"]] = e
         for iso, e in last.items():
             add("fx_after_vote", iso, e["path"]["3"], e["date"])
-        for iso in d.get("timelines", {}):
+        import datetime as _dt
+        today = _dt.date.today().isoformat()
+        ev_by = {}
+        for e in d.get("events", []):
+            ev_by.setdefault(e["iso3"], []).append(e)
+        for iso, t in d.get("timelines", {}).items():
             link(iso, "elecfx")
+            terms = [x for x in t.get("terms", []) if x.get("start")]
+            if not terms:
+                continue
+            cur = terms[-1]
+            add("gov_score", iso, cur.get("score"), cur["start"][:4])
+            side = next((x["side"] for x in reversed(terms) if x.get("side") in ("left", "right")), None)
+            if cur.get("side") in ("left", "right"):
+                add("gov_right", iso, 1 if cur["side"] == "right" else 0, cur["start"][:4])
+            if side:  # run of the current side (centre/unscored caretakers in between do not break it)
+                start = today
+                for x in sorted(terms, key=lambda x: x["start"], reverse=True):
+                    if x.get("side") == side:
+                        start = x["start"]
+                    elif x.get("side") in ("centre", None):
+                        continue
+                    else:
+                        break
+                add("streak_now", iso, (_dt.date.fromisoformat(today) - _dt.date.fromisoformat(start)).days / 365.25, start[:4])
+            es = sorted(ev_by.get(iso, []), key=lambda e: e["date"])
+            if es:
+                add("swings_30y", iso, sum(1 for e in es if e.get("swing")), es[-1]["date"][:4])
+                add("swing_last", iso, 1 if es[-1].get("swing") else 0, es[-1]["date"][:7])
+                mv = [e["path"]["3"] for e in es if e.get("swing") and not e.get("excluded") and (e.get("path") or {}).get("3") is not None]
+                if len(mv) >= 2:
+                    add("fx_after_swing", iso, sum(mv) / len(mv), max(e["date"] for e in es if e.get("swing"))[:4])
 
     def model(d):
         for c in d["countries"]:
@@ -328,7 +366,8 @@ def build_indicators() -> dict:
         safe(name, fn)
 
     inds = [{"id": k, "label": v[0], "unit": v[1], "tab": v[2], "bundle": v[3], "better": v[4], "source": v[5],
-             "decimals": v[6], "log": v[7], "n": sum(1 for x in vals.values() if k in x)} for k, v in IND.items()]
+             "decimals": v[6], "log": v[7], "n": sum(1 for x in vals.values() if k in x),
+             **({"kind": "cat", "cats": CATEGORIES[k]} if k in CATEGORIES else {"kind": "num"})} for k, v in IND.items()]
     inds = [i for i in inds if i["n"]]
     return {"indicators": inds, "values": vals, "links": links, "euro_area": EURO_AREA, "log": log}
 
