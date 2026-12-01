@@ -105,6 +105,7 @@ async function load() {
   if (typeof initStocks === "function") initStocks();
   if (typeof initCommodities === "function") initCommodities();
   if (typeof initCurrencies === "function") initCurrencies();
+  if (typeof initPurchasing === "function") initPurchasing();
   if (typeof initConnect === "function") initConnect();
   if (typeof initPower === "function") initPower();
   if (typeof initHealth === "function") initHealth();

@@ -34,6 +34,7 @@
     <button role="tab" id="tab-banking" aria-controls="pane-banking" data-tab="banking" aria-selected="false">Private banks</button>
     <button role="tab" id="tab-debt" aria-controls="pane-debt" data-tab="debt" aria-selected="false">Debt &amp; capital flows</button>
     <button role="tab" id="tab-costs" aria-controls="pane-costs" data-tab="costs" aria-selected="false">Costs of life</button>
+    <button role="tab" id="tab-purchasing" aria-controls="pane-purchasing" data-tab="purchasing" aria-selected="false">Purchasing power</button>
     <button role="tab" id="tab-mood" aria-controls="pane-mood" data-tab="mood" aria-selected="false">Anger vs reality</button>
     <button role="tab" id="tab-education" aria-controls="pane-education" data-tab="education" aria-selected="false">Education</button>
     <button role="tab" id="tab-happiness" aria-controls="pane-happiness" data-tab="happiness" aria-selected="false">Happiness</button>
@@ -1103,6 +1104,38 @@
     </section>
   </div>
 
+  <!-- ===================== Purchasing power ===================== -->
+  <div class="pane" id="pane-purchasing" role="tabpanel" aria-labelledby="tab-purchasing" hidden>
+    <section class="panel">
+      <div class="panel-head"><h2>What each class lives on</h2>
+        <div class="pp-ctl"><div class="seg" id="pp-unit" role="group" aria-label="Period"><button data-ppu="day" class="on">Per day</button><button data-ppu="month">Per month</button><button data-ppu="year">Per year</button></div>
+        <div class="seg" id="pp-scope" role="group" aria-label="Countries"><button data-pps="top" class="on">25 largest economies</button><button data-pps="all">All ~170</button></div></div></div>
+      <p class="muted intro">Average income (or spending) per person in each fifth of the population, in dollars adjusted for local prices, so $10 buys the same basket everywhere. The dot shows the global class that amount belongs to. Click a country; click a column to sort.</p>
+      <div class="table-scroll so-table" id="pp-table"></div>
+    </section>
+    <section class="panel" id="pp-detail" aria-live="polite"></section>
+    <section class="panel">
+      <div class="panel-head"><h2>Before and after tax, by earner</h2><span class="muted">OECD Taxing Wages · single worker unless stated</span></div>
+      <p class="muted intro">Share of gross pay a worker keeps after income tax and social contributions, plus cash benefits. Low earner = 67% of the national average wage, high earner = 167%; family = couple with two children, one earner at the average wage. In Colombia and Chile, contributions to private pension and health accounts are not counted as taxes by the OECD, so workers appear to keep nearly everything.</p>
+      <div class="table-scroll so-table" id="pp-tax"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>How much do taxes and transfers equalize incomes?</h2>
+        <div class="legend"><span><span class="sw" style="background:var(--muted)"></span>Before (market income)</span><span><span class="sw" style="background:var(--k-pres)"></span>After (disposable income)</span></div></div>
+      <p class="muted intro">Gini index of household income before and after taxes and public cash transfers (pensions, benefits). 0 = everyone equal, 100 = one household has everything. The percentage is how much inequality taxes and transfers remove.</p>
+      <div id="pp-redist"></div>
+    </section>
+    <section class="panel about">
+      <h2>How it is measured, and who measures it</h2>
+      <div class="how-grid">
+        <div><h3>Income by class</h3><p>The <strong>World Bank Poverty and Inequality Platform</strong> compiles about 2,000 national household surveys (in the US the Current Population Survey, in Mexico ENIGH, in India the Household Consumption Expenditure Survey). Each gives the average per person and the share going to each tenth of the population. Rich and Latin American countries mostly survey <strong>income after taxes and transfers</strong>; most of Africa and Asia survey <strong>spending</strong>, which is less unequal than income. Surveys miss many of the very rich, so the top is understated.</p></div>
+        <div><h3>Purchasing power</h3><p>Amounts are converted with 2021 <strong>purchasing power parities</strong> (International Comparison Program): a dollar here buys what a dollar bought in the United States in 2021. The global classes use World Bank lines ($3.00 extreme poverty, $8.30 for upper-middle-income countries) and the $12–$120 a day band economists use for the global middle class. Class shares are estimated from the ten groups' averages, so they are approximate (to the nearest 10%).</p></div>
+        <div><h3>Before and after tax</h3><p><strong>OECD Taxing Wages</strong> applies each country's tax and benefit rules to model workers earning 67%, 100% and 167% of the average full-time wage, and reports gross pay, net pay and the tax wedge, in PPP dollars. It shows the effect of the rules, not what each real household pays.</p></div>
+        <div><h3>Redistribution</h3><p>The <strong>OECD Income Distribution Database</strong> compares inequality and relative poverty (below half the median) on market income, before taxes and transfers, and on disposable income, after them. Pensions count as transfers, so countries with large public pensions show big reductions.</p></div>
+      </div>
+    </section>
+  </div>
+
   <!-- ===================== Costs of life: insurance, accidents and having a baby ===================== -->
   <div class="pane" id="pane-costs" role="tabpanel" aria-labelledby="tab-costs" hidden>
     <section class="panel">
@@ -1257,6 +1290,7 @@
 <script src="stocks.js"></script>
 <script src="commodities.js"></script>
 <script src="currencies.js"></script>
+<script src="purchasing.js"></script>
 <script src="connect.js"></script>
 <script src="tabs.js"></script>
 <script src="trade.js"></script>

@@ -63,6 +63,11 @@ IND = {
     "oop_share": ("Paid out of pocket for health", "% of health spending", "health", "society", "lower", "WHO", 0, False),
     "house_yoy": ("Real house prices, 1 year", "%", "housing", "society", None, "BIS / OECD", 1, False),
     "house_5y": ("Real house prices, 5 years", "%", "housing", "society", None, "BIS / OECD", 0, False),
+    "pp_mean_day": ("Average income or spending", "US$ per person a day (PPP)", "purchasing", "society", "higher", "World Bank PIP", 1, True),
+    "pp_q1_day": ("Poorest 20%: income or spending", "US$ per person a day (PPP)", "purchasing", "society", "higher", "World Bank PIP", 1, True),
+    "palma": ("Richest 10% vs poorest 40%", "ratio", "purchasing", "society", "lower", "World Bank PIP", 2, False),
+    "kept_avg": ("Average worker's take-home share", "% of gross pay", "purchasing", "society", None, "OECD Taxing Wages", 1, False),
+    "gini_cut": ("Inequality removed by taxes & transfers", "%", "purchasing", "society", "higher", "OECD IDD", 0, False),
     "insurance": ("Insurance spending", "US$ per person", "costs", "society", None, "Swiss Re / OECD", 0, True),
     "distrust": ("Distrust of government", "%", "mood", "society", "lower", "Gallup / WVS", 0, False),
     "distrust_gap": ("Distrust vs what conditions predict", "points", "mood", "society", "lower", "W.E.D. model", 0, False),
@@ -275,6 +280,16 @@ def build_indicators() -> dict:
             for t in ("costs", "mood", "education", "happiness", "unhappiness"):
                 link(iso, t)
 
+    def purchasing(d):
+        for c in d["countries"]:
+            iso = c["iso3"]
+            add("pp_mean_day", iso, c.get("mean_day"), c.get("year"))
+            add("pp_q1_day", iso, (c.get("q_day") or [None])[0], c.get("year"))
+            add("palma", iso, c.get("palma"), c.get("year"))
+            add("kept_avg", iso, ((c.get("tax") or {}).get("average") or {}).get("kept"), (c.get("tax") or {}).get("year"))
+            add("gini_cut", iso, (c.get("redistribution") or {}).get("gini_cut"), (c.get("redistribution") or {}).get("year"))
+            link(iso, "purchasing")
+
     def model(d):
         for c in d["countries"]:
             iso = c["iso3"]
@@ -298,7 +313,7 @@ def build_indicators() -> dict:
                      ("trade", trade), ("currencies", currencies), ("banking", banking), ("power", power), ("grid", grid),
                      ("internet", internet), ("production", production), ("stocks", stocks), ("materials", materials),
                      ("supply", supply), ("labour", labour), ("food", food), ("health", health), ("housing", housing),
-                     ("society", society), ("model", model), ("earnings", earnings)):
+                     ("society", society), ("purchasing", purchasing), ("model", model), ("earnings", earnings)):
         safe(name, fn)
 
     inds = [{"id": k, "label": v[0], "unit": v[1], "tab": v[2], "bundle": v[3], "better": v[4], "source": v[5],

@@ -44,6 +44,7 @@ import model  # scripts/model.py (BVAR forecasts, scenarios, recession risk, tra
 import stocks  # scripts/stocks.py (daily indices from FRED, monthly national indices from the OECD)
 import commodities  # scripts/commodities.py (World Bank Pink Sheet + FRED daily oil and gas)
 import currencies  # scripts/currencies.py (ECB reference rates, BIS exchange rates, FRED dollar index)
+import purchasing  # scripts/purchasing.py (income by class: World Bank PIP; before/after tax: OECD)
 import connect  # scripts/connect.py (one indicator table + cross-links from every tab's output; runs last)
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -91,6 +92,7 @@ MAX_AGE_HOURS = {
     "stocks": 20,          # daily: FRED index closes + OECD monthly share prices
     "commodities": 20,     # World Bank Pink Sheet (monthly, early each month) + FRED daily oil and gas
     "currencies": 20,      # ECB daily reference rates, BIS monthly rates, FRED broad dollar index
+    "purchasing": 24 * 7,  # World Bank PIP surveys, OECD Taxing Wages and Income Distribution (yearly updates)
 }
 
 SOURCE_URLS = {
@@ -128,6 +130,7 @@ SOURCE_URLS = {
     "stocks": "https://fred.stlouisfed.org + https://data-explorer.oecd.org",
     "commodities": "https://www.worldbank.org/en/research/commodity-markets + https://fred.stlouisfed.org",
     "currencies": "https://www.ecb.europa.eu/stats/eurofxref + https://data.bis.org + https://fred.stlouisfed.org",
+    "purchasing": "https://pip.worldbank.org + https://data-explorer.oecd.org (Taxing Wages, Income Distribution Database)",
 }
 
 # Wikidata items that have no ISO3 code (P298) but should be matched.
@@ -439,6 +442,7 @@ FETCHERS = {
     "stocks": lambda: stocks.fetch_stocks(SESSION),
     "commodities": lambda: commodities.fetch_commodities(SESSION),
     "currencies": lambda: currencies.fetch_currencies(SESSION),
+    "purchasing": lambda: purchasing.fetch_purchasing(SESSION, dt.date.today().year),
     "internet": lambda: internet.fetch_internet(SESSION, fiscal.top_economies(
         json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [], fiscal.N),
         (load_cache("internet") or {}).get("data")),
@@ -1107,6 +1111,12 @@ def main() -> int:
         fxd = currencies.build_currencies(src["currencies"], countries)
         (OUT / "currencies.json").write_text(json.dumps(fxd, ensure_ascii=False, separators=(",", ":")))
         log(f"Wrote exchange rates ({len(fxd['currencies'])} currencies)")
+
+    if src.get("purchasing"):
+        ppd = purchasing.build_purchasing(src["purchasing"], countries)
+        (OUT / "purchasing.json").write_text(json.dumps(ppd, ensure_ascii=False, separators=(",", ":")))
+        log(f"Wrote purchasing power ({sum(1 for c in ppd['countries'] if c.get('q_day'))} countries by class, "
+            f"{sum(1 for c in ppd['countries'] if c.get('tax'))} with before/after-tax pay)")
 
     # Connections layer: reads the files written above, so it runs after every other build. Never breaks the build.
     try:
