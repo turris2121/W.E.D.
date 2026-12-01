@@ -24,8 +24,10 @@ IND = {
     "debt": ("Government debt", "% of GDP", "fiscal", "government", "lower", "IMF", 0, False),
     "balance": ("Budget balance", "% of GDP", "fiscal", "government", "higher", "IMF", 1, False),
     "int_rev": ("Interest bill", "% of revenue", "fiscal", "government", "lower", "IMF", 1, False),
-    "y10": ("10-year bond yield", "%", "debt", "government", None, "OECD / national sources", 2, False),
-    "term_spread": ("Term spread (10y − 3m)", "points", "debt", "government", None, "OECD", 2, False),
+    "y10": ("10-year bond yield", "%", "bonds", "government", None, "OECD", 2, False),
+    "term_spread": ("Yield curve slope (10y − 3m)", "points", "bonds", "government", None, "OECD", 2, False),
+    "real_y10": ("Real 10-year bond yield", "%", "bonds", "government", None, "OECD / BIS", 2, False),
+    "spread_us": ("10-year yield vs US Treasuries", "points", "bonds", "government", None, "OECD", 2, False),
     "policy_rate": ("Central bank rate", "%", "banks", "government", None, "BIS", 2, False),
     "real_rate": ("Real central bank rate", "%", "banks", "government", None, "BIS", 2, False),
     "rate_chg_12m": ("Rate change, 12 months", "points", "banks", "government", None, "BIS", 2, False),
@@ -153,10 +155,6 @@ def build_indicators() -> dict:
     def debt(d):
         for c in d["countries"]:
             iso = c["iso3"]
-            if c.get("y10"):
-                v, y = _v(c["y10"][-1] if isinstance(c["y10"][0], list) else c["y10"])
-                add("y10", iso, v, y)
-            add("term_spread", iso, c.get("term_spread"))
             link(iso, "debt")
 
     def banks(d):
@@ -339,6 +337,17 @@ def build_indicators() -> dict:
                 if len(mv) >= 2:
                     add("fx_after_swing", iso, sum(mv) / len(mv), max(e["date"] for e in es if e.get("swing"))[:4])
 
+    def bonds_(d):
+        for c in d.get("countries", []):
+            if c.get("stale") or c["iso3"] == "EA20":
+                continue
+            iso = c["iso3"]
+            add("y10", iso, c.get("y10"), c.get("month"))
+            add("term_spread", iso, c.get("term"), c.get("month"))
+            add("real_y10", iso, c.get("real10"), c.get("month"))
+            add("spread_us", iso, c.get("spread_us"), c.get("month"))
+            link(iso, "bonds")
+
     def model(d):
         for c in d["countries"]:
             iso = c["iso3"]
@@ -362,7 +371,7 @@ def build_indicators() -> dict:
                      ("trade", trade), ("currencies", currencies), ("banking", banking), ("power", power), ("grid", grid),
                      ("internet", internet), ("production", production), ("stocks", stocks), ("materials", materials),
                      ("supply", supply), ("labour", labour), ("food", food), ("health", health), ("housing", housing),
-                     ("society", society), ("purchasing", purchasing), ("elecfx", elecfx_), ("model", model), ("earnings", earnings)):
+                     ("society", society), ("purchasing", purchasing), ("elecfx", elecfx_), ("bonds", bonds_), ("model", model), ("earnings", earnings)):
         safe(name, fn)
 
     inds = [{"id": k, "label": v[0], "unit": v[1], "tab": v[2], "bundle": v[3], "better": v[4], "source": v[5],

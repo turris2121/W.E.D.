@@ -171,8 +171,11 @@ function renderDbDetail() {
       ${formula}
       <div class="card"><h3>Debt, % of GDP <span class="muted">(dashed = IMF projection)</span></h3><div class="chart" id="db-c-debt"></div></div>
       <div class="card"><h3>Bond yields</h3>
-        <div class="legend"><span><span class="sw" style="background:var(--k-pres)"></span>10-year</span><span><span class="sw" style="background:var(--k-leg)"></span>3-month</span></div>
-        <div class="chart" id="db-c-yield"></div></div>
+        <div class="bd-stats compact"><div><span class="l">10-year</span><span class="v">${c.y10 ? c.y10[1].toFixed(2) + "%" : na}</span></div>
+          <div><span class="l">3-month</span><span class="v">${c.y3m ? c.y3m[1].toFixed(2) + "%" : na}</span></div>
+          <div><span class="l">Slope (10y − 3m)</span><span class="v">${c.term_spread != null ? dbPP(c.term_spread, 2) + " pts" : na}</span></div></div>
+        <p class="muted small">Yield curves, real yields, spreads and the full history are in the Bond yields tab.</p>
+        <a class="cx-chip strong" href="#bonds/${esc(c.iso3)}" data-go="bonds" data-sub="${esc(c.iso3)}">Open in Bond yields →</a></div>
       <div class="card wide"><h3>Money in and out, % of GDP</h3>
         <div class="legend"><span><span class="sw" style="background:var(--k-pres)"></span>Current account balance</span><span><span class="sw" style="background:var(--k-ref)"></span>Foreign direct investment coming in</span></div>
         <div class="chart" id="db-c-ext"></div>
@@ -187,10 +190,6 @@ function renderDbCharts() {
   dbLines(document.getElementById("db-c-debt"), [{ name: "Debt", color: "var(--k-pres)", pts: c.debt_series }],
     { proj: c.projection_from, refs: c.advanced ? [[90, "90%"]] : [[60, "60%"]], yFmt: (v) => v.toFixed(0) + "%", zero: true });
   const ym = (s) => (s || []).map(([p, v]) => [+p.slice(0, 4) + (+p.slice(5, 7) - 1) / 12, v, p]);
-  dbLines(document.getElementById("db-c-yield"), [
-    { name: "10-year", color: "var(--k-pres)", pts: ym(c.y10_series) },
-    { name: "3-month", color: "var(--k-leg)", pts: ym(c.y3m_series) },
-  ], { yFmt: (v) => v.toFixed(1) + "%", monthly: true, zero: true });
   dbLines(document.getElementById("db-c-ext"), [
     { name: "Current account", color: "var(--k-pres)", pts: c.current_account_series.filter(([y]) => y >= 2015) },
     { name: "FDI inflows", color: "var(--k-ref)", pts: c.external.fdi_in },

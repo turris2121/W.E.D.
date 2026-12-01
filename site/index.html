@@ -33,6 +33,7 @@
     <button role="tab" id="tab-banks" aria-controls="pane-banks" data-tab="banks" aria-selected="false">Central banks</button>
     <button role="tab" id="tab-banking" aria-controls="pane-banking" data-tab="banking" aria-selected="false">Private banks</button>
     <button role="tab" id="tab-debt" aria-controls="pane-debt" data-tab="debt" aria-selected="false">Debt &amp; capital flows</button>
+    <button role="tab" id="tab-bonds" aria-controls="pane-bonds" data-tab="bonds" aria-selected="false">Bond yields</button>
     <button role="tab" id="tab-costs" aria-controls="pane-costs" data-tab="costs" aria-selected="false">Costs of life</button>
     <button role="tab" id="tab-purchasing" aria-controls="pane-purchasing" data-tab="purchasing" aria-selected="false">Purchasing power</button>
     <button role="tab" id="tab-mood" aria-controls="pane-mood" data-tab="mood" aria-selected="false">Anger vs reality</button>
@@ -1195,6 +1196,42 @@
     </section>
   </div>
 
+  <!-- ===================== Bond yields ===================== -->
+  <div class="pane" id="pane-bonds" role="tabpanel" aria-labelledby="tab-bonds" hidden>
+    <section class="kpis" id="bd-kpis" aria-label="Bond yield summary"></section>
+    <section class="panel">
+      <div class="panel-head"><h2>Yield curves</h2><div class="seg" id="bd-curve-pick" role="group" aria-label="Market"></div></div>
+      <p class="muted intro" id="bd-curve-read"></p>
+      <div class="legend" id="bd-curve-legend"></div>
+      <div class="chart" id="bd-curve"></div>
+      <p class="caption">Yield (%) by years to maturity. A normal curve slopes up: lending for longer pays more. When short-term yields rise above long-term ones the curve is “inverted”.</p>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Government bond yields by country</h2>
+        <div class="seg" id="bd-scope" role="group" aria-label="Countries"><button data-bds="top" class="on">25 largest economies</button><button data-bds="all">All ~44</button></div></div>
+      <p class="muted intro">Monthly averages. <strong>Real</strong> = 10-year yield minus inflation over the past year. <strong>vs US / vs Germany</strong> = extra yield over US Treasuries or German Bunds, the price markets put on inflation, currency and default risk. Click a country; click a column to sort.</p>
+      <div class="table-scroll so-table" id="bd-table"></div>
+    </section>
+    <section class="panel" id="bd-detail" aria-live="polite"></section>
+    <section class="panel">
+      <div class="panel-head"><h2>The yield curve as a recession signal</h2><span class="muted">United States since 1982</span></div>
+      <div class="chart" id="bd-signal"></div>
+      <div class="table-scroll" id="bd-episodes" style="margin-top:10px"></div>
+      <h3 style="margin-top:16px">US 10-year real yield (inflation-protected bonds, daily)</h3>
+      <div class="chart" id="bd-tips"></div>
+      <p class="caption">The yield on 10-year Treasury Inflation-Protected Securities (TIPS) is what investors earn above inflation; a high real yield makes borrowing costly across the economy.</p>
+    </section>
+    <section class="panel about">
+      <h2>How it is measured, and who measures it</h2>
+      <div class="how-grid">
+        <div><h3>By country</h3><p>The <strong>OECD</strong> collects long-term (usually 10-year) government bond yields and 3-month interbank or treasury-bill rates from central banks, monthly. Euro-area members share one 3-month rate. Real yields use <strong>BIS</strong> consumer-price inflation over the past 12 months, a simple approximation of expected inflation.</p></div>
+        <div><h3>Yield curves</h3><p>Daily yields by maturity from the <strong>US Treasury</strong> (via FRED), the <strong>ECB</strong> (AAA-rated euro-area government bonds), <strong>Japan's Ministry of Finance</strong>, the <strong>Bank of England</strong> (5, 10 and 20-year gilts) and the <strong>Bank of Canada</strong>.</p></div>
+        <div><h3>Recession signal</h3><p>The 10-year minus 3-month Treasury spread (Federal Reserve, via FRED) and the <strong>NBER</strong> recession dates. An inversion means markets expect the central bank to cut rates, usually because growth is about to weaken.</p></div>
+        <div><h3>Related tabs</h3><p>Policy rates are in <a href="#banks" data-go="banks" data-sub="">Central banks</a>; debt levels and the debt-versus-yield chart in <a href="#debt" data-go="debt" data-sub="">Debt &amp; capital flows</a>; how elections move bonds' cousin, the currency, in <a href="#elecfx" data-go="elecfx" data-sub="">Elections &amp; currencies</a>. Not investment advice.</p></div>
+      </div>
+    </section>
+  </div>
+
   <!-- ===================== Costs of life: insurance, accidents and having a baby ===================== -->
   <div class="pane" id="pane-costs" role="tabpanel" aria-labelledby="tab-costs" hidden>
     <section class="panel">
@@ -1351,6 +1388,7 @@
 <script src="currencies.js"></script>
 <script src="purchasing.js"></script>
 <script src="elecfx.js"></script>
+<script src="bonds.js"></script>
 <script src="connect.js"></script>
 <script src="tabs.js"></script>
 <script src="trade.js"></script>

@@ -943,3 +943,10 @@ a.pick { text-decoration: none; }
 .efx-z { display: inline-block; font-size: 10px; padding: 0 4px; border-radius: 4px; color: var(--muted); border: 1px solid var(--border); }
 .efx-z.md { color: #b7791f; border-color: #b7791f; } .efx-z.hi { color: var(--k-leg); border-color: var(--k-leg); font-weight: 600; }
 #cxe-country { font: inherit; font-size: 13px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 3px 8px; }
+
+/* ---------- Bond yields ---------- */
+#bd-table tr.on { background: var(--surface-2); }
+#bd-table tr { cursor: pointer; }
+#bd-table tr.bd-stale { opacity: .55; }
+.bd-inv { display: inline-block; font-size: 10px; font-weight: 700; color: var(--k-leg); border: 1px solid var(--k-leg); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+#bd-curve-pick { flex-wrap: wrap; }
