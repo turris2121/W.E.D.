@@ -76,7 +76,7 @@ VARS = {
 FRED_STD = {"fx": "CCUSMA02{c}M618N", "r3m": "IR3TIB01{c}M156N", "r10": "IRLTLT01{c}M156N", "unemp": "LRHUTTTT{c}M156S",
             "ip": "{c3}PROINDMISMEI", "confidence": "CSCICP03{c}M665S", "exports": "XTEXVA01{c}M667S", "imports": "XTIMVA01{c}M667S",
             "reserves": "TRESEG{c}M052N", "policy_alt": "IRSTCI01{c}M156N"}
-IMF_CODES = {"gdp": "NGDP_RPCH", "ca": "BCA_NGDPD", "debt": "GGXWDG_NGDP", "balance": "GGXCNL_NGDP"}
+IMF_CODES = {"gdp": "NGDP_RPCH", "ca": "BCA_NGDPD", "debt": "GGXWDG_NGDP", "balance": "GGXCNL_NGDP", "gdp_usd": "NGDPD"}  # gdp_usd scales quarterly flows
 WB_CODES = {"fdi": "BX.KLT.DINV.WD.GD.ZS", "remit": "BX.TRF.PWKR.CD.DT", "tot": "TT.PRI.MRCH.XD.WD"}
 TS_VARS = {"policy": "policy", "infl": "infl", "credit_gap": "credit_gap", "stocks": "stocks", "house": "house", "r10": "y10", "r3m": "y3m", "unemp": "unemp"}
 
@@ -356,16 +356,108 @@ def _source(code, var, cfg, raw, ts) -> tuple[dict | None, str | None, str | Non
     return None, None, None
 
 
+QFLOWS = ["portfolio_in", "fdi_in", "fx_buying", "fxi"]  # capital flows analysed quarter by quarter
+
+
+def _quarterly(points: dict) -> dict:
+    """{period: v} monthly (YYYY-MM[-DD]) or quarterly (YYYY-Qn) -> {YYYY-Qn: average}, complete quarters only"""
+    acc: dict[str, dict] = {}
+    for k, v in points.items():
+        if v is None or isinstance(k, int) or len(k) < 7:
+            continue
+        if "Q" in k:
+            acc.setdefault(k, {})[k] = v
+        else:
+            q = f"{k[:4]}-Q{(int(k[5:7]) - 1) // 3 + 1}"
+            acc.setdefault(q, {}).setdefault(k[:7], []).append(v)
+    out = {}
+    for q, sub in acc.items():
+        if "Q" in next(iter(sub)) or len(sub) == 3:
+            vals = [sum(v) / len(v) if isinstance(v, list) else v for v in sub.values()]
+            out[q] = sum(vals) / len(vals)
+    return out
+
+
+def _qprev(q: str) -> str:
+    y, n = int(q[:4]), int(q[-1])
+    return f"{y - 1}-Q4" if n == 1 else f"{y}-Q{n - 1}"
+
+
+def quarterly_flows(code: str, fx_pts: dict, fx_how: str, raw: dict, cfg) -> dict | None:
+    """the currency's quarterly % change against each capital flow in the same quarter (as % of GDP), with the flow
+    one quarter earlier (does it lead?) and one quarter later (does the currency move first?)"""
+    over, imfi = cfg[6], cfg[4]
+    flows = {}
+    gdp = {int(y): v for y, v in (raw["imf"].get("gdp_usd", {}).get(imfi) or {}).items()}  # US$ billions, yearly
+    for v in QFLOWS:
+        o = over.get(v)
+        if not o or o[0] != "imfx":
+            continue
+        pts = (raw.get("imfsdmx") or {}).get(f"{o[1]}:{o[2]}")
+        if not pts:
+            continue
+        q = _quarterly(pts)
+        if v == "fxi":  # already % of GDP
+            flows[v] = {k: x for k, x in q.items() if k[:4] >= str(FIRST_YEAR + 1)}
+        else:  # US$ -> % of the year's GDP at a quarterly rate
+            flows[v] = {k: 100 * x / (gdp[int(k[:4])] * 1e9 / 4) for k, x in q.items() if gdp.get(int(k[:4])) and k[:4] >= str(FIRST_YEAR + 1)}
+    if not flows:
+        return None
+    lv = _quarterly(fx_pts)
+    cur = {}
+    for k, x in lv.items():
+        p = lv.get(_qprev(k))
+        if p and p > 0 and x > 0 and k[:4] >= str(FIRST_YEAR + 1):
+            cur[k] = 100 * math.log(x / p) * (-1 if fx_how == "peso" else 1)
+    ids = ["fx"] + [v for v in QFLOWS if v in flows and len(flows[v]) >= 24]
+    series = {"fx": cur, **flows}
+
+    def corr(a: dict, b: dict, shift_a: int = 0):
+        ks = [k for k in b if (_qprev(k) if shift_a == 1 else k) in a] if shift_a >= 0 else [k for k in a if _qprev(k) in b]
+        if shift_a == 1:
+            x = [a[_qprev(k)] for k in ks]; y = [b[k] for k in ks]
+        elif shift_a == -1:
+            x = [a[k] for k in ks]; y = [b[_qprev(k)] for k in ks]
+        else:
+            x = [a[k] for k in ks]; y = [b[k] for k in ks]
+        if len(ks) < 20 or np.std(x) == 0 or np.std(y) == 0:
+            return None, len(ks), None
+        ks = sorted(ks)
+        return float(np.corrcoef(x, y)[0, 1]), len(ks), (ks[0], ks[-1])
+
+    matrix = []
+    for a in ids:
+        row = []
+        for b in ids:
+            r, n, _ = corr(series[a], series[b])
+            row.append([1.0, n] if a == b else (None if r is None else [round(r, 3), n]))
+        matrix.append(row)
+    single = []
+    for v in ids[1:]:
+        r, n, span = corr(series[v], cur)
+        if r is None:
+            continue
+        r_lead, _, _ = corr(series[v], cur, 1)   # flow last quarter vs currency this quarter
+        r_lag, _, _ = corr(series[v], cur, -1)   # currency last quarter vs flow this quarter
+        single.append({"id": v, "r": round(r, 3), "p": round(_p(r, n), 4), "n": n, "from": span[0], "to": span[1],
+                       "r_lead": None if r_lead is None else round(r_lead, 3), "r_lag": None if r_lag is None else round(r_lag, 3)})
+    single.sort(key=lambda d: -abs(d["r"]))
+    return {"ids": ids, "matrix": matrix, "single": single,
+            "series": {v: [[k, round(series[v][k], 3)] for k in sorted(series[v])] for v in ids}}
+
+
 def build_country(code: str, raw: dict, out: Path) -> dict | None:
     cfg = COUNTRIES[code]
     name, currency, _, tsi, _, _, over, note = cfg
     tsf = out / "ts" / f"{tsi}.json"
     ts = (json.loads(tsf.read_text()).get("series") or {}) if tsf.exists() else {}
-    levels, meta = {}, {}
+    levels, meta, fx_pts = {}, {}, None
     for var in VARS:
         if var in ("real_rate", "trade_bal", "infl"):
             continue
         pts, src, sid = _source(code, var, cfg, raw, ts)
+        if var == "fx":
+            fx_pts = pts
         if pts:
             levels[var] = _yearly(pts)
             meta[var] = (src, sid)
@@ -391,6 +483,7 @@ def build_country(code: str, raw: dict, out: Path) -> dict | None:
         tr["fx"] = "pct"
     ch = {v: _change(levels[v], tr[v]) for v in levels}
     a = analyse(ch, list(VARS))
+    qf = quarterly_flows(code, fx_pts, tr["fx"], raw, cfg) if fx_pts else None
     lab = dict((k, v[0]) for k, v in VARS.items())
     lab["fx"] = f"{currency[0].upper() + currency[1:]} (+ = stronger)" if code == "USA" else f"{currency[0].upper() + currency[1:]} vs US$ (+ = stronger)"
     doc = {
@@ -398,6 +491,7 @@ def build_country(code: str, raw: dict, out: Path) -> dict | None:
         "vars": {k: {"label": lab[k], "group": VARS[k][1], "source": meta[k][0], "series": meta[k][1], "transform": tr[k], "in_pesos": k in CONVERTED and code != "USA",
                      "first": min(levels[k]) if levels[k] else None, "last": max(levels[k]) if levels[k] else None} for k in a["ids"]},
         **a,
+        "quarterly": qf,
         "errors": {},
     }
     (out / "indicators").mkdir(parents=True, exist_ok=True)
