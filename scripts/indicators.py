@@ -19,10 +19,12 @@ Output: site/data/indicators/<code>.json (same layout as site/data/mexico.json) 
 from __future__ import annotations
 
 import datetime as dt
+import html
 import itertools
 import json
 import math
 import os
+import re
 import time
 from pathlib import Path
 
@@ -144,7 +146,15 @@ for _code, _cfg in COUNTRIES.items():
 ECB = "https://data-api.ecb.europa.eu/service/data/BP6/{key}"
 BOJ = "https://www.stat-search.boj.or.jp/api/v1/getDataCode"
 BCB = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.{code}/dados"
-DBNOMICS = "https://api.db.nomics.world/v22/series/{sid}"  # mirror of Statistics Canada tables (statcan.gc.ca blocks automated downloads)
+DBNOMICS = "https://api.db.nomics.world/v22/series/{sid}"
+# India: the RBI has no API. Its dollar purchases and sales come from the HTML tables of the yearly Handbook of Statistics
+# (each edition shows 4 years) and of the monthly Bulletin (latest two months); rbidocs.rbi.org.in, which serves the
+# Excel files, blocks automated downloads. Foreign portfolio investment comes from NSDL, the depository that reports
+# FPI flows for SEBI.
+RBI_HANDBOOK = "https://www.rbi.org.in/scripts/PublicationsView.aspx?id={id}"
+RBI_BULLETIN = "https://www.rbi.org.in/Scripts/BS_ViewBulletin.aspx?Id={id}"
+RBI_HANDBOOK_IDS = [21300, 22012, 22680, 23384, 24036]   # 'Sales and Purchases of US Dollar by the RBI', editions 2022-2026
+RBI_BULLETIN_IDS = [24245, 24309, 24381, 24452, 24523, 24594]  # 'Sale/ Purchase of U.S. Dollar by the RBI', Jun-Nov 2026  # mirror of Statistics Canada tables (statcan.gc.ca blocks automated downloads)
 MFLOWS = {
     "USA": {"portfolio_in": ("fred", "FORLTTOTALNET99996", "usd_m")},
     "EUR": {"portfolio_in": ("ecb", "M.N.U2.W1.S1.S1.T.L.FA.P.F._Z.EUR._T.M.N", "eur_m"), "fdi_in": ("ecb", "M.N.U2.W1.S1.S1.T.L.FA.D.F._Z.EUR._T._X.N", "eur_m")},
@@ -154,9 +164,10 @@ MFLOWS = {
     # Statistics Canada table 36-10-0028: foreign net purchases of Canadian securities; Canadians' net flows into foreign
     # securities are negative when Canadians buy, so the sign is flipped to read as residents' purchases
     "CAN": {"portfolio_in": ("dbnomics", "STATCAN/36100028/1.1.1", "cad_m"), "res_abroad": ("dbnomics", "STATCAN/36100028/1.23.1", "cad_m", -1)},
+    "IND": {"portfolio_in": ("nsdl", "FPI net investment", "inr_crore"), "cb_net_buy": ("rbi", "RBI net purchase of US$", "usd_m")},
     "BRA": {"portfolio_in": ("bcb", "22924", "usd_m"), "fdi_in": ("bcb", "22885", "usd_m"), "reserves_chg": ("bcb", "23043", "usd_m")},
 }
-MFLOW_SRC = {"dbnomics": "Statistics Canada (via DBnomics)", "fred": "FRED (US Treasury TIC)", "ecb": "ECB", "boj": "Bank of Japan", "bcb": "Banco Central do Brasil", "imfx": "IMF", "reserves": "IMF via FRED"}
+MFLOW_SRC = {"nsdl": "NSDL (FPI flows reported to SEBI)", "rbi": "RBI Handbook and Bulletin", "dbnomics": "Statistics Canada (via DBnomics)", "fred": "FRED (US Treasury TIC)", "ecb": "ECB", "boj": "Bank of Japan", "bcb": "Banco Central do Brasil", "imfx": "IMF", "reserves": "IMF via FRED"}
 
 
 def _ecb_series(session, key: str) -> dict:
@@ -191,6 +202,137 @@ def _bcb_series(session, code: str) -> dict:
     return out
 
 
+MON = {m: i for i, m in enumerate(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], 1)}
+
+def _cells(tr):
+    return [html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", td))).strip() for td in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", tr, re.S)]
+
+def _n(x):
+    x = x.replace(",", "").replace("–", "-").strip()
+    if x in ("-", "", "–"):
+        return 0.0 if x else None
+    try:
+        return float(x)
+    except ValueError:
+        return None
+
+def handbook_rbi_fx(text) -> dict:
+    """Handbook table 'Sales and Purchases of US Dollar by the RBI': blocks of (Month/Year, Purchase, Sale, Fwd), side by side.
+    Year rows ('2021') set the year for the months below in that block. -> {YYYY-MM: purchase - sale} US$ million"""
+    tb = [x for x in re.findall(r"<table.*?</table>", text, re.S) if "Purchase" in x and len(x) > 3000]
+    if not tb:
+        return {}
+    out, years = {}, {}
+    for tr in re.findall(r"<tr.*?</tr>", tb[-1], re.S):
+        c = _cells(tr)
+        if len(c) < 4 or len(c) % 4:
+            continue
+        for b in range(len(c) // 4):
+            lab, p, s = c[4 * b], c[4 * b + 1], c[4 * b + 2]
+            if re.fullmatch(r"(19|20)\d\d", lab):
+                years[b] = int(lab)
+            elif lab[:3] in MON and b in years:
+                pv, sv = _n(p), _n(s)
+                if pv is None and sv is None:
+                    continue
+                y = years[b]
+                out[f"{y}-{MON[lab[:3]]:02d}"] = (pv or 0) - (sv or 0)
+                if lab[:3] == "Dec":
+                    years[b] = y + 1
+    return out
+
+def bulletin_rbi_fx(text) -> dict:
+    """Bulletin 'Sale/ Purchase of U.S. Dollar by the RBI' (OTC segment): columns FY, same month last year, previous month,
+    latest month -> {YYYY-MM: net purchase} for the previous and latest month, US$ million"""
+    x = html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " | ", text)))
+    i = x.find("Sale/ Purchase of U.S. Dollar by the RBI | | | | | | Date")
+    if i < 0:
+        i = x.find("Sale/ Purchase of U.S. Dollar by the RBI")
+        if i < 0 or "Operations in onshore" not in x[i:i + 600]:
+            return {}
+    seg = x[i:]
+    d = re.search(r"Date ?: ?([A-Z][a-z]{2}) (\d+), (\d{4})", seg)
+    seg = seg[seg.find("Operations in onshore"):]
+    head = seg[:seg.find("1. Net Purchase")]
+    months = re.findall(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\.?\b", head)
+    row = seg[seg.find("1. Net Purchase"):]
+    row = row[row.find(")", row.find("(1.1-1.2)")) + 1:]
+    nums = [_n(v) for v in re.findall(r"-?[\d,]+", row[:200])][:4]
+    if not d or len(months) < 3 or len(nums) < 4:
+        return {}
+    iy, im = int(d.group(3)), MON[d.group(1)]
+    out = {}
+    lm = MON[months[-1]]; ly = iy if lm <= im else iy - 1
+    pm = MON[months[-2]]; py = ly if pm <= lm else ly - 1
+    out[f"{ly}-{lm:02d}"] = nums[3]; out[f"{py}-{pm:02d}"] = nums[2]
+    return out
+
+
+MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+NSDL = "https://www.fpi.nsdl.co.in/web/Reports/Yearwise.aspx?RptType=6"
+
+def _num(x):
+    try:
+        return float(x.replace(",", ""))
+    except ValueError:
+        return None
+
+def nsdl_fpi(session, years=range(2002, dt.date.today().year + 1)) -> dict:
+    """monthly FPI net investment, INR crore (total of equity, debt, hybrid, funds), {YYYY-MM: value}"""
+    t = session.get(NSDL, timeout=60).text
+    out = {}
+    for y in years:
+        form = {n: html.unescape(v) for n, v in re.findall(r'<input[^>]*name="([^"]+)"[^>]*value="([^"]*)"', t) if n.startswith("__")}
+        form.update({"__EVENTTARGET": "ddl", "__EVENTARGUMENT": "", "ddl": str(y), "hdnCurr": ""})
+        t = session.post(NSDL, data=form, timeout=60).text
+        tb = [x for x in re.findall(r"<table.*?</table>", t, re.S) if f"Calendar Year - {y}" in x]
+        if not tb:
+            raise RuntimeError(f"NSDL: no table for {y}")
+        cells = [html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", c))).strip() for c in re.findall(r"<td[^>]*>(.*?)</td>", tb[-1], re.S)]
+        cur = None; vals = []
+        for c in cells + ["January"]:
+            if c in MONTHS or c.startswith("Total"):
+                if cur and vals:
+                    out[f"{y}-{MONTHS.index(cur) + 1:02d}"] = vals[-1]
+                cur = c if c in MONTHS else None; vals = []
+            elif cur:
+                v = _num(c)
+                if v is not None:
+                    vals.append(v)
+        time.sleep(0.5)
+    return out
+
+
+def rbi_fx(session) -> tuple[dict, list]:
+    """RBI net purchases of US$ (US$ million) by month: Handbook editions, then Bulletin pages (newer wins), then a
+    short scan past the newest known Bulletin page for the next issues. Returns (points, bulletin page ids found)"""
+    prev = ROOT / "data" / "raw" / "indicators.json"
+    try:
+        known = json.loads(prev.read_text())["data"].get("rbi_bulletin_ids") or []
+    except Exception:  # noqa: BLE001
+        known = []
+    ids = sorted(set(RBI_BULLETIN_IDS) | set(known))
+    out = {}
+    for i in RBI_HANDBOOK_IDS:
+        out.update(handbook_rbi_fx(session.get(RBI_HANDBOOK.format(id=i), timeout=60).text))
+        time.sleep(0.3)
+    for i in ids:
+        out.update(bulletin_rbi_fx(session.get(RBI_BULLETIN.format(id=i), timeout=60).text))
+        time.sleep(0.3)
+    i, empty = ids[-1], 0
+    while empty < 20:  # pages past the newest issue are empty templates
+        i += 1
+        t = session.get(RBI_BULLETIN.format(id=i), timeout=60).text
+        empty = empty + 1 if "Date :" not in re.sub(r"<[^>]+>", " ", t) else 0
+        if "Sale/ Purchase of U.S. Dollar by the RBI" in t and "Date :" in t:
+            ids.append(i)
+            out.update(bulletin_rbi_fx(t))
+        time.sleep(0.3)
+    if not out:
+        raise RuntimeError("RBI: no data parsed")
+    return out, ids
+
+
 def _dbnomics_series(session, sid: str) -> dict:
     r = session.get(DBNOMICS.format(sid=sid), params={"observations": 1}, timeout=120)
     r.raise_for_status()
@@ -204,6 +346,15 @@ def fetch_monthly_flows(session) -> tuple[dict, dict]:
         for src, sid, *_ in spec.values():
             if src == "fred":
                 continue  # fetched with the other FRED series
+            if src in ("nsdl", "rbi"):
+                try:
+                    if src == "nsdl":
+                        pts[f"{src}:{sid}"] = nsdl_fpi(session)
+                    else:
+                        pts[f"{src}:{sid}"], pts["rbi_bulletin_ids"] = rbi_fx(session)
+                except Exception as e:  # noqa: BLE001
+                    errors[f"{src}:{sid}"] = str(e)[:200]
+                continue
             try:
                 pts[f"{src}:{sid}"] = {"ecb": _ecb_series, "boj": _boj_series, "bcb": _bcb_series, "dbnomics": _dbnomics_series}[src](session, sid)
             except Exception as e:  # noqa: BLE001
@@ -281,6 +432,7 @@ def fetch_indicators(session) -> dict:
             except Exception as e:  # noqa: BLE001
                 out["errors"][f"imfsdmx:{flow}:{key}"] = str(e)[:200]
     out["mflows"], errs = fetch_monthly_flows(session)
+    out["rbi_bulletin_ids"] = out["mflows"].pop("rbi_bulletin_ids", [])
     out["errors"].update(errs)
     for cfg in COUNTRIES.values():
         o = cfg[6].get("fxi")
@@ -547,7 +699,7 @@ def flow_links(lv: dict, fx_how: str, flows: dict, prev, order: list, min_n: int
             "series": {v: [[k, round(series[v][k], 3)] for k in sorted(series[v])] for v in ids}}
 
 
-MFLOW_ORDER = ["portfolio_in", "fdi_in", "res_abroad", "fxi", "reserves_chg", "bonds_chg"]
+MFLOW_ORDER = ["portfolio_in", "fdi_in", "res_abroad", "cb_net_buy", "fxi", "reserves_chg", "bonds_chg"]
 
 
 def _monthly_avg(points: dict) -> dict:
@@ -573,6 +725,7 @@ def monthly_flows(code: str, fx_pts: dict, fx_how: str, raw: dict, cfg, extra: d
     eurusd = _monthly_avg(fred.get("DEXUSEU") or {})
     jpyusd = _monthly_avg(fred.get("CCUSMA02JPM618N") or {})
     cadusd = _monthly_avg(fred.get("CCUSMA02CAM618N") or {})
+    inrusd = _monthly_avg(fred.get("CCUSMA02INM618N") or {})
     srcs, flows = {}, {}
 
     def scale(m: dict, unit: str) -> dict:
@@ -582,7 +735,8 @@ def monthly_flows(code: str, fx_pts: dict, fx_how: str, raw: dict, cfg, extra: d
             if not g or k[:4] < str(FIRST_YEAR + 1):
                 continue
             usd = v * 1e6 if unit == "usd_m" else v * 1e6 * eurusd[k] if unit == "eur_m" and k in eurusd else \
-                v * 1e8 / jpyusd[k] if unit == "jpy_100m" and k in jpyusd else v * 1e6 / cadusd[k] if unit == "cad_m" and k in cadusd else None
+                v * 1e8 / jpyusd[k] if unit == "jpy_100m" and k in jpyusd else v * 1e6 / cadusd[k] if unit == "cad_m" and k in cadusd \
+                else v * 1e7 / inrusd[k] if unit == "inr_crore" and k in inrusd else None
             if usd is not None:
                 out[k] = 100 * usd / (g * 1e9 / 12)
         return out
