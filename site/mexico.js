@@ -63,8 +63,10 @@ function mxRender() {
     <div class="kpi"><div class="v">${d.best["3"]?.[0] ? Math.round(d.best["3"][0].adj) + "%" : "–"}</div><div class="l">of the peso's yearly moves explained by the best 3 variables</div></div>`;
   mxMatrix(); mxRank(); mxClusters(); mxBest();
   const q = document.getElementById("mx-quarterly");
-  if (q && d.quarterly && typeof ixQuarterly === "function")
-    q.innerHTML = ixQuarterly({ quarterly: d.quarterly, currency: "peso", vars: { fx: { label: "Peso vs US$" } } });
+  if (q && typeof ixFlows === "function") {
+    const dd = { quarterly: d.quarterly, monthly: d.monthly, currency: "peso", vars: { fx: { label: "Peso vs US$" } } };
+    q.innerHTML = (d.quarterly ? ixFlows(dd, "quarterly") : "") + (d.monthly ? ixFlows(dd, "monthly") : "");
+  }
 }
 
 function mxMatrix() {

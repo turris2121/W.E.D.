@@ -139,6 +139,67 @@ for _code, _cfg in COUNTRIES.items():
             _cfg[6].setdefault(_v, ("imfx", _flow, _tpl.format(i={"EUR": "G163"}.get(_code, _code))))
 
 
+# monthly capital flows from national sources (free, no key except FRED): (source, series id, unit)
+#   units: usd_m = US$ million, eur_m = EUR million, jpy_100m = 100 million yen, gdp = already % of GDP, usd_m_stock = US$ million stock
+ECB = "https://data-api.ecb.europa.eu/service/data/BP6/{key}"
+BOJ = "https://www.stat-search.boj.or.jp/api/v1/getDataCode"
+BCB = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.{code}/dados"
+MFLOWS = {
+    "USA": {"portfolio_in": ("fred", "FORLTTOTALNET99996", "usd_m")},
+    "EUR": {"portfolio_in": ("ecb", "M.N.U2.W1.S1.S1.T.L.FA.P.F._Z.EUR._T.M.N", "eur_m"), "fdi_in": ("ecb", "M.N.U2.W1.S1.S1.T.L.FA.D.F._Z.EUR._T._X.N", "eur_m")},
+    "POL": {"portfolio_in": ("ecb", "M.N.PL.W1.S1.S1.T.L.FA.P.F._Z.EUR._T.M.N", "eur_m"), "fdi_in": ("ecb", "M.N.PL.W1.S1.S1.T.L.FA.D.F._Z.EUR._T._X.N", "eur_m")},
+    "SWE": {"portfolio_in": ("ecb", "M.N.SE.W1.S1.S1.T.L.FA.P.F._Z.EUR._T.M.N", "eur_m"), "fdi_in": ("ecb", "M.N.SE.W1.S1.S1.T.L.FA.D.F._Z.EUR._T._X.N", "eur_m")},
+    "JPN": {"portfolio_in": ("boj", "BPBP6JYNFL2", "jpy_100m"), "fdi_in": ("boj", "BPBP6JYNFL13", "jpy_100m"), "reserves_chg": ("boj", "BPBP6JYNFA4", "jpy_100m")},
+    "BRA": {"portfolio_in": ("bcb", "22924", "usd_m"), "fdi_in": ("bcb", "22885", "usd_m"), "reserves_chg": ("bcb", "23043", "usd_m")},
+}
+MFLOW_SRC = {"fred": "FRED (US Treasury TIC)", "ecb": "ECB", "boj": "Bank of Japan", "bcb": "Banco Central do Brasil", "imfx": "IMF", "reserves": "IMF via FRED"}
+
+
+def _ecb_series(session, key: str) -> dict:
+    import csv
+    import io
+    for attempt in range(5):
+        r = session.get(ECB.format(key=key), params={"format": "csvdata", "startPeriod": "1999-01"}, timeout=120)
+        if r.status_code != 503:
+            break
+        time.sleep(10 * (attempt + 1))
+    r.raise_for_status()
+    return {x["TIME_PERIOD"]: float(x["OBS_VALUE"]) for x in csv.DictReader(io.StringIO(r.text)) if x.get("OBS_VALUE")}
+
+
+def _boj_series(session, code: str) -> dict:
+    r = session.get(BOJ, params={"format": "json", "lang": "en", "db": "BP01", "code": code, "startDate": "199901"}, timeout=120)
+    r.raise_for_status()
+    v = r.json()["RESULTSET"][0]["VALUES"]
+    return {f"{str(d)[:4]}-{str(d)[4:6]}": float(x) for d, x in zip(v["SURVEY_DATES"], v["VALUES"]) if x is not None}
+
+
+def _bcb_series(session, code: str) -> dict:
+    out = {}
+    for y0 in (1999, 2009, 2019):  # the SGS API serves at most 10 years per call
+        r = session.get(BCB.format(code=code), params={"formato": "json", "dataInicial": f"01/01/{y0}", "dataFinal": f"31/12/{y0 + 9}"}, timeout=120)
+        if r.status_code == 404:
+            continue
+        r.raise_for_status()
+        for x in r.json():
+            dd, mm, yy = x["data"].split("/")
+            out[f"{yy}-{mm}"] = float(x["valor"])
+    return out
+
+
+def fetch_monthly_flows(session) -> tuple[dict, dict]:
+    pts, errors = {}, {}
+    for spec in MFLOWS.values():
+        for src, sid, _ in spec.values():
+            if src == "fred":
+                continue  # fetched with the other FRED series
+            try:
+                pts[f"{src}:{sid}"] = {"ecb": _ecb_series, "boj": _boj_series, "bcb": _bcb_series}[src](session, sid)
+            except Exception as e:  # noqa: BLE001
+                errors[f"{src}:{sid}"] = str(e)[:200]
+    return pts, errors
+
+
 def _fred_ids() -> set:
     ids = set()
     for code, (_, _, cc, _, _, _, over, _) in COUNTRIES.items():
@@ -149,6 +210,8 @@ def _fred_ids() -> set:
         for o in over.values():
             if o and o[0] == "fred":
                 ids.add(o[1])
+    for spec in MFLOWS.values():
+        ids |= {sid for src, sid, _ in spec.values() if src == "fred"}
     return ids
 
 
@@ -206,6 +269,16 @@ def fetch_indicators(session) -> dict:
                 out["imfsdmx"][f"{flow}:{key}"] = _imf_series(session, flow, key)
             except Exception as e:  # noqa: BLE001
                 out["errors"][f"imfsdmx:{flow}:{key}"] = str(e)[:200]
+    out["mflows"], errs = fetch_monthly_flows(session)
+    out["errors"].update(errs)
+    for cfg in COUNTRIES.values():
+        o = cfg[6].get("fxi")
+        if o and o[0] == "imfx":
+            mkey = o[2][:-2] + ".M"
+            try:
+                out["imfsdmx"][f"{o[1]}:{mkey}"] = _imf_series(session, o[1], mkey)
+            except Exception as e:  # noqa: BLE001
+                out["errors"][f"imfsdmx:{o[1]}:{mkey}"] = str(e)[:200]
     isos = {c[4] for c in COUNTRIES.values()}
     for var, code in IMF_CODES.items():
         try:
@@ -413,21 +486,28 @@ def quarterly_flows(code: str, fx_pts: dict, fx_how: str, raw: dict, cfg) -> dic
             flows[v] = {k: 100 * x / (gdp[int(k[:4])] * 1e9 / 4) for k, x in q.items() if gdp.get(int(k[:4])) and k[:4] >= str(FIRST_YEAR + 1)}
     if not flows:
         return None
-    lv = _quarterly(fx_pts)
+    return flow_links(_quarterly(fx_pts), fx_how, flows, _qprev, QFLOWS, 24)
+
+
+def flow_links(lv: dict, fx_how: str, flows: dict, prev, order: list, min_n: int) -> dict | None:
+    """currency % change per period (+ = stronger) against each flow in the same period, the flow one period earlier
+    (does it lead?) and the currency one period earlier (does the currency move first?)"""
     cur = {}
     for k, x in lv.items():
-        p = lv.get(_qprev(k))
+        p = lv.get(prev(k))
         if p and p > 0 and x > 0 and k[:4] >= str(FIRST_YEAR + 1):
             cur[k] = 100 * math.log(x / p) * (-1 if fx_how == "peso" else 1)
-    ids = ["fx"] + [v for v in QFLOWS if v in flows and len(flows[v]) >= 24]
-    series = {"fx": cur, **flows}
+    ids = ["fx"] + [v for v in order if v in flows and len(set(flows[v]) & set(cur)) >= min_n]
+    if len(ids) < 2:
+        return None
+    series = {"fx": cur, **{v: flows[v] for v in ids[1:]}}
 
     def corr(a: dict, b: dict, shift_a: int = 0):
-        ks = [k for k in b if (_qprev(k) if shift_a == 1 else k) in a] if shift_a >= 0 else [k for k in a if _qprev(k) in b]
+        ks = [k for k in b if (prev(k) if shift_a == 1 else k) in a] if shift_a >= 0 else [k for k in a if prev(k) in b]
         if shift_a == 1:
-            x = [a[_qprev(k)] for k in ks]; y = [b[k] for k in ks]
+            x = [a[prev(k)] for k in ks]; y = [b[k] for k in ks]
         elif shift_a == -1:
-            x = [a[k] for k in ks]; y = [b[_qprev(k)] for k in ks]
+            x = [a[k] for k in ks]; y = [b[prev(k)] for k in ks]
         else:
             x = [a[k] for k in ks]; y = [b[k] for k in ks]
         if len(ks) < 20 or np.std(x) == 0 or np.std(y) == 0:
@@ -447,13 +527,78 @@ def quarterly_flows(code: str, fx_pts: dict, fx_how: str, raw: dict, cfg) -> dic
         r, n, span = corr(series[v], cur)
         if r is None:
             continue
-        r_lead, _, _ = corr(series[v], cur, 1)   # flow last quarter vs currency this quarter
-        r_lag, _, _ = corr(series[v], cur, -1)   # currency last quarter vs flow this quarter
+        r_lead, _, _ = corr(series[v], cur, 1)   # flow last period vs currency this period
+        r_lag, _, _ = corr(series[v], cur, -1)   # currency last period vs flow this period
         single.append({"id": v, "r": round(r, 3), "p": round(_p(r, n), 4), "n": n, "from": span[0], "to": span[1],
                        "r_lead": None if r_lead is None else round(r_lead, 3), "r_lag": None if r_lag is None else round(r_lag, 3)})
     single.sort(key=lambda d: -abs(d["r"]))
     return {"ids": ids, "matrix": matrix, "single": single,
             "series": {v: [[k, round(series[v][k], 3)] for k in sorted(series[v])] for v in ids}}
+
+
+MFLOW_ORDER = ["portfolio_in", "fdi_in", "fxi", "reserves_chg", "bonds_chg"]
+
+
+def _monthly_avg(points: dict) -> dict:
+    """{YYYY-MM[-DD]: v} -> {YYYY-MM: average}; the current month is left out"""
+    acc: dict[str, list] = {}
+    for k, v in points.items():
+        if v is not None and isinstance(k, str) and len(k) >= 7 and k[4] == "-":
+            acc.setdefault(k[:7], []).append(v)
+    now = dt.date.today().strftime("%Y-%m")
+    return {m: sum(v) / len(v) for m, v in acc.items() if m < now}
+
+
+def _mprev(m: str) -> str:
+    y, n = int(m[:4]), int(m[5:7])
+    return f"{y - 1}-12" if n == 1 else f"{y}-{n - 1:02d}"
+
+
+def monthly_flows(code: str, fx_pts: dict, fx_how: str, raw: dict, cfg, extra: dict | None = None) -> dict | None:
+    """month by month: national monthly flows (US$, EUR or yen converted to US$, as % of monthly GDP), the IMF's
+    monthly FX-intervention estimate and the monthly change in reserves (US$, as % of monthly GDP)"""
+    gdp = {int(y): v for y, v in (raw["imf"].get("gdp_usd", {}).get(cfg[4]) or {}).items()}
+    fred = raw.get("fred") or {}
+    eurusd = _monthly_avg(fred.get("DEXUSEU") or {})
+    jpyusd = _monthly_avg(fred.get("CCUSMA02JPM618N") or {})
+    srcs, flows = {}, {}
+
+    def scale(m: dict, unit: str) -> dict:
+        out = {}
+        for k, v in m.items():
+            g = gdp.get(int(k[:4]))
+            if not g or k[:4] < str(FIRST_YEAR + 1):
+                continue
+            usd = v * 1e6 if unit == "usd_m" else v * 1e6 * eurusd[k] if unit == "eur_m" and k in eurusd else \
+                v * 1e8 / jpyusd[k] if unit == "jpy_100m" and k in jpyusd else None
+            if usd is not None:
+                out[k] = 100 * usd / (g * 1e9 / 12)
+        return out
+
+    for var, (src, sid, unit) in MFLOWS.get(code, {}).items():
+        pts = fred.get(sid) if src == "fred" else (raw.get("mflows") or {}).get(f"{src}:{sid}")
+        if pts:
+            flows[var] = scale(_monthly_avg(pts), unit); srcs[var] = (MFLOW_SRC[src], sid)
+    o = cfg[6].get("fxi")
+    if o and o[0] == "imfx":
+        mkey = o[2][:-2] + ".M"
+        pts = (raw.get("imfsdmx") or {}).get(f"{o[1]}:{mkey}")
+        if pts:
+            flows["fxi"] = {k: v for k, v in _monthly_avg(pts).items() if k[:4] >= str(FIRST_YEAR + 1)}; srcs["fxi"] = ("IMF", f"{o[1]} {mkey}")
+    if "reserves_chg" not in flows:  # change in the stock of reserves (includes valuation changes)
+        rid = FRED_STD["reserves"].format(c=cfg[2], c3=code)
+        st = _monthly_avg(fred.get(rid) or {})
+        if st:
+            flows["reserves_chg"] = scale({k: (v - st[_mprev(k)]) for k, v in st.items() if _mprev(k) in st}, "usd_m"); srcs["reserves_chg"] = ("IMF via FRED", rid, True)
+    for var, (m, unit, src) in (extra or {}).items():
+        flows[var] = scale(m, unit); srcs[var] = src
+    if not flows:
+        return None
+    res = flow_links(_monthly_avg(fx_pts), fx_how, flows, _mprev, MFLOW_ORDER, 48)
+    if res:
+        # valued: change in a US$ stock, so it moves partly with exchange-rate valuation, not only with real flows
+        res["sources"] = {v: {"source": srcs[v][0], "series": srcs[v][1], "valued": len(srcs[v]) > 2 and srcs[v][2]} for v in res["ids"][1:]}
+    return res
 
 
 def build_country(code: str, raw: dict, out: Path) -> dict | None:
@@ -494,6 +639,7 @@ def build_country(code: str, raw: dict, out: Path) -> dict | None:
     ch = {v: _change(levels[v], tr[v]) for v in levels}
     a = analyse(ch, list(VARS))
     qf = quarterly_flows(code, fx_pts, tr["fx"], raw, cfg) if fx_pts else None
+    mf = monthly_flows(code, fx_pts, tr["fx"], raw, cfg) if fx_pts else None
     lab = dict((k, v[0]) for k, v in VARS.items())
     lab["fx"] = f"{currency[0].upper() + currency[1:]} (+ = stronger)" if code == "USA" else f"{currency[0].upper() + currency[1:]} vs US$ (+ = stronger)"
     doc = {
@@ -502,6 +648,7 @@ def build_country(code: str, raw: dict, out: Path) -> dict | None:
                      "first": min(levels[k]) if levels[k] else None, "last": max(levels[k]) if levels[k] else None} for k in a["ids"]},
         **a,
         "quarterly": qf,
+        "monthly": mf,
         "errors": {},
     }
     (out / "indicators").mkdir(parents=True, exist_ok=True)

@@ -134,7 +134,7 @@ MX_FLOWS = {"portfolio_in": ("imfx", "BOP", "MEX.L_NIL_T.P_F.USD.Q"), "fdi_in": 
 def fetch_flows(session) -> dict:
     import indicators  # noqa: PLC0415 (shared IMF helpers)
     out = {"imfsdmx": {}, "imf": {"gdp_usd": {}}}
-    for _, flow, key in MX_FLOWS.values():
+    for _, flow, key in list(MX_FLOWS.values()) + [("imfx", "WPFXI", "MEX.FXI_SPOT_PROXY_GDP.M")]:
         try:
             out["imfsdmx"][f"{flow}:{key}"] = indicators._imf_series(session, flow, key)
         except Exception as e:  # noqa: BLE001
@@ -265,10 +265,20 @@ def build_mexico(raw: dict | None, out: Path) -> dict:
     peso = levels["peso"]
     last = max(peso)
     a = analyse(levels)
-    qf = None
+    qf = mf = None
     if raw.get("imfsdmx"):
         import indicators  # noqa: PLC0415
-        qf = indicators.quarterly_flows("MEX", peso, "peso", raw, (None, None, None, None, "MEX", None, MX_FLOWS, None))
+        cfg = (None, None, None, None, "MEX", None, MX_FLOWS, None)
+        qf = indicators.quarterly_flows("MEX", peso, "peso", raw, cfg)
+        extra = {}
+        res = _monthly(s["SF43707"], "last") if s.get("SF43707") else {}
+        if res:  # reserves, US$ million, end of month
+            extra["reserves_chg"] = ({k: v - res[indicators._mprev(k)] for k, v in res.items() if indicators._mprev(k) in res}, "usd_m", ("Banxico", "SF43707", True))
+        bonds = _monthly(s["SF65218"], "last") if s.get("SF65218") else {}
+        if bonds:  # foreigners' holdings of government bonds, MXN million -> US$ million at the month's peso rate
+            extra["bonds_chg"] = ({k: (v - bonds[indicators._mprev(k)]) / peso[k] for k, v in bonds.items() if indicators._mprev(k) in bonds and peso.get(k)},
+                                  "usd_m", ("Banxico", "SF65218"))
+        mf = indicators.monthly_flows("MEX", peso, "peso", raw, cfg, extra)
     src = {"banxico": "Banxico", "inegi": "INEGI", "ts": "OECD", "derived": "W.E.D."}
     doc = {
         "updated": dt.date.today().isoformat(),
@@ -278,6 +288,7 @@ def build_mexico(raw: dict | None, out: Path) -> dict:
         "now": {"month": last, "per_usd": round(peso[last], 4)},
         **a,
         "quarterly": qf,
+        "monthly": mf,
         "errors": raw.get("errors") or {},
     }
     (out / "mexico.json").write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")))

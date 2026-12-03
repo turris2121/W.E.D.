@@ -84,7 +84,8 @@ function ixSkeleton(d) {
         With about 25 years, a correlation beyond ±0.40 is unlikely to be chance.${anyFlag ? ` ${ixFlag} marks series converted into dollars at the exchange rate, so part of their link with the currency is the conversion itself.` : ""}</p>
       <div class="table-scroll">${ixRank(d)}</div>
     </section>
-    ${d.quarterly ? ixQuarterly(d) : ""}
+    ${d.quarterly ? ixFlows(d, "quarterly") : ""}
+    ${d.monthly ? ixFlows(d, "monthly") : ""}
     <section class="panel">
       <div class="panel-head"><h2>Variables that are really the same signal</h2><span class="muted">correlation of ±0.75 or more with each other</span></div>
       <p class="muted intro">When two variables move almost together, they carry the same information: count them once.</p>
@@ -107,34 +108,44 @@ function ixSkeleton(d) {
 }
 
 const IX_QLAB = { fx: "", portfolio_in: "Foreign portfolio inflows", fdi_in: "Foreign direct investment inflows",
-  fx_buying: "Residents' purchases of foreign currency", fxi: "Central bank FX intervention (purchases)" };
+  fx_buying: "Residents' purchases of foreign currency", fxi: "Central bank FX intervention (purchases)",
+  reserves_chg: "Change in reserves", bonds_chg: "Foreign purchases of government bonds" };
 
-/* capital flows quarter by quarter: same-quarter correlation, and which moves first */
-function ixQuarterly(d) {
-  const q = d.quarterly, lab = (k) => (k === "fx" ? ixLab(d, "fx") : IX_QLAB[k] || k);
+/* capital flows by quarter (d.quarterly) or by month (d.monthly): same-period correlation, and which moves first */
+function ixFlows(d, kind = "quarterly") {
+  const q = d[kind], M = kind === "monthly", per = M ? "month" : "quarter", pers = M ? "months" : "quarters";
+  const lab = (k) => (k === "fx" ? ixLab(d, "fx") : IX_QLAB[k] || k);
+  const src = q.sources || {};
   const order = (x) => {
     const a = Math.abs(x.r_lead ?? 0), b = Math.abs(x.r_lag ?? 0);
-    if (Math.max(a, b) < 0.2) return x.p < 0.05 ? "same quarter only" : "no clear link";
+    if (Math.max(a, b) < 0.2) return x.p < 0.05 ? `same ${per} only` : "no clear link";
     return a > b + 0.05 ? "the flow moves first" : b > a + 0.05 ? `the ${esc(d.currency)} moves first` : "both directions";
   };
   const head = `<thead><tr><th></th>${q.ids.map((k) => `<th><span class="mx-name">${esc(lab(k))}</span></th>`).join("")}</tr></thead>`;
   const body = q.ids.map((a, i) => `<tr class="${i === 0 ? "peso" : ""}"><th>${esc(lab(a))}</th>${q.ids.map((b, j) => {
     if (i === j) return '<td class="self"></td>';
     const c = q.matrix[i][j];
-    return c ? `<td class="${ixCls(c[0])}" title="${esc(lab(a))} vs ${esc(lab(b))}: ${ixSgn(c[0])} over ${c[1]} quarters">${ixCell(c[0])}</td>` : '<td class="r-n"></td>';
+    return c ? `<td class="${ixCls(c[0])}" title="${esc(lab(a))} vs ${esc(lab(b))}: ${ixSgn(c[0])} over ${c[1]} ${pers}">${ixCell(c[0])}</td>` : '<td class="r-n"></td>';
   }).join("")}</tr>`).join("");
-  const rows = q.single.map((x) => `<tr><td>${esc(lab(x.id))}</td><td class="${x.r >= 0 ? "pos" : "neg"}">${ixSgn(x.r)}</td>
+  const rows = q.single.map((x) => `<tr><td>${esc(lab(x.id))}${src[x.id]?.valued ? ' <span class="mx-tag warn">valued in US$</span>' : ""}${
+      M && src[x.id] ? ` <span class="mx-grp-l">${esc(src[x.id].source)}</span>` : ""}</td><td class="${x.r >= 0 ? "pos" : "neg"}">${ixSgn(x.r)}</td>
     <td>${x.p < 0.01 ? '<span class="mx-tag strong">strong</span>' : x.p < 0.05 ? '<span class="mx-tag">clear</span>' : x.p < 0.1 ? '<span class="mx-tag">weak</span>' : '<span class="mx-tag">none</span>'}</td>
     <td>${ixSgn(x.r_lead)}</td><td>${ixSgn(x.r_lag)}</td><td>${order(x)}</td><td class="muted">${esc(x.from)}–${esc(x.to)}</td></tr>`).join("");
+  const Cur = esc(d.currency[0].toUpperCase() + d.currency.slice(1));
+  const intro = M
+    ? `The same comparison month by month: each month's flow (as % of GDP) against the ${esc(d.currency)}'s % change that month. Monthly flows come from each country's own statistics where they are free to use, the IMF's monthly intervention estimate, and the monthly change in reserves.
+       Reserves marked "valued in US$" are the change in the stock of reserves, which also rises when the dollar weakens (non-dollar reserves are worth more), so part of their link is mechanical.`
+    : `Money moving in and out of a country acts within months, which yearly averages blur. Here each quarter's flow (as % of GDP) is set against the ${esc(d.currency)}'s % change in the same quarter, about 100 quarters since 2000.`;
   return `<section class="panel">
-      <div class="panel-head"><h2>Capital flows, quarter by quarter</h2><span class="muted">IMF balance of payments · flows as % of GDP</span></div>
-      <p class="muted intro">Money moving in and out of a country acts within months, which yearly averages blur. Here each quarter's flow (as % of GDP) is set against the ${esc(d.currency)}'s % change in the same quarter, about 100 quarters since 2000.
-        The last columns compare the flow one quarter earlier with the currency now (does the flow move first?), and the currency one quarter earlier with the flow now (does the currency move first?).
-        FX intervention is positive when the central bank buys foreign currency; a positive link means it buys when the ${esc(d.currency)} is strong.</p>
+      <div class="panel-head"><h2>Capital flows, ${per} by ${per}</h2><span class="muted">${M ? "national sources, IMF" : "IMF balance of payments"} · flows as % of GDP</span></div>
+      <p class="muted intro">${intro}
+        The last columns compare the flow one ${per} earlier with the currency now (does the flow move first?), and the currency one ${per} earlier with the flow now (does the currency move first?).
+        FX intervention and reserves are positive when the central bank buys foreign currency; a positive link means it buys when the ${esc(d.currency)} is strong.</p>
       <div class="table-scroll"><table class="mx-matrix">${head}<tbody>${body}</tbody></table></div>
-      <div class="table-scroll"><table><thead><tr><th>Flow</th><th>Same quarter</th><th>Link</th><th>Flow one quarter earlier</th><th>${esc(d.currency[0].toUpperCase() + d.currency.slice(1))} one quarter earlier</th><th>Which moves first</th><th>Quarters</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="table-scroll"><table><thead><tr><th>Flow</th><th>Same ${per}</th><th>Link</th><th>Flow one ${per} earlier</th><th>${Cur} one ${per} earlier</th><th>Which moves first</th><th>${M ? "Months" : "Quarters"}</th></tr></thead><tbody>${rows}</tbody></table></div>
     </section>`;
 }
+const ixQuarterly = (d) => ixFlows(d, "quarterly");
 
 function ixMatrix(d, f) {
   const ids = d.ids, fi = f ? ids.indexOf(f) : -1;
