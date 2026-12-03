@@ -994,3 +994,18 @@ a.pick { text-decoration: none; }
 .cxt-h { margin: 0 0 6px; font-size: 13px; }
 .cxt-h .muted { font-weight: 400; font-size: 12px; }
 #cxt[hidden], #cxe-cross[hidden], #cxf[hidden] { display: none; }
+
+/* Exchange rates: what moves this currency (site/fxdrivers.js) */
+.fd-select { font: inherit; font-size: 13px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 3px 8px; }
+.fd-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 24px; margin: 8px 0 16px; }
+@media (max-width: 900px) { .fd-grid { grid-template-columns: 1fr; } }
+.fd-head { font-size: 15px; margin: 4px 0 8px; }
+.fd-flag { margin: 6px 0; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); font-size: 13px; color: var(--text-2); }
+.fd-note { font-size: 12px; margin: 6px 0; }
+.fd-key { display: inline-block; width: 14px; height: 10px; border-radius: 2px; vertical-align: -1px; }
+.bf.fd-bar { background: var(--accent); }
+table.fd-alone td, table.fd-alone th { font-size: 13px; }
+table.fd-heat td.rc { width: 34px; min-width: 30px; height: 24px; font-size: 10px; cursor: default; }
+table.fd-heat td.rc.top { outline: 2px solid var(--text); outline-offset: -2px; font-weight: 700; }
+table.fd-heat tbody th { white-space: nowrap; }
+#fd-eras { font-size: 13px; }

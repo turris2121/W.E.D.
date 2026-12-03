@@ -907,6 +907,25 @@
       <div class="table-scroll so-table" id="fx-table"></div>
     </section>
     <section class="panel" id="fx-detail" aria-live="polite"></section>
+    <section class="panel" id="fd-panel">
+      <div class="panel-head"><h2>What moves this currency</h2>
+        <select id="fd-country" class="fd-select" aria-label="Choose a currency to analyse"></select></div>
+      <p class="muted intro">Which indicators move with the currency, quarter by quarter, since 2000. "Share of moves" splits the part of the currency's
+        quarterly ups and downs that the indicators explain together (R²) among them, so the shares add up to the total. Then each indicator on its own, and which one led in each 5-year period.
+        Correlation, not proof of cause: a falling currency also pushes up inflation and interest rates.</p>
+      <div id="fd-head"></div>
+      <div class="fd-grid">
+        <div><h3>Share of the currency's moves</h3><div class="bars" id="fd-shares"></div><p class="muted fd-note" id="fd-shares-note"></p></div>
+        <div><h3>Each indicator on its own</h3><div class="table-scroll" id="fd-alone"></div></div>
+      </div>
+      <h3>Over the years: correlation in each 5-year window</h3>
+      <p class="muted fd-note">Each column is the 5 years ending in that year. <span class="fd-key r-p2"></span> blue: the currency strengthens when the indicator rises;
+        <span class="fd-key r-m2"></span> red: it weakens. Darker = stronger link. The outlined cell is the strongest link in that window.</p>
+      <div class="table-scroll" id="fd-heat"></div>
+      <p id="fd-eras"></p>
+      <h3>Across all currencies</h3>
+      <div class="bars" id="fd-summary"></div>
+    </section>
     <section class="panel">
       <div class="panel-head"><h2>Converter</h2><span class="muted">Latest reference rates</span></div>
       <div class="fx-conv" id="fx-conv">
@@ -1466,6 +1485,7 @@
 <script src="stocks.js"></script>
 <script src="commodities.js"></script>
 <script src="currencies.js"></script>
+<script src="fxdrivers.js"></script>
 <script src="purchasing.js"></script>
 <script src="elecfx.js"></script>
 <script src="bonds.js"></script>

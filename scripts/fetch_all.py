@@ -49,6 +49,7 @@ import elecfx  # scripts/elecfx.py (elections, left/right swings and the currenc
 import bonds  # scripts/bonds.py (government bond yields, yield curves, real yields, recession signal)
 import inflation  # scripts/inflation.py (monthly inflation, drivers, targets, IMF forecasts, annual for all countries)
 import timeseries  # scripts/timeseries.py (per-country time-series bundles for the over-time explorer)
+import fxdrivers  # scripts/fxdrivers.py (what moves each currency: Shapley shares, rolling correlations)
 import connect  # scripts/connect.py (one indicator table + cross-links from every tab's output; runs last)
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -1154,6 +1155,11 @@ def main() -> int:
         log(f"Wrote time-series bundles for {ts['countries']} countries")
     except Exception as e:  # noqa: BLE001
         log(f"Time-series bundles failed: {type(e).__name__}: {e}")
+    try:  # what moves each currency (reads the time-series bundles)
+        fdd = fxdrivers.build(OUT)
+        log(f"Wrote currency drivers for {fdd['countries']} currencies")
+    except Exception as e:  # noqa: BLE001
+        log(f"Currency drivers failed: {type(e).__name__}: {e}")
 
     # Connections layer: reads the files written above, so it runs after every other build. Never breaks the build.
     try:
