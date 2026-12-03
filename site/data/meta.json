@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-02T08:00:55+00:00",
+  "generated_at": "2026-12-03T08:05:30+00:00",
   "count": 197,
   "sources": {
     "countries": {
@@ -9,23 +9,23 @@
     },
     "worldbank": {
       "url": "https://data.worldbank.org",
-      "status": "cached",
-      "fetched_at": "2026-12-01T08:05:41+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-03T08:05:30+00:00"
     },
     "fx": {
       "url": "https://www.exchangerate-api.com (open.er-api.com)",
-      "status": "cached",
-      "fetched_at": "2026-12-01T20:09:16+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-03T08:05:30+00:00"
     },
     "politics": {
       "url": "https://www.wikidata.org",
-      "status": "cached",
-      "fetched_at": "2026-12-01T08:05:41+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-03T08:05:30+00:00"
     },
     "elections": {
       "url": "https://www.wikidata.org",
-      "status": "cached",
-      "fetched_at": "2026-12-01T08:05:41+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-03T08:05:30+00:00"
     },
     "ipu": {
       "url": "https://data.ipu.org",
@@ -34,18 +34,19 @@
     },
     "bis": {
       "url": "https://data.bis.org",
-      "status": "cached",
-      "fetched_at": "2026-12-01T08:05:41+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-03T08:05:30+00:00"
     },
     "macro": {
       "url": "https://data-explorer.oecd.org + https://db.nomics.world (IMF WEO, EIA STEO) + https://data.worldbank.org",
-      "status": "cached",
+      "status": "stale",
+      "error": "HTTPSConnectionPool(host='api.worldbank.org', port=443): Read timed out. (read timeout=90)",
       "fetched_at": "2026-12-01T17:21:42+00:00"
     },
     "trade": {
       "url": "https://comtradeplus.un.org",
-      "status": "cached",
-      "fetched_at": "2026-12-01T08:05:41+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-03T08:05:30+00:00"
     },
     "tariffs": {
       "url": "https://data.worldbank.org + https://data-explorer.oecd.org",
@@ -54,8 +55,8 @@
     },
     "us_customs": {
       "url": "https://fiscaldata.treasury.gov + https://comtradeplus.un.org",
-      "status": "cached",
-      "fetched_at": "2026-12-01T08:05:41+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-03T08:05:30+00:00"
     },
     "services": {
       "url": "https://data-explorer.oecd.org (OECD-WTO BaTIS)",
@@ -64,8 +65,8 @@
     },
     "census": {
       "url": "https://www.census.gov/foreign-trade",
-      "status": "cached",
-      "fetched_at": "2026-12-01T08:05:41+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-03T08:05:30+00:00"
     },
     "labour": {
       "url": "https://ilostat.ilo.org (SDMX API)",
@@ -79,8 +80,8 @@
     },
     "energy": {
       "url": "https://ember-energy.org + https://ourworldindata.org/energy + https://globalenergymonitor.org + https://www.worldbank.org/en/research/commodity-markets",
-      "status": "cached",
-      "fetched_at": "2026-12-01T08:05:41+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-03T08:05:30+00:00"
     },
     "health": {
       "url": "https://www.who.int/data/gho (GHO API + Global Health Estimates)",
@@ -94,7 +95,8 @@
     },
     "debt": {
       "url": "https://www.imf.org/external/datamapper + https://data-explorer.oecd.org + https://data.worldbank.org",
-      "status": "cached",
+      "status": "stale",
+      "error": "https://api.worldbank.org/v2/country/USA;CHN;DEU;JPN;IND;GBR;FRA;ITA;CAN;BRA;RUS;KOR;MEX;AUS;ESP;NLD;SAU;VNM;CHE;TUR;URY;ARG/indicator/BX.KLT.DINV.WD.GD.ZS: HTTP 502",
       "fetched_at": "2026-12-01T08:05:41+00:00"
     },
     "society": {
@@ -114,8 +116,8 @@
     },
     "earnings": {
       "url": "https://finnhub.io",
-      "status": "cached",
-      "fetched_at": "2026-12-01T14:42:54+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-03T08:05:30+00:00"
     },
     "taxes": {
       "url": "https://data-explorer.oecd.org (Revenue Statistics, Taxing Wages)",
@@ -124,8 +126,8 @@
     },
     "crypto": {
       "url": "https://www.coingecko.com + https://alternative.me/crypto/fear-and-greed-index/",
-      "status": "cached",
-      "fetched_at": "2026-12-01T14:42:54+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-03T08:05:30+00:00"
     },
     "housing": {
       "url": "https://data.bis.org (property prices, household credit) + https://data-explorer.oecd.org + https://data.worldbank.org",
@@ -139,18 +141,18 @@
     },
     "stocks": {
       "url": "https://fred.stlouisfed.org + https://data-explorer.oecd.org",
-      "status": "cached",
-      "fetched_at": "2026-12-01T20:09:16+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-03T08:05:30+00:00"
     },
     "commodities": {
       "url": "https://www.worldbank.org/en/research/commodity-markets + https://fred.stlouisfed.org",
-      "status": "cached",
-      "fetched_at": "2026-12-01T20:09:16+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-03T08:05:30+00:00"
     },
     "currencies": {
       "url": "https://www.ecb.europa.eu/stats/eurofxref + https://data.bis.org + https://fred.stlouisfed.org",
-      "status": "cached",
-      "fetched_at": "2026-12-01T20:09:16+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-03T08:05:30+00:00"
     },
     "purchasing": {
       "url": "https://pip.worldbank.org + https://data-explorer.oecd.org (Taxing Wages, Income Distribution Database)",
@@ -159,13 +161,13 @@
     },
     "inflation": {
       "url": "https://data.bis.org + https://data-explorer.oecd.org + https://data.worldbank.org + https://www.imf.org/external/datamapper",
-      "status": "cached",
-      "fetched_at": "2026-12-01T22:07:53+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-03T08:05:30+00:00"
     },
     "bonds": {
       "url": "https://data-explorer.oecd.org + https://fred.stlouisfed.org + https://data.ecb.europa.eu + https://www.mof.go.jp + https://www.bankofengland.co.uk + https://www.bankofcanada.ca",
-      "status": "cached",
-      "fetched_at": "2026-12-01T21:04:16+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-03T08:05:30+00:00"
     },
     "elecfx": {
       "url": "https://query.wikidata.org + https://www.parlgov.org + https://data.bis.org + https://www.ecb.europa.eu",
@@ -201,7 +203,7 @@
     "head_of_state": 99.0,
     "head_of_government": 97.0,
     "chambers_with_seats": 98.0,
-    "any_election": 73.6,
+    "any_election": 72.6,
     "next_election_known": 94.9
   }
 }
