@@ -123,7 +123,28 @@ def fetch_mexico(session) -> dict:
         errors[k] = msg
     if "SF17908" not in out:
         raise RuntimeError(f"peso series missing: {errors}")
-    return {"series": out, "errors": errors}
+    return {"series": out, "errors": errors, **fetch_flows(session)}
+
+
+# quarterly capital flows from the IMF data API (no key), analysed the same way as the other Indicators tabs
+MX_FLOWS = {"portfolio_in": ("imfx", "BOP", "MEX.L_NIL_T.P_F.USD.Q"), "fdi_in": ("imfx", "BOP", "MEX.L_NIL_T.D_F.USD.Q"),
+            "fx_buying": ("imfx", "BOP", "MEX.A_NFA_T.O_F2_S1Z.USD.Q"), "fxi": ("imfx", "WPFXI", "MEX.FXI_SPOT_PROXY_GDP.Q")}
+
+
+def fetch_flows(session) -> dict:
+    import indicators  # noqa: PLC0415 (shared IMF helpers)
+    out = {"imfsdmx": {}, "imf": {"gdp_usd": {}}}
+    for _, flow, key in MX_FLOWS.values():
+        try:
+            out["imfsdmx"][f"{flow}:{key}"] = indicators._imf_series(session, flow, key)
+        except Exception as e:  # noqa: BLE001
+            print(f"  IMF {key}: {str(e)[:120]}")
+    try:
+        vals = session.get(indicators.IMF.format(code="NGDPD"), timeout=180).json()["values"]["NGDPD"]
+        out["imf"]["gdp_usd"]["MEX"] = {str(y): v for y, v in vals.get("MEX", {}).items() if v is not None}
+    except Exception as e:  # noqa: BLE001
+        print(f"  IMF GDP: {str(e)[:120]}")
+    return out
 
 
 # --------------------------------------------------------------------------- analysis
@@ -244,6 +265,10 @@ def build_mexico(raw: dict | None, out: Path) -> dict:
     peso = levels["peso"]
     last = max(peso)
     a = analyse(levels)
+    qf = None
+    if raw.get("imfsdmx"):
+        import indicators  # noqa: PLC0415
+        qf = indicators.quarterly_flows("MEX", peso, "peso", raw, (None, None, None, None, "MEX", None, MX_FLOWS, None))
     src = {"banxico": "Banxico", "inegi": "INEGI", "ts": "OECD", "derived": "W.E.D."}
     doc = {
         "updated": dt.date.today().isoformat(),
@@ -252,6 +277,7 @@ def build_mexico(raw: dict | None, out: Path) -> dict:
                  for k, v in VARS.items() if k in levels},
         "now": {"month": last, "per_usd": round(peso[last], 4)},
         **a,
+        "quarterly": qf,
         "errors": raw.get("errors") or {},
     }
     (out / "mexico.json").write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")))

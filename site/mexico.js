@@ -62,6 +62,9 @@ function mxRender() {
     <div class="kpi"><div class="v">${strong.length} of ${d.single.length}</div><div class="l">variables with a clear link to the peso (±0.40 or more, significant)</div></div>
     <div class="kpi"><div class="v">${d.best["3"]?.[0] ? Math.round(d.best["3"][0].adj) + "%" : "–"}</div><div class="l">of the peso's yearly moves explained by the best 3 variables</div></div>`;
   mxMatrix(); mxRank(); mxClusters(); mxBest();
+  const q = document.getElementById("mx-quarterly");
+  if (q && d.quarterly && typeof ixQuarterly === "function")
+    q.innerHTML = ixQuarterly({ quarterly: d.quarterly, currency: "peso", vars: { fx: { label: "Peso vs US$" } } });
 }
 
 function mxMatrix() {

@@ -129,6 +129,16 @@ def _key(name: str) -> str | None:
     return v or None
 
 
+# IMF balance-of-payments capital flows for every country (data API, no key); EUR is the euro area aggregate G163
+IMFX_STD = {"portfolio_in": ("BOP", "{i}.L_NIL_T.P_F.USD.Q"), "fdi_in": ("BOP", "{i}.L_NIL_T.D_F.USD.Q"),
+            "fx_buying": ("BOP", "{i}.A_NFA_T.O_F2_S1Z.USD.Q"), "fxi": ("WPFXI", "{i}.FXI_SPOT_PROXY_GDP.Q")}
+IMFX_MISSING = {("USA", "fxi"), ("EUR", "fxi"), ("JPN", "fxi"), ("GBR", "fxi"), ("CHN", "fx_buying"), ("GBR", "fx_buying"), ("IND", "fx_buying")}
+for _code, _cfg in COUNTRIES.items():
+    for _v, (_flow, _tpl) in IMFX_STD.items():
+        if (_code, _v) not in IMFX_MISSING:
+            _cfg[6].setdefault(_v, ("imfx", _flow, _tpl.format(i={"EUR": "G163"}.get(_code, _code))))
+
+
 def _fred_ids() -> set:
     ids = set()
     for code, (_, _, cc, _, _, _, over, _) in COUNTRIES.items():
