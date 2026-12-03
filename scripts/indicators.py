@@ -1,0 +1,386 @@
+"""Indicators bundle: what moves each currency, country by country (the Mexico tab's method for the other large
+economies). For each currency: a correlation matrix between the country's own variables and its currency, from
+yearly changes, each variable against the currency, and the best 1-3 variable combinations.
+Mexico has its own, richer module (scripts/mexico.py, Banxico + INEGI); this one covers the rest of the 25 largest
+economies. Euro members share one Euro area entry; Saudi Arabia is left out (riyal fixed at 3.75 per US$ since 1986).
+
+Sources:
+  FRED API (FRED_KEY; St. Louis Fed, mirrors OECD and IMF series): exchange rates, overnight / 3-month / 10-year
+    rates, unemployment, industrial production, exports and imports in US$, reserves, consumer confidence, US series
+  IMF World Economic Outlook (DataMapper, no key): GDP growth, current account, government debt and budget balance
+  World Bank (no key): foreign direct investment, remittances, terms of trade
+  Already in the dashboard (site/data/ts/<ISO3>.json): BIS inflation and policy rates, BIS exchange rates and the
+    trade-weighted dollar, OECD stock indexes, BIS credit gap, real house prices
+Output: site/data/indicators/<code>.json (same layout as site/data/mexico.json) and site/data/indicators/index.json.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import itertools
+import json
+import math
+import os
+import time
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+FRED = "https://api.stlouisfed.org/fred/series/observations"
+IMF = "https://www.imf.org/external/datamapper/api/v1/{code}"
+WB = "https://api.worldbank.org/v2/country/all/indicator/{code}"
+FIRST_YEAR = 1999  # yearly changes from 2000
+# converted into US$ at the exchange rate (or a ratio with US$ GDP): part of their link with the currency is the
+# conversion itself, as with Mexico's peso-denominated series. Flagged in the tab; not for the US.
+CONVERTED = {"exports", "imports", "trade_bal", "reserves", "fdi", "remit"}
+
+# variable id: (label, group, transform)   transform: pct = % change, pts = change in points, peso = currency per US$
+VARS = {
+    "fx": ("Currency vs US$ (+ = stronger)", "Currency", "peso"),
+    "policy": ("Central bank rate", "Interest rates", "pts"),
+    "r3m": ("3-month interest rate", "Interest rates", "pts"),
+    "r10": ("10-year government bond yield", "Interest rates", "pts"),
+    "real_rate": ("Real interest rate (3-month − inflation)", "Interest rates", "pts"),
+    "infl": ("Inflation (y/y)", "Prices", "pts"),
+    "gdp": ("GDP growth", "Activity", "pts"),
+    "ip": ("Industrial production", "Activity", "pct"),
+    "unemp": ("Unemployment rate", "Activity", "pts"),
+    "confidence": ("Consumer confidence", "Activity", "pct"),
+    "exports": ("Exports (US$)", "External", "pct"),
+    "imports": ("Imports (US$)", "External", "pct"),
+    "trade_bal": ("Trade balance (US$)", "External", "pts"),
+    "ca": ("Current account (% of GDP)", "External", "pts"),
+    "fdi": ("Foreign direct investment (% of GDP)", "External", "pts"),
+    "remit": ("Remittances received (US$)", "External", "pct"),
+    "tot": ("Terms of trade", "External", "pct"),
+    "reserves": ("International reserves (US$)", "External", "pct"),
+    "debt": ("Government debt (% of GDP)", "Public finances & credit", "pts"),
+    "balance": ("Budget balance (% of GDP)", "Public finances & credit", "pts"),
+    "credit_gap": ("Credit-to-GDP gap", "Public finances & credit", "pts"),
+    "stocks": ("Stock market", "Markets", "pct"),
+    "house": ("Real house prices", "Markets", "pct"),
+}
+# FRED templates by country code ({c}: 2-letter OECD code, {c3}: ISO3)
+FRED_STD = {"fx": "CCUSMA02{c}M618N", "r3m": "IR3TIB01{c}M156N", "r10": "IRLTLT01{c}M156N", "unemp": "LRHUTTTT{c}M156S",
+            "ip": "{c3}PROINDMISMEI", "confidence": "CSCICP03{c}M665S", "exports": "XTEXVA01{c}M667S", "imports": "XTIMVA01{c}M667S",
+            "reserves": "TRESEG{c}M052N", "policy_alt": "IRSTCI01{c}M156N"}
+IMF_CODES = {"gdp": "NGDP_RPCH", "ca": "BCA_NGDPD", "debt": "GGXWDG_NGDP", "balance": "GGXCNL_NGDP"}
+WB_CODES = {"fdi": "BX.KLT.DINV.WD.GD.ZS", "remit": "BX.TRF.PWKR.CD.DT", "tot": "TT.PRI.MRCH.XD.WD"}
+TS_VARS = {"policy": "policy", "infl": "infl", "credit_gap": "credit_gap", "stocks": "stocks", "house": "house", "r10": "y10", "r3m": "y3m", "unemp": "unemp"}
+
+# code: name, currency, FRED code, ISO3 for the ts bundle / IMF / World Bank, overrides {var: ("fred"|"ts", series)}, notes
+COUNTRIES = {
+    "USA": ("United States", "US dollar (trade-weighted)", "US", "USA", "USA", "USA",
+            {"fx": ("ts", "neer"), "policy": ("fred", "FEDFUNDS"), "r3m": ("fred", "TB3MS"), "r10": ("fred", "GS10"), "infl_index": ("fred", "CPIAUCSL"),
+             "unemp": ("fred", "UNRATE"), "ip": ("fred", "INDPRO"), "confidence": ("fred", "UMCSENT"), "reserves": None},
+            "The dollar can't be measured against itself, so here it is the BIS trade-weighted index against the US's trading partners (+ = stronger)."),
+    "EUR": ("Euro area", "euro", "EZ", "EA", "EURO", "EMU",
+            {"fx": ("fred", "DEXUSEU"), "infl_index": ("fred", "CP0000EZ19M086NEST"), "ip": ("fred", "EA19PRINTO01IXOBSAM"), "reserves": None,
+             "r10": ("fred", "IRLTLT01EZM156N"), "r3m": ("fred", "IR3TIB01EZM156N"), "unemp": ("fred", "LRHUTTTTEZM156S")},
+            "One entry for the 20 euro members (Germany, France, Italy, Spain, the Netherlands, Belgium and Ireland among the 25 largest). Euro-area aggregates; the euro started in 1999."),
+    "CHN": ("China", "yuan", "CN", "CHN", "CHN", "CHN", {"ip": None, "unemp": None},
+            "China manages its exchange rate (a daily fixing and a band), so the yuan moves less freely than the other currencies here."),
+    "JPN": ("Japan", "yen", "JP", "JPN", "JPN", "JPN", {}, ""),
+    "GBR": ("United Kingdom", "pound", "GB", "GBR", "GBR", "GBR", {}, ""),
+    "IND": ("India", "rupee", "IN", "IND", "IND", "IND", {"unemp": None, "r3m": None}, "India's monthly data are thinner: no long official unemployment or 3-month rate series."),
+    "RUS": ("Russia", "rouble", "RU", "RUS", "RUS", "RUS", {},
+            "Russia has published much less data since 2022, and capital controls and sanctions have moved the rouble since then. Read with care."),
+    "CAN": ("Canada", "Canadian dollar", "CA", "CAN", "CAN", "CAN", {}, ""),
+    "BRA": ("Brazil", "real", "BR", "BRA", "BRA", "BRA", {}, ""),
+    "KOR": ("South Korea", "won", "KR", "KOR", "KOR", "KOR", {}, ""),
+    "AUS": ("Australia", "Australian dollar", "AU", "AUS", "AUS", "AUS", {"ip": ("fred", "AUSPROINDQISMEI")}, ""),
+    "TUR": ("Turkey", "lira", "TR", "TUR", "TUR", "TUR", {},
+            "The lira lost most of its value in these years, with very high inflation since 2021, so a few crisis years weigh heavily on the correlations."),
+    "IDN": ("Indonesia", "rupiah", "ID", "IDN", "IDN", "IDN", {}, ""),
+    "CHE": ("Switzerland", "Swiss franc", "CH", "CHE", "CHE", "CHE", {"ip": ("fred", "CHEPROINDQISMEI")}, ""),
+    "POL": ("Poland", "zloty", "PL", "POL", "POL", "POL", {}, ""),
+    "ARG": ("Argentina", "Argentine peso", "AR", "ARG", "ARG", "ARG", {"fx": ("ts", "fx_usd")},
+            "Argentina had capital controls (the 'cepo') and parallel exchange rates for much of this period; this is the official rate. A few crisis years (2002, 2014, 2018–19, 2023) dominate the correlations."),
+    "SWE": ("Sweden", "krona", "SE", "SWE", "SWE", "SWE", {}, ""),
+}
+
+
+def _key(name: str) -> str | None:
+    v = os.environ.get(name)
+    env = ROOT / ".env"
+    if not v and env.exists():
+        for line in env.read_text().splitlines():
+            if line.strip().startswith(name + "="):
+                v = line.split("=", 1)[1].strip()
+    return v or None
+
+
+def _fred_ids() -> set:
+    ids = set()
+    for code, (_, _, cc, _, _, _, over, _) in COUNTRIES.items():
+        for var, tpl in FRED_STD.items():
+            o = over.get(var, ...) if var != "policy_alt" else ...
+            if o is ...:
+                ids.add(tpl.format(c=cc, c3=code))
+        for o in over.values():
+            if o and o[0] == "fred":
+                ids.add(o[1])
+    return ids
+
+
+def fetch_indicators(session) -> dict:
+    key = _key("FRED_KEY")
+    if not key:
+        raise RuntimeError("FRED_KEY not set")
+    out = {"fred": {}, "imf": {}, "wb": {}, "errors": {}}
+    for sid in sorted(_fred_ids()):
+        for attempt in range(6):
+            try:
+                r = session.get(FRED, params={"series_id": sid, "api_key": key, "file_type": "json", "observation_start": "1998-01-01"}, timeout=60)
+                if r.status_code == 429:
+                    time.sleep(10 * (attempt + 1))
+                    continue
+                if r.status_code == 400:  # series does not exist
+                    break
+                r.raise_for_status()
+                out["fred"][sid] = {o["date"]: float(o["value"]) for o in r.json().get("observations", []) if o["value"] not in (".", "")}
+                break
+            except Exception as e:  # noqa: BLE001
+                out["errors"][sid] = str(e).replace(key, "***")[:200]
+                time.sleep(3)
+        time.sleep(0.6)  # FRED allows 120 requests a minute
+    isos = {c[4] for c in COUNTRIES.values()}
+    for var, code in IMF_CODES.items():
+        try:
+            vals = session.get(IMF.format(code=code), timeout=180).json()["values"][code]
+            out["imf"][var] = {iso: {int(y): v for y, v in s.items() if v is not None} for iso, s in vals.items() if iso in isos}
+        except Exception as e:  # noqa: BLE001
+            out["errors"]["imf:" + code] = str(e)[:200]
+    wbs = {c[5] for c in COUNTRIES.values()}
+    for var, code in WB_CODES.items():
+        try:
+            rows = session.get(WB.format(code=code), params={"format": "json", "per_page": 20000, "date": f"{FIRST_YEAR - 1}:{dt.date.today().year}"}, timeout=300).json()[1]
+            d: dict = {}
+            for x in rows:
+                if x["value"] is not None and x["countryiso3code"] in wbs:
+                    d.setdefault(x["countryiso3code"], {})[int(x["date"])] = x["value"]
+            out["wb"][var] = d
+        except Exception as e:  # noqa: BLE001
+            out["errors"]["wb:" + code] = str(e)[:200]
+    if not out["fred"]:
+        raise RuntimeError(f"no FRED data: {out['errors']}")
+    return out
+
+
+# --------------------------------------------------------------------------- analysis
+def _yearly(points: dict) -> dict:
+    """{period: v} with periods YYYY-MM-DD, YYYY-MM, YYYY-Qn or int years -> {year: average}, complete years only"""
+    acc: dict[int, dict] = {}
+    for k, v in points.items():
+        if v is None:
+            continue
+        if isinstance(k, int):
+            acc.setdefault(k, {})[k] = v
+            continue
+        y = int(k[:4])
+        sub = k[5:7] if len(k) >= 7 and k[4] == "-" and "Q" not in k else k[5:]
+        acc.setdefault(y, {}).setdefault(sub, []).append(v) if len(k) == 10 else acc.setdefault(y, {}).__setitem__(sub, v)
+    full = max((len(s) for s in acc.values()), default=0)
+    out = {}
+    for y, s in acc.items():
+        if len(s) < full or y < FIRST_YEAR or y >= dt.date.today().year:
+            continue
+        vals = [sum(v) / len(v) if isinstance(v, list) else v for v in s.values()]
+        out[y] = sum(vals) / len(vals)
+    return out
+
+
+def _change(level: dict, how: str) -> dict:
+    out = {}
+    for y, v in level.items():
+        p = level.get(y - 1)
+        if p is None:
+            continue
+        if how in ("pct", "peso"):
+            if v > 0 and p > 0:
+                out[y] = 100 * math.log(v / p) * (-1 if how == "peso" else 1)
+        else:
+            out[y] = v - p
+    return out
+
+
+def _p(r: float, n: int) -> float:
+    if n < 4:
+        return 1.0
+    if abs(r) >= 1:
+        return 0.0
+    t = abs(r) * math.sqrt((n - 2) / (1 - r * r))
+    return math.erfc(t / math.sqrt(2))
+
+
+def analyse(ch: dict, order: list) -> dict:
+    """ch: {var: {year: change}} with the currency first in order"""
+    ids = [v for v in order if v in ch and len(ch[v]) >= 10]
+    cur = ids[0]
+
+    def pair(a, b):
+        ys = sorted(set(ch[a]) & set(ch[b]))
+        return ys, np.array([ch[a][y] for y in ys]), np.array([ch[b][y] for y in ys])
+
+    matrix = []
+    for a in ids:
+        row = []
+        for b in ids:
+            ys, x, y = pair(a, b)
+            if a == b:
+                row.append([1.0, len(ys)])
+            elif len(ys) >= 8 and x.std() > 0 and y.std() > 0:
+                row.append([round(float(np.corrcoef(x, y)[0, 1]), 3), len(ys)])
+            else:
+                row.append(None)
+        matrix.append(row)
+    single = []
+    for v in ids[1:]:
+        ys, x, y = pair(v, cur)
+        if len(ys) < 8 or x.std() == 0 or y.std() == 0:
+            continue
+        r = float(np.corrcoef(x, y)[0, 1])
+        hit = sum(1 for a, b in zip(x, y) if (a > x.mean()) == (b > y.mean()))
+        single.append({"id": v, "r": round(r, 3), "r2": round(100 * r * r, 1), "p": round(_p(r, len(ys)), 4), "n": len(ys),
+                       "hit": round(100 * hit / len(ys)), "from": ys[0], "to": ys[-1]})
+    single.sort(key=lambda d: -abs(d["r"]))
+    best = {}
+    cands = [d["id"] for d in single if d["n"] >= 15]
+    for size in (1, 2, 3):
+        res = []
+        for combo in itertools.combinations(cands, size):
+            ys = sorted(set(ch[cur]).intersection(*[set(ch[c]) for c in combo]))
+            n = len(ys)
+            if n < max(12, size + 8):
+                continue
+            yv = np.array([ch[cur][y] for y in ys])
+            X = np.column_stack([np.ones(n)] + [[ch[c][y] for y in ys] for c in combo])
+            b, *_ = np.linalg.lstsq(X, yv, rcond=None)
+            e = yv - X @ b
+            tss = (yv - yv.mean()) @ (yv - yv.mean())
+            if tss <= 0:
+                continue
+            r2 = 1 - (e @ e) / tss
+            res.append({"vars": list(combo), "r2": round(100 * r2, 1), "adj": round(100 * (1 - (1 - r2) * (n - 1) / (n - size - 1)), 1),
+                        "n": n, "from": ys[0], "to": ys[-1]})
+        best[str(size)] = sorted(res, key=lambda d: -d["adj"])[:5]
+    return {"ids": ids, "matrix": matrix, "single": single, "best": best,
+            "changes": {v: [[y, round(ch[v][y], 3)] for y in sorted(ch[v])] for v in ids}}
+
+
+def _source(code, var, cfg, raw, ts) -> tuple[dict | None, str | None, str | None]:
+    """level series for one variable of one country: (points, source label, series id)"""
+    name, _, cc, tsi, imfi, wbi, over, _ = cfg
+    o = over.get(var, ...)
+    if o is None:
+        return None, None, None
+    if o is not ...:
+        kind, sid = o
+        if kind == "fred":
+            return raw["fred"].get(sid), "FRED", sid
+        s = ts.get(sid)
+        return ({k: v for k, v in s} if s else None), "BIS / OECD", sid
+    if var in IMF_CODES:
+        s = raw["imf"].get(var, {}).get(imfi)
+        return s, "IMF", IMF_CODES[var]
+    if var in WB_CODES:
+        s = raw["wb"].get(var, {}).get(wbi)
+        return s, "World Bank", WB_CODES[var]
+    if var in TS_VARS and TS_VARS[var] in ts and var not in ("r10", "r3m", "unemp"):
+        return {k: v for k, v in ts[TS_VARS[var]]}, "BIS / OECD", TS_VARS[var]
+    if var in FRED_STD:
+        sid = FRED_STD[var].format(c=cc, c3=code)
+        s = raw["fred"].get(sid)
+        if s:
+            return s, "FRED", sid
+    if var == "policy":
+        sid = FRED_STD["policy_alt"].format(c=cc, c3=code)
+        if raw["fred"].get(sid):
+            return raw["fred"][sid], "FRED", sid
+    if var in TS_VARS and TS_VARS[var] in ts:  # fallback for rates and unemployment
+        return {k: v for k, v in ts[TS_VARS[var]]}, "BIS / OECD", TS_VARS[var]
+    return None, None, None
+
+
+def build_country(code: str, raw: dict, out: Path) -> dict | None:
+    cfg = COUNTRIES[code]
+    name, currency, _, tsi, _, _, over, note = cfg
+    tsf = out / "ts" / f"{tsi}.json"
+    ts = (json.loads(tsf.read_text()).get("series") or {}) if tsf.exists() else {}
+    levels, meta = {}, {}
+    for var in VARS:
+        if var in ("real_rate", "trade_bal", "infl"):
+            continue
+        pts, src, sid = _source(code, var, cfg, raw, ts)
+        if pts:
+            levels[var] = _yearly(pts)
+            meta[var] = (src, sid)
+    # inflation: the BIS y/y rate, or the y/y change of a price index
+    if "infl_index" in over and over["infl_index"] and raw["fred"].get(over["infl_index"][1]):
+        idx = _yearly(raw["fred"][over["infl_index"][1]])
+        levels["infl"] = {y: 100 * (v / idx[y - 1] - 1) for y, v in idx.items() if y - 1 in idx}
+        meta["infl"] = ("FRED", over["infl_index"][1])
+    elif "infl" in ts:
+        levels["infl"] = _yearly({k: v for k, v in ts["infl"]})
+        meta["infl"] = ("BIS", "infl")
+    r = levels.get("r3m") or levels.get("policy")
+    if r and "infl" in levels:
+        levels["real_rate"] = {y: r[y] - levels["infl"][y] for y in set(r) & set(levels["infl"])}
+        meta["real_rate"] = ("W.E.D.", None)
+    if "exports" in levels and "imports" in levels:
+        levels["trade_bal"] = {y: levels["exports"][y] - levels["imports"][y] for y in set(levels["exports"]) & set(levels["imports"])}
+        meta["trade_bal"] = ("W.E.D.", None)
+    if not levels.get("fx"):
+        return None
+    tr = {k: VARS[k][2] for k in VARS}
+    if code in ("USA", "EUR"):  # trade-weighted index / US$ per euro: up = stronger
+        tr["fx"] = "pct"
+    ch = {v: _change(levels[v], tr[v]) for v in levels}
+    a = analyse(ch, list(VARS))
+    lab = dict((k, v[0]) for k, v in VARS.items())
+    lab["fx"] = f"{currency[0].upper() + currency[1:]} (+ = stronger)" if code == "USA" else f"{currency[0].upper() + currency[1:]} vs US$ (+ = stronger)"
+    doc = {
+        "code": code, "name": name, "currency": currency, "note": note, "updated": dt.date.today().isoformat(),
+        "vars": {k: {"label": lab[k], "group": VARS[k][1], "source": meta[k][0], "series": meta[k][1], "transform": tr[k], "in_pesos": k in CONVERTED and code != "USA",
+                     "first": min(levels[k]) if levels[k] else None, "last": max(levels[k]) if levels[k] else None} for k in a["ids"]},
+        **a,
+        "errors": {},
+    }
+    (out / "indicators").mkdir(parents=True, exist_ok=True)
+    (out / "indicators" / f"{code}.json").write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")))
+    top = next((s for s in a["single"]), None)
+    return {"code": code, "name": name, "currency": currency, "vars": len(a["ids"]), "years": len(ch["fx"]),
+            "top": top and {"id": top["id"], "label": lab[top["id"]], "r": top["r"]}}
+
+
+def build_indicators(raw: dict | None, out: Path) -> dict:
+    if not raw:
+        raise RuntimeError("no indicator data")
+    index, log = [], []
+    for code in COUNTRIES:
+        try:
+            r = build_country(code, raw, out)
+            if r:
+                index.append(r)
+            else:
+                log.append(f"{code}: no currency series")
+        except Exception as e:  # noqa: BLE001
+            log.append(f"{code}: {type(e).__name__}: {e}")
+    (out / "indicators" / "index.json").write_text(json.dumps({"countries": index, "errors": raw.get("errors") or {}, "log": log}, ensure_ascii=False, separators=(",", ":")))
+    return {"countries": len(index), "log": log}
+
+
+if __name__ == "__main__":
+    import sys
+
+    import requests
+
+    RAW = ROOT / "data" / "raw" / "indicators.json"
+    if RAW.exists() and "--force" not in sys.argv:
+        raw = json.loads(RAW.read_text())["data"]
+    else:
+        raw = fetch_indicators(requests.Session())
+        RAW.write_text(json.dumps({"fetched_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "data": raw}, separators=(",", ":")))
+    print(build_indicators(raw, ROOT / "site" / "data"))
+    for c in json.loads((ROOT / "site" / "data" / "indicators" / "index.json").read_text())["countries"]:
+        print(c["code"], c["vars"], c["years"], c["top"])

@@ -31,6 +31,23 @@
     <button role="tab" id="tab-health" aria-controls="pane-health" data-tab="health" aria-selected="false">Health</button>
     <button role="tab" id="tab-currencies" aria-controls="pane-currencies" data-tab="currencies" aria-selected="false">Exchange rates</button>
     <button role="tab" id="tab-mexico" aria-controls="pane-mexico" data-tab="mexico" aria-selected="false">Mexico</button>
+    <button role="tab" id="tab-ix-usa" aria-controls="pane-ix-usa" data-tab="ix-usa" aria-selected="false">United States</button>
+    <button role="tab" id="tab-ix-eur" aria-controls="pane-ix-eur" data-tab="ix-eur" aria-selected="false">Euro area</button>
+    <button role="tab" id="tab-ix-chn" aria-controls="pane-ix-chn" data-tab="ix-chn" aria-selected="false">China</button>
+    <button role="tab" id="tab-ix-jpn" aria-controls="pane-ix-jpn" data-tab="ix-jpn" aria-selected="false">Japan</button>
+    <button role="tab" id="tab-ix-gbr" aria-controls="pane-ix-gbr" data-tab="ix-gbr" aria-selected="false">United Kingdom</button>
+    <button role="tab" id="tab-ix-ind" aria-controls="pane-ix-ind" data-tab="ix-ind" aria-selected="false">India</button>
+    <button role="tab" id="tab-ix-rus" aria-controls="pane-ix-rus" data-tab="ix-rus" aria-selected="false">Russia</button>
+    <button role="tab" id="tab-ix-can" aria-controls="pane-ix-can" data-tab="ix-can" aria-selected="false">Canada</button>
+    <button role="tab" id="tab-ix-bra" aria-controls="pane-ix-bra" data-tab="ix-bra" aria-selected="false">Brazil</button>
+    <button role="tab" id="tab-ix-kor" aria-controls="pane-ix-kor" data-tab="ix-kor" aria-selected="false">South Korea</button>
+    <button role="tab" id="tab-ix-aus" aria-controls="pane-ix-aus" data-tab="ix-aus" aria-selected="false">Australia</button>
+    <button role="tab" id="tab-ix-tur" aria-controls="pane-ix-tur" data-tab="ix-tur" aria-selected="false">Turkey</button>
+    <button role="tab" id="tab-ix-idn" aria-controls="pane-ix-idn" data-tab="ix-idn" aria-selected="false">Indonesia</button>
+    <button role="tab" id="tab-ix-che" aria-controls="pane-ix-che" data-tab="ix-che" aria-selected="false">Switzerland</button>
+    <button role="tab" id="tab-ix-pol" aria-controls="pane-ix-pol" data-tab="ix-pol" aria-selected="false">Poland</button>
+    <button role="tab" id="tab-ix-arg" aria-controls="pane-ix-arg" data-tab="ix-arg" aria-selected="false">Argentina</button>
+    <button role="tab" id="tab-ix-swe" aria-controls="pane-ix-swe" data-tab="ix-swe" aria-selected="false">Sweden</button>
     <button role="tab" id="tab-banks" aria-controls="pane-banks" data-tab="banks" aria-selected="false">Central banks</button>
     <button role="tab" id="tab-inflation" aria-controls="pane-inflation" data-tab="inflation" aria-selected="false">Inflation</button>
     <button role="tab" id="tab-banking" aria-controls="pane-banking" data-tab="banking" aria-selected="false">Private banks</button>
@@ -985,6 +1002,25 @@
     </section>
   </div>
 
+  <!-- ===================== Indicators: one tab per currency (site/indicators.js fills each pane) ===================== -->
+  <div class="pane" id="pane-ix-usa" role="tabpanel" aria-labelledby="tab-ix-usa" hidden></div>
+  <div class="pane" id="pane-ix-eur" role="tabpanel" aria-labelledby="tab-ix-eur" hidden></div>
+  <div class="pane" id="pane-ix-chn" role="tabpanel" aria-labelledby="tab-ix-chn" hidden></div>
+  <div class="pane" id="pane-ix-jpn" role="tabpanel" aria-labelledby="tab-ix-jpn" hidden></div>
+  <div class="pane" id="pane-ix-gbr" role="tabpanel" aria-labelledby="tab-ix-gbr" hidden></div>
+  <div class="pane" id="pane-ix-ind" role="tabpanel" aria-labelledby="tab-ix-ind" hidden></div>
+  <div class="pane" id="pane-ix-rus" role="tabpanel" aria-labelledby="tab-ix-rus" hidden></div>
+  <div class="pane" id="pane-ix-can" role="tabpanel" aria-labelledby="tab-ix-can" hidden></div>
+  <div class="pane" id="pane-ix-bra" role="tabpanel" aria-labelledby="tab-ix-bra" hidden></div>
+  <div class="pane" id="pane-ix-kor" role="tabpanel" aria-labelledby="tab-ix-kor" hidden></div>
+  <div class="pane" id="pane-ix-aus" role="tabpanel" aria-labelledby="tab-ix-aus" hidden></div>
+  <div class="pane" id="pane-ix-tur" role="tabpanel" aria-labelledby="tab-ix-tur" hidden></div>
+  <div class="pane" id="pane-ix-idn" role="tabpanel" aria-labelledby="tab-ix-idn" hidden></div>
+  <div class="pane" id="pane-ix-che" role="tabpanel" aria-labelledby="tab-ix-che" hidden></div>
+  <div class="pane" id="pane-ix-pol" role="tabpanel" aria-labelledby="tab-ix-pol" hidden></div>
+  <div class="pane" id="pane-ix-arg" role="tabpanel" aria-labelledby="tab-ix-arg" hidden></div>
+  <div class="pane" id="pane-ix-swe" role="tabpanel" aria-labelledby="tab-ix-swe" hidden></div>
+
   <!-- ===================== Housing ===================== -->
   <div class="pane" id="pane-housing" role="tabpanel" aria-labelledby="tab-housing" hidden>
     <section class="panel">
@@ -1527,6 +1563,7 @@
 <script src="currencies.js"></script>
 <script src="fxdrivers.js"></script>
 <script src="mexico.js"></script>
+<script src="indicators.js"></script>
 <script src="purchasing.js"></script>
 <script src="elecfx.js"></script>
 <script src="bonds.js"></script>

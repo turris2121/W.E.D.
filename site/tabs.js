@@ -5,7 +5,7 @@
    Load order: banks.js, then this file. banks.js has its own 3-tab versions of initTabs/tabHash;
    these later declarations replace them, and activateTab() below keeps banks.js's calls working. */
 
-const TAB_NAMES = ["elections", "countries", "trade", "labour", "food", "energy", "health", "banks", "banking", "debt", "costs", "mood", "education", "happiness", "unhappiness", "fiscal", "production", "supply", "materials", "earnings", "taxes", "crypto", "housing", "grid", "internet", "forecast", "recession", "scenario", "modeldata", "stocks", "commodities", "currencies", "connections", "purchasing", "elecfx", "bonds", "inflation", "mexico"];
+const TAB_NAMES = ["elections", "countries", "trade", "labour", "food", "energy", "health", "banks", "banking", "debt", "costs", "mood", "education", "happiness", "unhappiness", "fiscal", "production", "supply", "materials", "earnings", "taxes", "crypto", "housing", "grid", "internet", "forecast", "recession", "scenario", "modeldata", "stocks", "commodities", "currencies", "connections", "purchasing", "elecfx", "bonds", "inflation", "mexico", "ix-usa", "ix-eur", "ix-chn", "ix-jpn", "ix-gbr", "ix-ind", "ix-rus", "ix-can", "ix-bra", "ix-kor", "ix-aus", "ix-tur", "ix-idn", "ix-che", "ix-pol", "ix-arg", "ix-swe"];
 const tabState = { active: "elections", sub: "" };
 
 // Two-level navigation: bundles (top row) group the tabs (second row). Tab ids and #hash links are unchanged;
@@ -18,7 +18,7 @@ const BUNDLES = [
              { label: "Markets", tabs: ["earnings", "stocks", "commodities", "crypto"] }] },
   { id: "society", label: "Society", hint: "How people live", tabs: ["food", "health", "labour", "costs", "purchasing", "housing", "education", "mood", "happiness", "unhappiness"] },
   { id: "model", label: "Econometric model", hint: "Projections, recession risk and scenarios", tabs: ["forecast", "recession", "scenario", "modeldata", "connections", "elecfx"] },
-  { id: "indicators", label: "Indicators", hint: "Which indicators move each country's currency", tabs: ["mexico"] },
+  { id: "indicators", label: "Indicators", hint: "Which indicators move each country's currency", tabs: ["mexico", "ix-usa", "ix-eur", "ix-chn", "ix-jpn", "ix-gbr", "ix-ind", "ix-rus", "ix-can", "ix-bra", "ix-kor", "ix-aus", "ix-tur", "ix-idn", "ix-che", "ix-pol", "ix-arg", "ix-swe"] },
 ];
 const DEFAULT_TAB = "elections"; // landing page; Countries stays first in the Government row
 const bundleState = { active: "government", last: {} };

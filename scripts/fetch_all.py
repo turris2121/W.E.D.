@@ -30,6 +30,7 @@ import elecfx  # scripts/elecfx.py (elections, left/right swings and the currenc
 import energy  # scripts/energy.py (Ember, OWID, GEM pipeline, World Bank energy prices)
 import fiscal  # scripts/fiscal.py (fiscal policy of the 25 largest economies)
 import food  # scripts/food.py (FAOSTAT diets, self-sufficiency, food import partners)
+import indicators  # scripts/indicators.py (Indicators bundle: what moves each currency, 17 currencies)
 import fxdrivers  # scripts/fxdrivers.py (what moves each currency: Shapley shares, rolling correlations)
 import grid  # scripts/grid.py (grid structure, reliability, transition; reuses Energy outputs)
 import health  # scripts/health.py (WHO outcomes, causes of death, health systems, spending, risks)
@@ -97,6 +98,7 @@ MAX_AGE_HOURS = {
     "stocks": 20,          # daily: FRED index closes + OECD monthly share prices
     "commodities": 20,     # World Bank Pink Sheet (monthly, early each month) + FRED daily oil and gas
     "currencies": 20,      # ECB daily reference rates, BIS monthly rates, FRED broad dollar index
+    "indicators": 24 * 3,  # FRED (key FRED_KEY), IMF WEO, World Bank; yearly analysis, so every 3 days is enough
     "mexico": 20,          # Banxico SIE + INEGI BIE (keys BANXICO_KEY, INEGI_KEY), monthly series
     "inflation": 20,       # BIS monthly CPI, OECD breakdown, World Bank annual, IMF forecasts
     "bonds": 20,           # daily: OECD monthly yields, FRED/ECB/MOF/BoE/BoC curves
@@ -139,6 +141,7 @@ SOURCE_URLS = {
     "stocks": "https://fred.stlouisfed.org + https://data-explorer.oecd.org",
     "commodities": "https://www.worldbank.org/en/research/commodity-markets + https://fred.stlouisfed.org",
     "currencies": "https://www.ecb.europa.eu/stats/eurofxref + https://data.bis.org + https://fred.stlouisfed.org",
+    "indicators": "https://fred.stlouisfed.org + https://www.imf.org/external/datamapper + https://data.worldbank.org",
     "mexico": "https://www.banxico.org.mx/SieAPIRest + https://www.inegi.org.mx/app/api/indicadores",
     "inflation": "https://data.bis.org + https://data-explorer.oecd.org + https://data.worldbank.org + https://www.imf.org/external/datamapper",
     "bonds": "https://data-explorer.oecd.org + https://fred.stlouisfed.org + https://data.ecb.europa.eu + https://www.mof.go.jp + https://www.bankofengland.co.uk + https://www.bankofcanada.ca",
@@ -456,6 +459,7 @@ FETCHERS = {
     "commodities": lambda: commodities.fetch_commodities(SESSION),
     "currencies": lambda: currencies.fetch_currencies(SESSION),
     "purchasing": lambda: purchasing.fetch_purchasing(SESSION, dt.date.today().year),
+    "indicators": lambda: indicators.fetch_indicators(SESSION),
     "mexico": lambda: mexico.fetch_mexico(SESSION),
     "inflation": lambda: inflation.fetch_inflation(SESSION),
     "bonds": lambda: bonds.fetch_bonds(SESSION, json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else []),
@@ -1164,6 +1168,12 @@ def main() -> int:
             log(f"Wrote Mexico ({mx['vars']} variables, {mx['years']} years)")
         except Exception as e:  # noqa: BLE001
             log(f"Mexico failed: {type(e).__name__}: {e}")
+    if src.get("indicators"):  # Indicators bundle (needs the time-series bundles)
+        try:
+            ix = indicators.build_indicators(src["indicators"], OUT)
+            log(f"Wrote indicators for {ix['countries']} currencies" + (f"; {'; '.join(ix['log'])}" if ix["log"] else ""))
+        except Exception as e:  # noqa: BLE001
+            log(f"Indicators failed: {type(e).__name__}: {e}")
     try:  # what moves each currency (reads the time-series bundles)
         fdd = fxdrivers.build(OUT)
         log(f"Wrote currency drivers for {fdd['countries']} currencies")
