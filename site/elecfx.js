@@ -214,6 +214,7 @@ function renderEfxCountry() {
       <div class="muted">${es.length} elections since 1994 · ${sw.length} left↔right swing${sw.length === 1 ? "" : "s"} · typical 3-month currency move ±${C.sd3 ?? "—"}%${C.sd1 ? `, typical day ±${C.sd1}%` : ""}</div></div></div>
     <ul class="fx-read">${lines.map((l) => `<li>${l}</li>`).join("")}</ul>
     <div class="chart" id="efx-cv-chart"></div>
+    <div class="cx-chips"><a class="cx-chip" href="#connections/ts~${esc(iso)}~neer~infl" data-go="connections" data-sub="ts~${esc(iso)}~neer~infl">Compare this currency with inflation, rates or growth over time →</a></div>
     <div class="legend"><span><span class="sw" style="background:var(--k-leg);opacity:.35"></span>Left side governs</span><span><span class="sw" style="background:var(--k-pres);opacity:.35"></span>Right side governs</span>
       <span><span class="sw" style="background:var(--muted);opacity:.35"></span>Centre</span><span>│ election (coloured if it swung)</span></div>
     <div class="table-scroll so-table" style="margin-top:10px"><table><thead><tr><th>Election</th><th>Before → after</th><th class="num">Streak</th><th class="num">3 months before</th><th class="num">Next day</th><th class="num">3 months after</th><th class="num">12 months after</th><th>What kind of election</th></tr></thead><tbody>

@@ -983,3 +983,14 @@ a.pick { text-decoration: none; }
 #inf-table tr, #inf-drivers tr { cursor: pointer; }
 #inf-scope { flex-wrap: wrap; }
 #inf-table tr.inf-stale { opacity: .55; }
+
+/* ---------- Connections: one country over time ---------- */
+#cxe-mode { flex-wrap: wrap; }
+#cxt select { font: inherit; font-size: 13px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; max-width: min(340px, 86vw); margin-left: 4px; }
+#cxt-chart svg, #cxt-lagbox svg { width: 100%; height: auto; display: block; }
+.cxt-rec { fill: var(--muted); opacity: .18; }
+.cxt-band { fill: var(--muted); opacity: .14; }
+.cxt-bar { fill: var(--muted); opacity: .55; } .cxt-bar.sig { fill: var(--k-pres); opacity: .9; }
+.cxt-h { margin: 0 0 6px; font-size: 13px; }
+.cxt-h .muted { font-weight: 400; font-size: 12px; }
+#cxt[hidden], #cxe-cross[hidden], #cxf[hidden] { display: none; }

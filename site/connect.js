@@ -110,6 +110,7 @@ function cxFill360(iso) {
     <div class="c360-grid">${groups}</div>
     <p class="caption">The bar shows where ${esc(name)} sits from lowest (left) to highest (right) among the 25 largest economies when it is one of them, otherwise among all countries with data; green is the better end where there is one. Years differ between sources. Click a figure to open its tab.</p>
     ${cxSignalsFor(iso)}
+    <div class="cx-chips"><a class="cx-chip strong" href="#connections/ts~${esc(iso)}" data-go="connections" data-sub="ts~${esc(iso)}">Compare ${esc(name)}'s figures over time →</a></div>
     <div class="cx-chips"><span class="muted">Open ${esc(name)} in:</span> ${Object.entries(L).filter(([t]) => document.getElementById("tab-" + t)).map(([t, s]) => cxLink(t, s, esc(cxTabLabel(t)))).join("")}</div>`;
 }
 
@@ -679,6 +680,16 @@ async function initConnections() {
     if (ev.target.id === "cxe-zadd") { const v = ev.target.value; ev.target.value = ""; if (!v || cxe.z.includes(v) || v === cxe.x || v === cxe.y || cxe.z.length >= 4) return; cxe.z.push(v); }
     if (ev.target.id === "cxe-by") cxe.by = ev.target.value;
     if (ev.target.id === "cxf-y") return;
+    if (ev.target.id.startsWith("cxt-")) {
+      const id = ev.target.id, v = ev.target.value;
+      if (id === "cxt-iso") cxt.iso = v;
+      if (id === "cxt-x") cxt.x = v;
+      if (id === "cxt-y") cxt.y = v;
+      if (id === "cxt-lag") cxt.lag = +v;
+      if (id === "cxt-zadd" && v && !cxt.z.includes(v) && cxt.z.length < 4) cxt.z.push(v);
+      cxtRender(true);
+      return;
+    }
     cxeRender(true);
   });
   pane.addEventListener("click", (ev) => {
@@ -686,6 +697,13 @@ async function initConnections() {
     if (p) { cxe.x = p.dataset.px; cxe.y = p.dataset.py; cxeRender(true); }
     if (f) { cxe.fit = f.dataset.fit; cxeRender(true); }
     if (ev.target.closest("#cxe-swap")) { [cxe.x, cxe.y] = [cxe.y, cxe.x]; cxeRender(true); }
+    const md = ev.target.closest("[data-mode]"), tr = ev.target.closest("[data-tr]"), fq = ev.target.closest("[data-freq]"), tp = ev.target.closest("[data-tpx]"), tz = ev.target.closest("[data-tzrm]");
+    if (md) { cxSetMode(md.dataset.mode, true); return; }
+    if (tr) { cxt.tr = tr.dataset.tr; cxtRender(true); return; }
+    if (fq) { cxt.freq = fq.dataset.freq; cxtRender(true); return; }
+    if (tp) { cxt.x = tp.dataset.tpx; cxt.y = tp.dataset.tpy; cxt.z = []; cxt.lag = 0; cxtRender(true); return; }
+    if (tz) { cxt.z = cxt.z.filter((z) => z !== tz.dataset.tzrm); cxtRender(true); return; }
+    if (ev.target.closest("#cxt-swap")) { [cxt.x, cxt.y] = [cxt.y, cxt.x]; cxtRender(true); return; }
     const rm = ev.target.closest("[data-zrm]");
     if (rm) { cxe.z = cxe.z.filter((z) => z !== rm.dataset.zrm); cxeRender(true); }
     if (ev.target.closest("#cxf-go")) cxfRun();
@@ -698,7 +716,16 @@ async function initConnections() {
     }
   });
   const show = (sub) => {
-    const [a, b, f, zs, by] = decodeURIComponent(sub || "").split("~");
+    const parts = decodeURIComponent(sub || "").split("~");
+    if (parts[0] === "ts") { // one country over time: ts~ISO~x~y~transform~freq~z1,z2~lag
+      const [, iso, x, y, tr, fq, zs, lag] = parts;
+      Object.assign(cxt, { iso: iso || cxt.iso, x: x || cxt.x, y: y || cxt.y, tr: ["yoy", "pop", "level"].includes(tr) ? tr : cxt.tr,
+        freq: fq === "M" ? "M" : "Q", z: zs ? zs.split(",").filter(Boolean) : [], lag: +lag || 0 });
+      cxSetMode("time", false);
+      return;
+    }
+    if (cxe.mode === "time") cxSetMode("cross", false);
+    const [a, b, f, zs, by] = parts;
     if (cx.byId[a] && cx.byId[b]) { cxe.x = a; cxe.y = b; }
     if (["linear", "best", "loess", "none"].includes(f)) cxe.fit = f;
     if (zs !== undefined) cxe.z = zs.split(",").filter((z) => cx.byId[z]).slice(0, 4);
@@ -708,7 +735,18 @@ async function initConnections() {
   if (tabState.active === "connections") show(tabState.sub);
   document.addEventListener("tabshow", (ev) => { if (ev.detail.name === "connections") show(ev.detail.sub); });
   let rz;
-  addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (tabState.active === "connections") cxeRender(false); }, 150); });
+  addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (tabState.active === "connections") (cxe.mode === "time" ? cxtRender(false) : cxeRender(false)); }, 150); });
+}
+
+async function cxSetMode(mode, push) {
+  cxe.mode = mode;
+  document.querySelectorAll("#cxe-mode button").forEach((b) => b.classList.toggle("on", b.dataset.mode === mode));
+  document.getElementById("cxe-cross").hidden = mode === "time";
+  document.getElementById("cxt").hidden = mode !== "time";
+  const finder = document.getElementById("cxf");
+  if (finder) finder.hidden = mode === "time";
+  if (mode === "time") { if (!cxt.inited) { await cxtInit(); cxt.inited = true; } cxtRender(push); }
+  else cxeRender(push);
 }
 
 const cxPf = (p) => (p == null || isNaN(p) ? "—" : p < 0.001 ? "p &lt; 0.001" : "p = " + p.toFixed(p < 0.01 ? 3 : 2));
@@ -1034,4 +1072,227 @@ function cxeCatTable(X, Y, pts, box, stats) {
   box.innerHTML = `<div class="table-scroll"><table class="cxe-st"><thead><tr><th></th>${cy.map((b) => `<th class="num">${esc(Y.cats[String(b)])}</th>`).join("")}</tr></thead><tbody>
     ${cx_.map((a, i) => `<tr><td>${esc(X.cats[String(a)])}</td>${T[i].map((v) => `<td class="num">${v}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
   stats.innerHTML = `<p>${t.p < 0.05 ? "<strong>Clear association</strong>" : t.p < 0.1 ? "Weak evidence of an association" : "No clear association"} between ${esc(cxLow(X.label))} and ${esc(cxLow(Y.label))} (chi-square ${cxPf(t.p)}, strength ${t.v.toFixed(2)} on a 0–1 scale). With few countries per cell this test is rough.</p>`;
+}
+
+// =====================================================================================================
+// One country over time: two series of the same country, their changes, who leads whom, how the link
+// changed, and "+ Add a variable" with time-series (Newey-West) standard errors. Data: data/ts/<ISO>.json
+// =====================================================================================================
+const cxt = { iso: "MEX", x: "neer", y: "infl", tr: "yoy", freq: "Q", z: [], lag: 0, cache: {}, idx: null };
+const CXT_PRESETS = [["neer", "infl", "Currency → inflation"], ["policy", "infl", "Central bank rate → inflation"], ["policy", "house", "Rates → house prices"],
+  ["infl", "y10", "Inflation vs 10-year yield"], ["brent", "infl", "Oil → inflation"], ["unemp", "infl", "Unemployment vs inflation (Phillips curve)"],
+  ["gdp", "stocks", "Growth vs stock market"], ["us_policy", "neer", "Fed rate → currency"], ["policy", "neer", "Central bank rate → currency"]];
+const cxtQ = (m) => `${m.slice(0, 4)}-Q${Math.floor((+m.slice(5, 7) - 1) / 3) + 1}`;
+const cxtPrev = (p, n) => {
+  if (p.includes("Q")) { const t = +p.slice(0, 4) * 4 + (+p.slice(6) - 1) - n; return `${Math.floor(t / 4)}-Q${(((t % 4) + 4) % 4) + 1}`; }
+  const t = +p.slice(0, 4) * 12 + (+p.slice(5, 7) - 1) - n; return `${Math.floor(t / 12)}-${String((((t % 12) + 12) % 12) + 1).padStart(2, "0")}`;
+};
+const cxtX = (p) => (p.includes("Q") ? +p.slice(0, 4) + (+p.slice(6) - 1) / 4 + 0.125 : +p.slice(0, 4) + (+p.slice(5, 7) - 1) / 12 + 1 / 24);
+function cxtToFreq(pts, freq) { // monthly → quarterly averages (at least 2 months), or as is
+  if (freq === "M" || pts[0][0].includes("Q")) return new Map(pts);
+  const acc = new Map();
+  for (const [k, v] of pts) { const q = cxtQ(k), a = acc.get(q) || [0, 0]; a[0] += v; a[1]++; acc.set(q, a); }
+  return new Map([...acc].filter(([, a]) => a[1] >= 2).map(([q, a]) => [q, a[0] / a[1]]));
+}
+function cxtTransform(map, kind, tr, freq) {
+  const L = tr === "yoy" ? (freq === "Q" ? 4 : 12) : tr === "pop" ? 1 : 0, out = new Map();
+  for (const [p, v] of map) {
+    if (!L || kind === "growth") { out.set(p, kind === "fxusd" ? 1 / v : v); continue; } // growth rates are already changes
+    const o = map.get(cxtPrev(p, L));
+    if (o == null || !o) continue;
+    out.set(p, kind === "rate" ? v - o : kind === "fxusd" ? 100 * (o / v - 1) : 100 * (v / o - 1));
+  }
+  return out;
+}
+const cxtUnit = (m, tr) => (m.kind === "growth" ? "% over a year (already a change)" : tr === "level" ? (m.kind === "fxusd" ? "US$ per unit" : m.unit) : m.kind === "rate" ? `points, change over ${tr === "yoy" ? "a year" : "the period"}` : `%, change over ${tr === "yoy" ? "a year" : "the period"}${m.kind === "fxusd" ? " (+ = stronger currency)" : ""}`);
+function cxtAR1(keys, map) {
+  const a = [], b = [];
+  for (let i = 1; i < keys.length; i++) { a.push(map.get(keys[i - 1])); b.push(map.get(keys[i])); }
+  const r = a.length > 3 ? cxPearson(a, b) : 0;
+  return isFinite(r) ? r : 0;
+}
+function cxtNeff(n, ra, rb) { const f = Math.max(-0.95, Math.min(0.95, ra * rb)); return Math.max(4, (n * (1 - f)) / (1 + f)); }
+const cxtP = (r, neff) => cxTP(r * Math.sqrt((neff - 2) / Math.max(1e-12, 1 - r * r)), neff - 2);
+function cxMRegHAC(X, y, L) { // OLS with Newey-West (Bartlett) standard errors
+  const n = y.length, k = X[0].length;
+  if (n <= k + 2) return null;
+  const ls = cxLS(X, y);
+  if (!ls) return null;
+  const inv = [];
+  for (let j = 0; j < k; j++) { const col = cxSolve(ls.XtX, Array.from({ length: k }, (_, i) => (i === j ? 1 : 0))); if (!col) return null; inv.push(col); }
+  const e = X.map((r, i) => y[i] - r.reduce((s, v, j) => s + v * ls.b[j], 0));
+  const g = X.map((r, i) => r.map((v) => v * e[i]));
+  const S = Array.from({ length: k }, () => new Array(k).fill(0));
+  for (let l = 0; l <= L; l++) {
+    const w = l === 0 ? 1 : 1 - l / (L + 1);
+    for (let t = l; t < n; t++) for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) {
+      const v = g[t][a] * g[t - l][b];
+      S[a][b] += l === 0 ? v : w * (v + g[t - l][a] * g[t][b]);
+    }
+  }
+  const V = Array.from({ length: k }, () => new Array(k).fill(0));
+  for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) { let s = 0; for (let c = 0; c < k; c++) for (let d = 0; d < k; d++) s += inv[a][c] * S[c][d] * inv[d][b]; V[a][b] = (s * n) / (n - k); }
+  const my = cxMean(y), tss = y.reduce((s, v) => s + (v - my) ** 2, 0), rss = e.reduce((s, v) => s + v * v, 0);
+  const se = V.map((r, i) => Math.sqrt(Math.max(0, r[i])));
+  return { b: ls.b, se, p: ls.b.map((b, i) => (se[i] > 0 ? cxTP(b / se[i], n - k) : NaN)), r2: tss ? 1 - rss / tss : 0, n, k };
+}
+
+async function cxtIndex() {
+  if (!cxt.idx) cxt.idx = await fetch("data/ts/index.json", { cache: "no-cache" }).then((r) => r.json()).catch(() => ({}));
+  return cxt.idx;
+}
+async function cxtData(iso) {
+  if (!cxt.cache[iso]) cxt.cache[iso] = await fetch(`data/ts/${iso}.json`, { cache: "no-cache" }).then((r) => r.json()).catch(() => null);
+  return cxt.cache[iso];
+}
+function cxtMeta(id) { return (cxt.idx?.[cxt.iso]?.series || []).find((m) => m.id === id); }
+
+async function cxtInit() {
+  const idx = await cxtIndex(), sel = document.getElementById("cxt-iso");
+  if (!sel) return;
+  sel.innerHTML = Object.entries(idx).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([iso, v]) => `<option value="${esc(iso)}">${esc(v.name)} (${v.series.length} series)</option>`).join("");
+}
+
+function cxtFillSelects() {
+  const ser = cxt.idx?.[cxt.iso]?.series || [];
+  const opt = (sel) => ser.map((m) => `<option value="${esc(m.id)}"${m.id === sel ? " selected" : ""}>${esc(m.label)} · ${m.freq === "M" ? "monthly" : "quarterly"} from ${esc(m.first.slice(0, 4))}</option>`).join("");
+  document.getElementById("cxt-iso").value = cxt.iso;
+  document.getElementById("cxt-x").innerHTML = opt(cxt.x);
+  document.getElementById("cxt-y").innerHTML = opt(cxt.y);
+  document.getElementById("cxt-zadd").innerHTML = '<option value="">+ Add a variable…</option>' + ser.filter((m) => m.id !== cxt.x && m.id !== cxt.y && !cxt.z.includes(m.id)).map((m) => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join("");
+  document.getElementById("cxt-zchips").innerHTML = cxt.z.map((z) => `<span class="cx-chip cxe-zchip">${esc(cxtMeta(z)?.label || z)} <button type="button" data-tzrm="${esc(z)}" aria-label="Remove">×</button></span>`).join("");
+  document.getElementById("cxt-presets").innerHTML = CXT_PRESETS.filter(([a, b]) => cxtMeta(a) && cxtMeta(b)).map(([a, b, l]) => `<button type="button" class="cx-chip" data-tpx="${a}" data-tpy="${b}">${esc(l)}</button>`).join("");
+  document.querySelectorAll("#cxt-tr button").forEach((b) => b.classList.toggle("on", b.dataset.tr === cxt.tr));
+  document.querySelectorAll("#cxt-freq button").forEach((b) => b.classList.toggle("on", b.dataset.freq === cxt.freq));
+  document.getElementById("cxt-lag").value = String(cxt.lag);
+}
+
+async function cxtRender(push) {
+  await cxtIndex();
+  if (!cxt.idx[cxt.iso]) cxt.iso = cxt.idx.MEX ? "MEX" : Object.keys(cxt.idx)[0];
+  const ids = (cxt.idx[cxt.iso]?.series || []).map((m) => m.id);
+  if (!ids.includes(cxt.x)) cxt.x = ids.includes("neer") ? "neer" : ids[0];
+  if (!ids.includes(cxt.y) || cxt.y === cxt.x) cxt.y = ids.find((i) => i === "infl" && i !== cxt.x) || ids.find((i) => i !== cxt.x);
+  cxt.z = cxt.z.filter((z) => ids.includes(z) && z !== cxt.x && z !== cxt.y);
+  cxtFillSelects();
+  if (push) setTabSub(["ts", cxt.iso, cxt.x, cxt.y, cxt.tr, cxt.freq, cxt.z.join(","), cxt.lag].join("~"));
+  const D = await cxtData(cxt.iso), X = cxtMeta(cxt.x), Y = cxtMeta(cxt.y);
+  const out = (id, h) => (document.getElementById(id).innerHTML = h);
+  if (!D || !X || !Y) { out("cxt-stats", '<p class="muted">No data for this country.</p>'); return; }
+  let freq = cxt.freq;
+  const allM = [X, Y, ...cxt.z.map(cxtMeta)].every((m) => m.freq === "M");
+  if (freq === "M" && !allM) freq = "Q";
+  const ser = (id) => cxtTransform(cxtToFreq(D.series[id], freq), cxtMeta(id).kind, cxt.tr, freq);
+  const xs = ser(cxt.x), ys = ser(cxt.y);
+  const keys = [...xs.keys()].filter((k) => ys.has(k)).sort();
+  const n = keys.length, per = freq === "Q" ? "quarter" : "month";
+  if (n < 16) { out("cxt-stats", `<p class="muted">Only ${n} ${per}s with both series; pick another pair.</p>`); out("cxt-chart", ""); out("cxt-lagbox", ""); out("cxt-roll", ""); out("cxt-steps", ""); return; }
+  const xv = keys.map((k) => xs.get(k)), yv = keys.map((k) => ys.get(k));
+  const r = cxPearson(xv, yv), rho = cxPearson(cxRanks(xv), cxRanks(yv));
+  const ra = cxtAR1(keys, xs), rb = cxtAR1(keys, ys), neff = cxtNeff(n, ra, rb), p = cxtP(r, neff);
+  // lead / lag
+  const K = freq === "Q" ? 8 : 12, lags = [];
+  for (let k = -K; k <= K; k++) {
+    const a = [], b = [];
+    for (const key of keys) { const yk = ys.get(cxtPrev(key, -k)); if (yk != null) { a.push(xs.get(key)); b.push(yk); } }
+    if (a.length >= 12) lags.push({ k, r: cxPearson(a, b), n: a.length });
+  }
+  const band = 1.96 / Math.sqrt(neff);
+  const best = lags.reduce((m, l) => (Math.abs(l.r) > Math.abs(m.r) ? l : m), lags.find((l) => l.k === 0) || lags[0]);
+  // rolling
+  const W = freq === "Q" ? 20 : 60, roll = [];
+  for (let i = W - 1; i < n; i++) { const rr = cxPearson(xv.slice(i - W + 1, i + 1), yv.slice(i - W + 1, i + 1)); if (isFinite(rr)) roll.push([cxtX(keys[i]), rr, keys[i]]); }
+  const xl = esc(cxLow(X.label)), yl = esc(cxLow(Y.label)), unitWord = freq === "Q" ? "quarter" : "month";
+  const word = (rr) => { const a = Math.abs(rr); return a < 0.2 ? "no clear" : a < 0.4 ? "a weak" : a < 0.6 ? "a moderate" : "a strong"; };
+  let verdict = `<strong>${word(r)[0].toUpperCase() + word(r).slice(1)} ${Math.abs(r) < 0.2 ? "" : r > 0 ? "positive " : "negative "}link</strong> in ${esc(cxt.idx[cxt.iso].name)} over ${n} ${per}s (${keys[0]} to ${keys.at(-1)}): `;
+  verdict += Math.abs(r) < 0.2 ? `when ${xl} changes, ${yl} does not move in step (r = ${r.toFixed(2)}).` : `when ${xl} ${cxt.tr === "level" ? "is higher" : "rises"}, ${yl} tends to ${cxt.tr === "level" ? "be" : ""} ${r > 0 ? (cxt.tr === "level" ? "higher" : "rise") : (cxt.tr === "level" ? "lower" : "fall")} at the same time (r = ${r.toFixed(2)}, ${cxPf(p)}).`;
+  if (best && best.k !== 0 && Math.abs(best.r) > band && Math.abs(best.r) > Math.abs(lags.find((l) => l.k === 0)?.r ?? 0) + 0.05)
+    verdict += best.k > 0 ? ` <strong>${esc(X.label)} moves first</strong>: the link is strongest when ${yl} is measured ${best.k} ${unitWord}${best.k > 1 ? "s" : ""} later (r = ${best.r.toFixed(2)}).`
+      : ` <strong>${esc(Y.label)} moves first</strong>: the link is strongest when ${xl} is measured ${-best.k} ${unitWord}${best.k < -1 ? "s" : ""} later (r = ${best.r.toFixed(2)}).`;
+  const rv = roll.map((x) => x[1]);
+  if (rv.length > 8) {
+    const lo = Math.min(...rv), hi = Math.max(...rv);
+    if (hi - lo > 0.8) verdict += ` The link is <strong>unstable</strong>: over 5-year windows it ranged from ${lo.toFixed(2)} to ${hi.toFixed(2)}.`;
+  }
+  if (cxt.tr === "level") verdict += " ⚠ Levels that both trend over time can look linked without being related; changes are safer.";
+  out("cxt-stats", `<div class="bd-stats compact">
+      <div><span class="l">Correlation (Pearson r)</span><span class="v">${r.toFixed(2)} <span class="muted">${cxPf(p)}</span></span></div>
+      <div><span class="l">Rank correlation (Spearman)</span><span class="v">${rho.toFixed(2)}</span></div>
+      <div><span class="l">${per[0].toUpperCase() + per.slice(1)}s · effective sample</span><span class="v">${n} · ~${Math.round(neff)}</span></div>
+      <div><span class="l">Strongest at lag</span><span class="v">${best ? (best.k === 0 ? "same time" : best.k > 0 ? `${esc(X.label.split(" (")[0])} leads by ${best.k}` : `${esc(Y.label.split(" (")[0])} leads by ${-best.k}`) : "—"}</span></div></div>
+    <p>${verdict}</p>
+    <p class="caption">${freq !== cxt.freq ? "One series is quarterly, so both are compared quarterly (monthly values averaged). " : ""}Changes over a year overlap from one ${per} to the next, so ${n} ${per}s hold only about ${Math.round(neff)} independent observations; p-values use that effective sample. A lead is a timing pattern, not proof of cause.</p>`);
+  cxtLines(document.getElementById("cxt-chart"), keys, xv, yv, X, Y, D.recessions || []);
+  cxtLagBars(document.getElementById("cxt-lagbox"), lags, band, X, Y, unitWord);
+  if (typeof dbLines === "function") {
+    if (roll.length > 4) dbLines(document.getElementById("cxt-roll"), [{ name: "5-year rolling correlation", color: "var(--k-pres)", pts: roll }], { yFmt: (v) => v.toFixed(1), monthly: true, refs: [[0, ""]] });
+    else document.getElementById("cxt-roll").innerHTML = '<p class="muted">Not enough history for 5-year windows.</p>';
+  }
+  cxtSteps(D, freq, ser);
+}
+
+function cxtSteps(D, freq, ser) {
+  const el = document.getElementById("cxt-steps"), X = cxtMeta(cxt.x), Y = cxtMeta(cxt.y);
+  if (!cxt.z.length && !cxt.lag) { el.innerHTML = '<p class="muted">Add variables above to test whether the link holds once other things are taken into account, or measure the first variable with a lag.</p>'; return; }
+  const xs = ser(cxt.x), ys = ser(cxt.y), zs = cxt.z.map((z) => ser(z));
+  const keys = [...ys.keys()].filter((k) => xs.has(cxtPrev(k, cxt.lag)) && zs.every((m) => m.has(k))).sort();
+  if (keys.length < 20) { el.innerHTML = `<p class="muted">Only ${keys.length} periods have every series; remove a variable.</p>`; return; }
+  const y = keys.map((k) => ys.get(k)), cols = [keys.map((k) => xs.get(cxtPrev(k, cxt.lag))), ...zs.map((m) => keys.map((k) => m.get(k)))];
+  const L = Math.max(cxt.tr === "yoy" ? (freq === "Q" ? 4 : 12) : 1, Math.floor(4 * (keys.length / 100) ** (2 / 9)));
+  const names = [cxt.x, ...cxt.z], steps = [];
+  for (let s = 0; s <= cxt.z.length; s++) {
+    const m = cxMRegHAC(keys.map((_, i) => [1, ...cols.slice(0, s + 1).map((c) => c[i])]), y, L);
+    if (!m) break;
+    steps.push({ added: s ? cxt.z[s - 1] : null, m, b: m.b[1], se: m.se[1], p: m.p[1] });
+  }
+  const last = steps.at(-1), sdy = Math.sqrt(cxVar(y));
+  const imp = names.slice(0, last.m.k - 1).map((id, j) => {
+    const others = cols.filter((_, q) => q !== j && q < last.m.k - 1);
+    const r2w = others.length ? cxMRegHAC(keys.map((_, i) => [1, ...others.map((c) => c[i])]), y, L)?.r2 ?? 0 : 0;
+    return { id, beta: (last.m.b[j + 1] * Math.sqrt(cxVar(cols[j]))) / sdy, unique: Math.max(0, last.m.r2 - r2w), p: last.m.p[j + 1] };
+  });
+  const u = (v) => `${v > 0 ? "+" : ""}${Math.abs(v) < 0.1 && v !== 0 ? (+v).toPrecision(2) : v.toFixed(2)}`;
+  el.innerHTML = `<h4>Step by step <span class="muted">(same ${keys.length} ${freq === "Q" ? "quarters" : "months"}; ${esc(X.label)}${cxt.lag ? ` measured ${cxt.lag} ${freq === "Q" ? "quarter" : "month"}${cxt.lag > 1 ? "s" : ""} earlier` : ""}; Newey-West standard errors)</span></h4>
+    <div class="table-scroll"><table class="cxe-st"><thead><tr><th>Model</th><th class="num">Effect of 1 unit of ${esc(cxLow(X.label))} on ${esc(cxLow(Y.label))} <span class="muted">90% range</span></th><th></th><th class="num">Explains</th><th>What happened</th></tr></thead><tbody>
+    ${steps.map((s, i) => { const v = i ? cxStepVerdict(steps[i - 1], s) : null;
+      return `<tr><td>${i ? `+ ${esc(cxtMeta(s.added).label)}` : `${esc(X.label)} alone`}</td><td class="num">${u(s.b)} <span class="muted">(${u(s.b - 1.645 * s.se)} to ${u(s.b + 1.645 * s.se)})</span></td><td class="muted">${cxPf(s.p)}</td><td class="num">${(100 * s.m.r2).toFixed(0)}%</td>
+        <td>${v ? `<span class="cxe-v ${v[0]}">${v[1]}${v[0] === "explained" || v[0] === "revealed" ? " " + esc(cxLow(cxtMeta(s.added).label)) : ""}</span>` : ""}</td></tr>`; }).join("")}</tbody></table></div>
+    <h4>Who explains what</h4><div class="cxe-imp">${imp.sort((a, b) => b.unique - a.unique).map((v) => `<div class="cxe-imp-row"><span>${esc(cxtMeta(v.id).label)}</span>
+      <span class="cxe-imp-bar"><span style="width:${Math.min(100, (100 * v.unique) / Math.max(0.01, last.m.r2))}%"></span></span><span class="num">${(100 * v.unique).toFixed(0)} pts</span>
+      <span class="muted">${v.beta >= 0 ? "↑" : "↓"} ${Math.abs(v.beta).toFixed(2)} SD · ${cxPf(v.p)}</span></div>`).join("")}</div>
+    <p class="caption">Effects are per unit of each series as transformed above (points or %). Newey-West standard errors allow for the overlap and persistence of time series (lag ${L}).</p>`;
+}
+
+function cxtLines(box, keys, xv, yv, X, Y, rec) {
+  if (!box || !box.clientWidth || typeof d3 === "undefined") return;
+  const W = box.clientWidth, H = 280, m = { t: 12, r: 54, b: 24, l: 54 };
+  const xs = keys.map(cxtX);
+  const x = d3.scaleLinear().domain(d3.extent(xs)).range([m.l, W - m.r]);
+  const yl = d3.scaleLinear().domain(d3.extent(xv)).nice().range([H - m.b, m.t]), yr = d3.scaleLinear().domain(d3.extent(yv)).nice().range([H - m.b, m.t]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("role", "img").attr("aria-label", `${X.label} and ${Y.label} over time`);
+  for (const q of rec) { const a = cxtX(q) - 0.125; if (a >= x.domain()[0] && a <= x.domain()[1]) svg.append("rect").attr("class", "cxt-rec").attr("x", x(a)).attr("width", Math.max(2, x(a + 0.25) - x(a))).attr("y", m.t).attr("height", H - m.t - m.b); }
+  svg.append("g").attr("class", "grid").selectAll("line").data(yl.ticks(5)).join("line").attr("x1", m.l).attr("x2", W - m.r).attr("y1", yl).attr("y2", yl);
+  svg.append("g").attr("class", "yax").selectAll("text").data(yl.ticks(5)).join("text").attr("x", m.l - 6).attr("y", (v) => yl(v) + 4).attr("text-anchor", "end").attr("fill", "var(--k-pres)").text((v) => d3.format("~g")(v));
+  svg.append("g").attr("class", "yax").selectAll("text").data(yr.ticks(5)).join("text").attr("x", W - m.r + 6).attr("y", (v) => yr(v) + 4).attr("fill", "var(--k-leg)").text((v) => d3.format("~g")(v));
+  svg.append("g").attr("class", "xax").selectAll("text").data(x.ticks(Math.max(3, Math.floor(W / 80))).filter(Number.isInteger)).join("text").attr("x", x).attr("y", H - 6).attr("text-anchor", "middle").text((v) => v);
+  svg.append("path").attr("class", "series").attr("stroke", "var(--k-pres)").attr("d", d3.line().x((_, i) => x(xs[i])).y((v) => yl(v))(xv));
+  svg.append("path").attr("class", "series").attr("stroke", "var(--k-leg)").attr("d", d3.line().x((_, i) => x(xs[i])).y((v) => yr(v))(yv));
+  box.replaceChildren(svg.node());
+  document.getElementById("cxt-legend").innerHTML = `<span><span class="sw" style="background:var(--k-pres)"></span>${esc(X.label)} (left axis; ${esc(cxtUnit(X, cxt.tr))})</span><span><span class="sw" style="background:var(--k-leg)"></span>${esc(Y.label)} (right axis; ${esc(cxtUnit(Y, cxt.tr))})</span>${rec.length ? '<span><span class="sw" style="background:var(--muted);opacity:.3"></span>recession</span>' : ""}`;
+}
+
+function cxtLagBars(box, lags, band, X, Y, unit) {
+  if (!box || !box.clientWidth || typeof d3 === "undefined" || !lags.length) return;
+  const W = box.clientWidth, H = 200, m = { t: 12, r: 10, b: 34, l: 40 };
+  const x = d3.scaleBand().domain(lags.map((l) => l.k)).range([m.l, W - m.r]).padding(0.15), y = d3.scaleLinear().domain([-1, 1]).range([H - m.b, m.t]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("role", "img").attr("aria-label", "Correlation at different lags");
+  svg.append("rect").attr("class", "cxt-band").attr("x", m.l).attr("width", W - m.l - m.r).attr("y", y(band)).attr("height", y(-band) - y(band));
+  svg.append("g").attr("class", "yax").selectAll("text").data([-1, -0.5, 0, 0.5, 1]).join("text").attr("x", m.l - 6).attr("y", (v) => y(v) + 4).attr("text-anchor", "end").text((v) => v);
+  for (const l of lags) {
+    svg.append("rect").attr("class", "cxt-bar" + (Math.abs(l.r) > band ? " sig" : "")).attr("x", x(l.k)).attr("width", x.bandwidth()).attr("y", y(Math.max(0, l.r))).attr("height", Math.abs(y(l.r) - y(0)))
+      .append("title").text(`${l.k > 0 ? `${X.label} leads by ${l.k}` : l.k < 0 ? `${Y.label} leads by ${-l.k}` : "same time"}: r = ${l.r.toFixed(2)} (${l.n} pairs)`);
+  }
+  svg.append("g").attr("class", "xax").selectAll("text").data(lags.filter((l) => l.k % (lags.length > 17 ? 3 : 2) === 0)).join("text").attr("x", (l) => x(l.k) + x.bandwidth() / 2).attr("y", H - m.b + 14).attr("text-anchor", "middle").text((l) => l.k);
+  svg.append("text").attr("class", "cxe-axl").attr("x", (m.l + W - m.r) / 2).attr("y", H - 4).attr("text-anchor", "middle").text(`← ${Y.label.split(" (")[0]} first · ${unit}s · ${X.label.split(" (")[0]} first →`);
+  box.replaceChildren(svg.node());
 }

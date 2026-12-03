@@ -48,6 +48,7 @@ import purchasing  # scripts/purchasing.py (income by class: World Bank PIP; bef
 import elecfx  # scripts/elecfx.py (elections, left/right swings and the currency: regressions)
 import bonds  # scripts/bonds.py (government bond yields, yield curves, real yields, recession signal)
 import inflation  # scripts/inflation.py (monthly inflation, drivers, targets, IMF forecasts, annual for all countries)
+import timeseries  # scripts/timeseries.py (per-country time-series bundles for the over-time explorer)
 import connect  # scripts/connect.py (one indicator table + cross-links from every tab's output; runs last)
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -1147,6 +1148,12 @@ def main() -> int:
         (OUT / "elecfx.json").write_text(json.dumps(efd, ensure_ascii=False, separators=(",", ":")))
         log(f"Wrote elections & currencies ({efd['coverage'].get('elections')} elections, {efd['coverage'].get('swings')} swings, "
             f"{len(efd.get('models', {}))} regressions)")
+
+    try:  # per-country time series for the "one country over time" explorer (reads the files written above)
+        ts = timeseries.build(OUT)
+        log(f"Wrote time-series bundles for {ts['countries']} countries")
+    except Exception as e:  # noqa: BLE001
+        log(f"Time-series bundles failed: {type(e).__name__}: {e}")
 
     # Connections layer: reads the files written above, so it runs after every other build. Never breaks the build.
     try:

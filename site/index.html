@@ -1083,7 +1083,9 @@
   <!-- ===================== Connections explorer ===================== -->
   <div class="pane" id="pane-connections" role="tabpanel" aria-labelledby="tab-connections" hidden>
     <section class="panel">
-      <div class="panel-head"><h2>Connections explorer</h2><span class="muted">Any two figures from any tab, across countries</span></div>
+      <div class="panel-head"><h2>Connections explorer</h2>
+        <div class="seg" id="cxe-mode" role="group" aria-label="Compare"><button data-mode="cross" class="on">Across countries</button><button data-mode="time">One country over time</button></div></div>
+      <div id="cxe-cross">
       <p class="muted intro">Pick two indicators to see whether they move together across countries. Larger dots are the 25 largest economies; click a dot for that country's 360° view.</p>
       <div class="cxe-controls">
         <label>Across <select id="cxe-x" aria-label="Horizontal axis"></select></label>
@@ -1096,12 +1098,38 @@
       <div class="cxe-adds"><span class="muted">Test the link:</span> <span id="cxe-zchips"></span>
         <select id="cxe-zadd" aria-label="Add a variable"></select>
         <label class="muted">Does it depend on <select id="cxe-by" aria-label="Split countries by"></select></label></div>
-      <div class="cx-chips cxe-bycountry" style="margin-top:8px"><span class="muted">One country over time (its elections and its currency):</span>
+      <div class="cx-chips cxe-bycountry" style="margin-top:8px"><span class="muted">One country's elections and its currency:</span>
         <select id="cxe-country" aria-label="Open one country in Elections &amp; currencies"><option value="">Choose a country…</option></select></div>
       <div class="chart" id="cxe-chart" style="margin-top:12px"></div>
       <div id="cxe-stats"></div>
       <div class="cx-chips" id="cxe-src" style="margin-top:6px"></div>
       <div id="cxe-steps" class="cxe-steps"></div>
+      </div>
+      <div id="cxt" hidden>
+        <p class="muted intro">Two series of the same country over time. By default it compares their <strong>changes over a year</strong>, not their levels: two series that both trend upward look linked even when they are not. It also shows who moves first and whether the link has been stable.</p>
+        <div class="cxe-controls">
+          <label>Country <select id="cxt-iso" aria-label="Country"></select></label>
+          <label>First <select id="cxt-x" aria-label="First series"></select></label>
+          <button type="button" id="cxt-swap" class="cx-chip" aria-label="Swap the two series">⇄ swap</button>
+          <label>Second <select id="cxt-y" aria-label="Second series"></select></label>
+        </div>
+        <div class="cxe-controls" style="margin-top:8px">
+          <div class="seg" id="cxt-tr" role="group" aria-label="Compare"><button data-tr="yoy" class="on">Change over a year</button><button data-tr="pop">Change over a quarter/month</button><button data-tr="level">Levels</button></div>
+          <div class="seg" id="cxt-freq" role="group" aria-label="Frequency"><button data-freq="Q" class="on">Quarterly</button><button data-freq="M">Monthly</button></div>
+        </div>
+        <div class="cx-chips" id="cxt-presets" style="margin-top:10px"></div>
+        <div class="legend" id="cxt-legend" style="margin-top:10px"></div>
+        <div class="chart" id="cxt-chart"></div>
+        <div id="cxt-stats"></div>
+        <div class="two" style="margin-top:12px">
+          <div><h4 class="cxt-h">Who moves first? <span class="muted">correlation when one series is shifted in time; shaded = could be chance</span></h4><div class="chart" id="cxt-lagbox"></div></div>
+          <div><h4 class="cxt-h">Has the link been stable? <span class="muted">correlation over moving 5-year windows</span></h4><div class="chart" id="cxt-roll"></div></div>
+        </div>
+        <div class="cxe-adds"><span class="muted">Test the link:</span> <span id="cxt-zchips"></span>
+          <select id="cxt-zadd" aria-label="Add a variable"></select>
+          <label class="muted">Measure the first series <select id="cxt-lag" aria-label="Lag"><option value="0">at the same time</option><option value="1">1 period earlier</option><option value="2">2 periods earlier</option><option value="3">3 periods earlier</option><option value="4">4 periods earlier</option><option value="5">5 periods earlier</option><option value="6">6 periods earlier</option><option value="7">7 periods earlier</option><option value="8">8 periods earlier</option></select></label></div>
+        <div id="cxt-steps" class="cxe-steps"></div>
+      </div>
     </section>
     <section class="panel" id="cxf">
       <div class="panel-head"><h2>Insight finder</h2><span class="muted">What really goes with what, once the usual suspects are held fixed</span></div>
@@ -1115,6 +1143,7 @@
         <div><h3>The figures</h3><p>Every indicator comes from another tab of this dashboard and keeps that tab's source (IMF, World Bank, OECD, BIS, ILO, WHO, Ember, World Happiness Report…). The table is rebuilt every day from the tabs' outputs by <code>scripts/connect.py</code>.</p></div>
         <div><h3>Kinds of relationship</h3><p><strong>Pearson r</strong>: how closely the dots follow a straight line. <strong>Spearman ρ</strong> and <strong>Kendall τ</strong>: whether one rises when the other rises, whatever the shape (ranks, so extreme countries matter less). <strong>Distance correlation</strong> (0 to 1): any kind of dependence, including U-shapes that the others miss; its p-value comes from 200 random shuffles of the data.</p></div>
         <div><h3>Curves</h3><p>Five shapes are fitted by least squares: straight line, logarithmic (fast then flattening), exponential (accelerating), power and quadratic (one bend, e.g. a U). They are ranked by <strong>AIC</strong>, which rewards fit but penalises extra parameters; a curve must beat the straight line by 2 or more to count. <strong>Smoothed</strong> draws a LOESS line that assumes no shape at all.</p></div>
+        <div><h3>One country over time</h3><p>Series come from the other tabs (BIS, OECD, World Bank) and the Econometric model's quarterly data since 2000. Comparing <strong>changes</strong> avoids the classic trap of two trending series looking related. Year-on-year changes overlap, so the p-values use an <strong>effective sample size</strong> based on how persistent each series is, and the step-by-step regressions use <strong>Newey-West</strong> standard errors. A series that moves first is a timing pattern, not proof of cause; relationships can also break when policy regimes change.</p></div>
         <div><h3>Adding variables</h3><p>A <strong>multiple regression</strong> estimates the effect of one figure while holding the others fixed, using only countries that have all of them. If the effect shrinks when a variable is added, that variable explains part of the link (a <em>confounder</em>); if it grows, the variable was hiding it (a <em>suppressor</em>). The <strong>interaction test</strong> checks whether the link differs between two groups of countries. The insight finder corrects for running hundreds of tests (<strong>Benjamini-Hochberg</strong> false discovery rate).</p></div>
         <div><h3>Groups</h3><p>For yes/no or left/right variables (e.g. the government's side, from the Elections &amp; currencies tab) the explorer compares the groups: difference in averages with <strong>Welch's t-test</strong>, the <strong>Mann-Whitney</strong> rank test, effect size (Cohen's d), and <strong>Fisher's exact test</strong> when both variables are groups.</p></div>
         <div><h3>Holding income fixed</h3><p>Rich countries score better on many things at once. The partial correlation removes the part of both figures explained by GDP per person (log scale). If the link mostly disappears, income is the common driver.</p></div>
