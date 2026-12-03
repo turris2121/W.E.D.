@@ -140,19 +140,23 @@ for _code, _cfg in COUNTRIES.items():
 
 
 # monthly capital flows from national sources (free, no key except FRED): (source, series id, unit)
-#   units: usd_m = US$ million, eur_m = EUR million, jpy_100m = 100 million yen, gdp = already % of GDP, usd_m_stock = US$ million stock
+#   units: usd_m = US$ million, eur_m = EUR million, jpy_100m = 100 million yen, cad_m = C$ million; an optional 4th item -1 flips the sign
 ECB = "https://data-api.ecb.europa.eu/service/data/BP6/{key}"
 BOJ = "https://www.stat-search.boj.or.jp/api/v1/getDataCode"
 BCB = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.{code}/dados"
+DBNOMICS = "https://api.db.nomics.world/v22/series/{sid}"  # mirror of Statistics Canada tables (statcan.gc.ca blocks automated downloads)
 MFLOWS = {
     "USA": {"portfolio_in": ("fred", "FORLTTOTALNET99996", "usd_m")},
     "EUR": {"portfolio_in": ("ecb", "M.N.U2.W1.S1.S1.T.L.FA.P.F._Z.EUR._T.M.N", "eur_m"), "fdi_in": ("ecb", "M.N.U2.W1.S1.S1.T.L.FA.D.F._Z.EUR._T._X.N", "eur_m")},
     "POL": {"portfolio_in": ("ecb", "M.N.PL.W1.S1.S1.T.L.FA.P.F._Z.EUR._T.M.N", "eur_m"), "fdi_in": ("ecb", "M.N.PL.W1.S1.S1.T.L.FA.D.F._Z.EUR._T._X.N", "eur_m")},
     "SWE": {"portfolio_in": ("ecb", "M.N.SE.W1.S1.S1.T.L.FA.P.F._Z.EUR._T.M.N", "eur_m"), "fdi_in": ("ecb", "M.N.SE.W1.S1.S1.T.L.FA.D.F._Z.EUR._T._X.N", "eur_m")},
     "JPN": {"portfolio_in": ("boj", "BPBP6JYNFL2", "jpy_100m"), "fdi_in": ("boj", "BPBP6JYNFL13", "jpy_100m"), "reserves_chg": ("boj", "BPBP6JYNFA4", "jpy_100m")},
+    # Statistics Canada table 36-10-0028: foreign net purchases of Canadian securities; Canadians' net flows into foreign
+    # securities are negative when Canadians buy, so the sign is flipped to read as residents' purchases
+    "CAN": {"portfolio_in": ("dbnomics", "STATCAN/36100028/1.1.1", "cad_m"), "res_abroad": ("dbnomics", "STATCAN/36100028/1.23.1", "cad_m", -1)},
     "BRA": {"portfolio_in": ("bcb", "22924", "usd_m"), "fdi_in": ("bcb", "22885", "usd_m"), "reserves_chg": ("bcb", "23043", "usd_m")},
 }
-MFLOW_SRC = {"fred": "FRED (US Treasury TIC)", "ecb": "ECB", "boj": "Bank of Japan", "bcb": "Banco Central do Brasil", "imfx": "IMF", "reserves": "IMF via FRED"}
+MFLOW_SRC = {"dbnomics": "Statistics Canada (via DBnomics)", "fred": "FRED (US Treasury TIC)", "ecb": "ECB", "boj": "Bank of Japan", "bcb": "Banco Central do Brasil", "imfx": "IMF", "reserves": "IMF via FRED"}
 
 
 def _ecb_series(session, key: str) -> dict:
@@ -187,14 +191,21 @@ def _bcb_series(session, code: str) -> dict:
     return out
 
 
+def _dbnomics_series(session, sid: str) -> dict:
+    r = session.get(DBNOMICS.format(sid=sid), params={"observations": 1}, timeout=120)
+    r.raise_for_status()
+    d = r.json()["series"]["docs"][0]
+    return {p: float(v) for p, v in zip(d["period"], d["value"]) if isinstance(v, (int, float))}
+
+
 def fetch_monthly_flows(session) -> tuple[dict, dict]:
     pts, errors = {}, {}
     for spec in MFLOWS.values():
-        for src, sid, _ in spec.values():
+        for src, sid, *_ in spec.values():
             if src == "fred":
                 continue  # fetched with the other FRED series
             try:
-                pts[f"{src}:{sid}"] = {"ecb": _ecb_series, "boj": _boj_series, "bcb": _bcb_series}[src](session, sid)
+                pts[f"{src}:{sid}"] = {"ecb": _ecb_series, "boj": _boj_series, "bcb": _bcb_series, "dbnomics": _dbnomics_series}[src](session, sid)
             except Exception as e:  # noqa: BLE001
                 errors[f"{src}:{sid}"] = str(e)[:200]
     return pts, errors
@@ -211,7 +222,7 @@ def _fred_ids() -> set:
             if o and o[0] == "fred":
                 ids.add(o[1])
     for spec in MFLOWS.values():
-        ids |= {sid for src, sid, _ in spec.values() if src == "fred"}
+        ids |= {o[1] for o in spec.values() if o[0] == "fred"}
     return ids
 
 
@@ -536,7 +547,7 @@ def flow_links(lv: dict, fx_how: str, flows: dict, prev, order: list, min_n: int
             "series": {v: [[k, round(series[v][k], 3)] for k in sorted(series[v])] for v in ids}}
 
 
-MFLOW_ORDER = ["portfolio_in", "fdi_in", "fxi", "reserves_chg", "bonds_chg"]
+MFLOW_ORDER = ["portfolio_in", "fdi_in", "res_abroad", "fxi", "reserves_chg", "bonds_chg"]
 
 
 def _monthly_avg(points: dict) -> dict:
@@ -561,6 +572,7 @@ def monthly_flows(code: str, fx_pts: dict, fx_how: str, raw: dict, cfg, extra: d
     fred = raw.get("fred") or {}
     eurusd = _monthly_avg(fred.get("DEXUSEU") or {})
     jpyusd = _monthly_avg(fred.get("CCUSMA02JPM618N") or {})
+    cadusd = _monthly_avg(fred.get("CCUSMA02CAM618N") or {})
     srcs, flows = {}, {}
 
     def scale(m: dict, unit: str) -> dict:
@@ -570,15 +582,16 @@ def monthly_flows(code: str, fx_pts: dict, fx_how: str, raw: dict, cfg, extra: d
             if not g or k[:4] < str(FIRST_YEAR + 1):
                 continue
             usd = v * 1e6 if unit == "usd_m" else v * 1e6 * eurusd[k] if unit == "eur_m" and k in eurusd else \
-                v * 1e8 / jpyusd[k] if unit == "jpy_100m" and k in jpyusd else None
+                v * 1e8 / jpyusd[k] if unit == "jpy_100m" and k in jpyusd else v * 1e6 / cadusd[k] if unit == "cad_m" and k in cadusd else None
             if usd is not None:
                 out[k] = 100 * usd / (g * 1e9 / 12)
         return out
 
-    for var, (src, sid, unit) in MFLOWS.get(code, {}).items():
+    for var, (src, sid, unit, *sign) in MFLOWS.get(code, {}).items():
         pts = fred.get(sid) if src == "fred" else (raw.get("mflows") or {}).get(f"{src}:{sid}")
         if pts:
-            flows[var] = scale(_monthly_avg(pts), unit); srcs[var] = (MFLOW_SRC[src], sid)
+            sg = sign[0] if sign else 1
+            flows[var] = {k: sg * v for k, v in scale(_monthly_avg(pts), unit).items()}; srcs[var] = (MFLOW_SRC[src], sid)
     o = cfg[6].get("fxi")
     if o and o[0] == "imfx":
         mkey = o[2][:-2] + ".M"
