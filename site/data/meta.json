@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-03T18:07:30+00:00",
+  "generated_at": "2026-12-03T18:34:04+00:00",
   "count": 197,
   "sources": {
     "countries": {
@@ -156,6 +156,11 @@
       "url": "https://pip.worldbank.org + https://data-explorer.oecd.org (Taxing Wages, Income Distribution Database)",
       "status": "cached",
       "fetched_at": "2026-12-01T14:53:33+00:00"
+    },
+    "indicators": {
+      "url": "https://fred.stlouisfed.org + https://www.imf.org/external/datamapper + https://data.worldbank.org",
+      "status": "cached",
+      "fetched_at": "2026-12-03T18:31:21+00:00"
     },
     "mexico": {
       "url": "https://www.banxico.org.mx/SieAPIRest + https://www.inegi.org.mx/app/api/indicadores",
