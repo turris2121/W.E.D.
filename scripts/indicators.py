@@ -9,6 +9,9 @@ Sources:
     rates, unemployment, industrial production, exports and imports in US$, reserves, consumer confidence, US series
   IMF World Economic Outlook (DataMapper, no key): GDP growth, current account, government debt and budget balance
   World Bank (no key): foreign direct investment, remittances, terms of trade
+  IMF data API (SDMX 3.0, api.imf.org, no key), Argentina and India: quarterly balance of payments (foreign portfolio
+    and direct investment inflows, residents' purchases of foreign currency), IMF estimates of central-bank FX
+    intervention, export and import volumes, money-market rate, monetary base, unemployment
   Already in the dashboard (site/data/ts/<ISO3>.json): BIS inflation and policy rates, BIS exchange rates and the
     trade-weighted dollar, OECD stock indexes, BIS credit gap, real house prices
 Output: site/data/indicators/<code>.json (same layout as site/data/mexico.json) and site/data/indicators/index.json.
@@ -28,6 +31,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 FRED = "https://api.stlouisfed.org/fred/series/observations"
 IMF = "https://www.imf.org/external/datamapper/api/v1/{code}"
+IMF_SDMX = "https://api.imf.org/external/sdmx/3.0/data/dataflow/IMF.STA/{flow}/+/{key}"
 WB = "https://api.worldbank.org/v2/country/all/indicator/{code}"
 FIRST_YEAR = 1999  # yearly changes from 2000
 # converted into US$ at the exchange rate (or a ratio with US$ GDP): part of their link with the currency is the
@@ -40,6 +44,7 @@ VARS = {
     "policy": ("Central bank rate", "Interest rates", "pts"),
     "r3m": ("3-month interest rate", "Interest rates", "pts"),
     "r10": ("10-year government bond yield", "Interest rates", "pts"),
+    "money_mkt": ("Money market rate", "Interest rates", "pts"),
     "real_rate": ("Real interest rate (3-month − inflation)", "Interest rates", "pts"),
     "infl": ("Inflation (y/y)", "Prices", "pts"),
     "gdp": ("GDP growth", "Activity", "pts"),
@@ -54,9 +59,16 @@ VARS = {
     "remit": ("Remittances received (US$)", "External", "pct"),
     "tot": ("Terms of trade", "External", "pct"),
     "reserves": ("International reserves (US$)", "External", "pct"),
+    "exp_vol": ("Export volumes", "External", "pct"),
+    "imp_vol": ("Import volumes", "External", "pct"),
+    "portfolio_in": ("Foreign portfolio inflows (US$)", "Capital flows", "pts"),
+    "fdi_in": ("Foreign direct investment inflows (US$)", "Capital flows", "pts"),
+    "fx_buying": ("Residents' purchases of foreign currency (US$)", "Capital flows", "pts"),
+    "fxi": ("Central bank FX intervention (% of GDP)", "Capital flows", "pts"),
     "debt": ("Government debt (% of GDP)", "Public finances & credit", "pts"),
     "balance": ("Budget balance (% of GDP)", "Public finances & credit", "pts"),
     "credit_gap": ("Credit-to-GDP gap", "Public finances & credit", "pts"),
+    "base": ("Monetary base (local currency)", "Public finances & credit", "pct"),
     "stocks": ("Stock market", "Markets", "pct"),
     "house": ("Real house prices", "Markets", "pct"),
 }
@@ -82,7 +94,9 @@ COUNTRIES = {
             "China manages its exchange rate (a daily fixing and a band), so the yuan moves less freely than the other currencies here."),
     "JPN": ("Japan", "yen", "JP", "JPN", "JPN", "JPN", {}, ""),
     "GBR": ("United Kingdom", "pound", "GB", "GBR", "GBR", "GBR", {}, ""),
-    "IND": ("India", "rupee", "IN", "IND", "IND", "IND", {"unemp": None, "r3m": None}, "India's monthly data are thinner: no long official unemployment or 3-month rate series."),
+    "IND": ("India", "rupee", "IN", "IND", "IND", "IND",
+            {"unemp": None, "r3m": None, "portfolio_in": ("imfx", "BOP", "IND.L_NIL_T.P_F.USD.Q"), "fdi_in": ("imfx", "BOP", "IND.L_NIL_T.D_F.USD.Q"),
+             "fxi": ("imfx", "WPFXI", "IND.FXI_SPOT_PROXY_GDP.Q"), "exp_vol": ("imfx", "ITG", "IND.XG_VI.FOB_IX.Q"), "imp_vol": ("imfx", "ITG", "IND.MG_VI.CIF_IX.Q")}, "India's monthly data are thinner: no long official unemployment or 3-month rate series."),
     "RUS": ("Russia", "rouble", "RU", "RUS", "RUS", "RUS", {},
             "Russia has published much less data since 2022, and capital controls and sanctions have moved the rouble since then. Read with care."),
     "CAN": ("Canada", "Canadian dollar", "CA", "CAN", "CAN", "CAN", {}, ""),
@@ -94,7 +108,12 @@ COUNTRIES = {
     "IDN": ("Indonesia", "rupiah", "ID", "IDN", "IDN", "IDN", {}, ""),
     "CHE": ("Switzerland", "Swiss franc", "CH", "CHE", "CHE", "CHE", {"ip": ("fred", "CHEPROINDQISMEI")}, ""),
     "POL": ("Poland", "zloty", "PL", "POL", "POL", "POL", {}, ""),
-    "ARG": ("Argentina", "Argentine peso", "AR", "ARG", "ARG", "ARG", {"fx": ("ts", "fx_usd")},
+    "ARG": ("Argentina", "Argentine peso", "AR", "ARG", "ARG", "ARG",
+            {"fx": ("ts", "fx_usd"), "portfolio_in": ("imfx", "BOP", "ARG.L_NIL_T.P_F.USD.Q"), "fdi_in": ("imfx", "BOP", "ARG.L_NIL_T.D_F.USD.Q"),
+             "fx_buying": ("imfx", "BOP", "ARG.A_NFA_T.O_F2_S1Z.USD.Q"), "fxi": ("imfx", "WPFXI", "ARG.FXI_SPOT_PROXY_GDP.Q"),
+             "exp_vol": ("imfx", "ITG", "ARG.XG_VI.FOB_IX.Q"), "imp_vol": ("imfx", "ITG", "ARG.MG_VI.CIF_IX.Q"),
+             "money_mkt": ("imfx", "MFS_IR", "ARG.MMRT_RT_PT_A_PT.Q"), "base": ("imfx", "MFS_MA", "ARG.BM_MAI.XDC.Q"),
+             "unemp": ("imfx", "LS", "ARG.U.PT.Q")},
             "Argentina had capital controls (the 'cepo') and parallel exchange rates for much of this period; this is the official rate. A few crisis years (2002, 2014, 2018–19, 2023) dominate the correlations."),
     "SWE": ("Sweden", "krona", "SE", "SWE", "SWE", "SWE", {}, ""),
 }
@@ -123,11 +142,35 @@ def _fred_ids() -> set:
     return ids
 
 
+def _imf_series(session, flow: str, key: str) -> dict:
+    """one series from the IMF SDMX 3.0 data API -> {period: value}; periods YYYY-Qn or YYYY-MM"""
+    r = session.get(IMF_SDMX.format(flow=flow, key=key), params={"dimensionAtObservation": "TIME_PERIOD", "attributes": "none"},
+                    headers={"Accept": "application/json"}, timeout=180)
+    r.raise_for_status()
+    j = r.json()["data"]
+    times = j["structures"][0]["dimensions"]["observation"][0]["values"]
+    pts = {}
+    for s in j["dataSets"][0].get("series", {}).values():
+        for t, ob in s.get("observations", {}).items():
+            v = ob[0] if isinstance(ob, list) else ob
+            try:
+                v = float(v)
+            except (TypeError, ValueError):
+                continue
+            per = times[int(t)]["value"]
+            if "-M" in per:
+                per = per.replace("-M", "-")
+            pts[per] = v
+    if not pts:
+        raise RuntimeError("no observations")
+    return pts
+
+
 def fetch_indicators(session) -> dict:
     key = _key("FRED_KEY")
     if not key:
         raise RuntimeError("FRED_KEY not set")
-    out = {"fred": {}, "imf": {}, "wb": {}, "errors": {}}
+    out = {"fred": {}, "imf": {}, "wb": {}, "imfsdmx": {}, "errors": {}}
     for sid in sorted(_fred_ids()):
         for attempt in range(6):
             try:
@@ -144,6 +187,15 @@ def fetch_indicators(session) -> dict:
                 out["errors"][sid] = str(e).replace(key, "***")[:200]
                 time.sleep(3)
         time.sleep(0.6)  # FRED allows 120 requests a minute
+    for cfg in COUNTRIES.values():
+        for o in cfg[6].values():
+            if not o or o[0] != "imfx":
+                continue
+            flow, key = o[1], o[2]
+            try:
+                out["imfsdmx"][f"{flow}:{key}"] = _imf_series(session, flow, key)
+            except Exception as e:  # noqa: BLE001
+                out["errors"][f"imfsdmx:{flow}:{key}"] = str(e)[:200]
     isos = {c[4] for c in COUNTRIES.values()}
     for var, code in IMF_CODES.items():
         try:
@@ -275,9 +327,11 @@ def _source(code, var, cfg, raw, ts) -> tuple[dict | None, str | None, str | Non
     if o is None:
         return None, None, None
     if o is not ...:
-        kind, sid = o
+        kind, sid = o[0], o[1]
         if kind == "fred":
             return raw["fred"].get(sid), "FRED", sid
+        if kind == "imfx":
+            return (raw.get("imfsdmx") or {}).get(f"{sid}:{o[2]}"), "IMF", f"{sid} {o[2]}"
         s = ts.get(sid)
         return ({k: v for k, v in s} if s else None), "BIS / OECD", sid
     if var in IMF_CODES:
