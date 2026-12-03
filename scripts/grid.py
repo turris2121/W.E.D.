@@ -12,7 +12,6 @@ The warning lights and business opportunities are transparent rules, not forecas
 """
 from __future__ import annotations
 
-import datetime as dt
 import json
 import time
 from pathlib import Path
@@ -104,7 +103,7 @@ def build_grid(raw: dict | None, countries: list[dict], out_dir: Path, top: list
             opp.append(f"Construction and equipment supply: {p['construction_gw']:.0f} GW of plants under construction")
         if r.get("opportunity"):
             opp.append(r["opportunity"])
-        counts = {s: sum(1 for l in lights if l["status"] == s) for s in ("ok", "watch", "concern", "na")}
+        counts = {s: sum(1 for light in lights if light["status"] == s) for s in ("ok", "watch", "concern", "na")}
         out.append({
             "iso3": iso, "name": {"CHN": "China", "KOR": "South Korea", "RUS": "Russia", "TUR": "Türkiye"}.get(iso, c.get("name", iso)),
             "flag": c.get("flag"), "gdp_rank": (c.get("economy") or {}).get("gdp_rank"),

@@ -63,7 +63,6 @@ def fetch_model(session) -> dict:
     out = {"gdp": {}, "gdp_yoy": {}, "cpi": {}, "policy": {}, "fx": {}, "credit_gap": {}, "unemp": {}, "y10": {}, "y3m": {},
            "brent": {}, "eo": {}, "imf": {}}
     errors = {}
-    bis_iso = {v: k for k, v in AREAS.items() if k not in EURO or k == "EA"}
 
     # core: quarterly GDP (the model cannot run without it)
     for r in _csv(_get(session, QNA.format(areas="+".join(AREAS)), {"startPeriod": f"{START}-Q1", "format": "csv"})):

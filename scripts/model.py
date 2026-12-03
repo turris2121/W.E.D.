@@ -74,7 +74,6 @@ def _qrange(a: str, b: str):
 
 
 def build_panel(raw: dict, housing_raw: dict | None, countries: list[dict]) -> dict:
-    iso2 = {c["iso3"]: c.get("iso2") for c in countries}
     bis = raw["bis_area"]
     brent = _qavg(raw.get("brent"))
     us_r = _qavg(raw["policy"].get("US"))
@@ -159,7 +158,7 @@ class BVAR:
         T = Y.shape[0]
         rows = []
         for t in range(LAGS, T):
-            rows.append(np.concatenate([[1.0], *(Y[t - l] for l in range(1, LAGS + 1)), X[t]]))
+            rows.append(np.concatenate([[1.0], *(Y[t - lag] for lag in range(1, LAGS + 1)), X[t]]))
         return np.array(rows), Y[LAGS:]
 
     def fit(self, Y, X):
@@ -173,12 +172,12 @@ class BVAR:
             prior = np.zeros(ncoef)
             pen = np.zeros(ncoef)
             pen[0] = 1e-6
-            for l in range(1, LAGS + 1):
+            for lag in range(1, LAGS + 1):
                 for j in range(k):
-                    idx = 1 + (l - 1) * k + j
-                    sd = self.lam / l * (1.0 if i == j else self.cross) * sig[i] / sig[j]
+                    idx = 1 + (lag - 1) * k + j
+                    sd = self.lam / lag * (1.0 if i == j else self.cross) * sig[i] / sig[j]
                     pen[idx] = 1.0 / sd ** 2
-                    if i == j and l == 1 and name != "g":
+                    if i == j and lag == 1 and name != "g":
                         prior[idx] = 0.95  # levels (inflation, rates, unemployment) are persistent
             pen[1 + LAGS * k:] = 1e-4  # exogenous: barely penalised
             s2 = np.var(Yt[:, i]) or 1.0
@@ -191,7 +190,7 @@ class BVAR:
         return self
 
     def step(self, hist, x, shock=None):
-        z = np.concatenate([[1.0], *(hist[-l] for l in range(1, LAGS + 1)), x])
+        z = np.concatenate([[1.0], *(hist[-lag] for lag in range(1, LAGS + 1)), x])
         y = z @ self.B
         if shock is not None:
             y = y + shock
@@ -291,13 +290,15 @@ def country_model(iso: str, cols: dict, rng):
         return {v: [round(float(x), 3) for x in (path - base)[:, i]] for i, v in enumerate(endog)}
 
     if "oil_chg" in exog:
-        Xs = Xf.copy(); Xs[0, exog.index("oil_chg")] += 100 * math.log(1.10)
+        Xs = Xf.copy()
+        Xs[0, exog.index("oil_chg")] += 100 * math.log(1.10)
         scen["oil"] = diff(m.forecast(Y, Xs))
     # policy rate +1 pt: recursive (Cholesky) shock, rate ordered after growth and inflation
     if "r" in endog:
         ri = endog.index("r")
         imp = m.chol[:, ri] / m.chol[ri, ri]
-        sh = np.zeros((H, len(endog))); sh[0] = imp
+        sh = np.zeros((H, len(endog)))
+        sh[0] = imp
         scen["rate"] = diff(m.forecast(Y, Xf, sh))
     # own growth shock (used for the US / China scenarios of those two countries)
     imp = m.chol[:, 0] / m.chol[0, 0]
@@ -306,7 +307,8 @@ def country_model(iso: str, cols: dict, rng):
         sh[h] = -imp
     own = diff(m.forecast(Y, Xf, sh))
     if "pg" in exog:
-        Xs = Xf.copy(); Xs[:4, exog.index("pg")] -= 1.0
+        Xs = Xf.copy()
+        Xs[:4, exog.index("pg")] -= 1.0
         scen["partners"] = diff(m.forecast(Y, Xs))
     return {"endog": endog, "exog": exog, "last_q": qs[-1], "sample": [qs[0], qs[-1]], "n": len(qs),
             "forecast": fc, "annual_growth": annual, "scen": scen, "own_growth_shock": own,
@@ -337,7 +339,8 @@ def _recession_starts(g: dict):
 def _logit(X, y, l2=0.5, iters=50):
     Xb = np.column_stack([np.ones(len(X)), X])
     b = np.zeros(Xb.shape[1])
-    pen = np.full(len(b), l2); pen[0] = 0
+    pen = np.full(len(b), l2)
+    pen[0] = 0
     for _ in range(iters):
         p = 1 / (1 + np.exp(-Xb @ b))
         Wt = p * (1 - p) + 1e-9

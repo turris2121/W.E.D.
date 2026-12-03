@@ -88,7 +88,6 @@ def _portwatch(session, start_year):
 
 
 def fetch_supply(session) -> dict:
-    year = dt.date.today().year
     out, errors = {}, {}
     for key, fn in (("gscpi", lambda: _gscpi(session)), ("chokepoints", lambda: _portwatch(session, 2023))):
         try:
@@ -116,7 +115,9 @@ def _chokepoints(cp: dict) -> list[dict]:
         monthly = {}
         for d in days:
             m = monthly.setdefault(d[0][:7], [0, 0, 0])
-            m[0] += d[1]; m[1] += d[4]; m[2] += 1
+            m[0] += d[1]
+            m[1] += d[4]
+            m[2] += 1
         out.append({"id": pid, "name": c["name"], "last_date": days[-1][0],
                     "transits_30d": avg(recent, 1), "transits_1y_ago": avg(yago, 1), "transits_2023": avg(base, 1),
                     "tankers_30d": avg(recent, 2), "containers_30d": avg(recent, 3),

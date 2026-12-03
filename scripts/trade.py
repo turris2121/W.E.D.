@@ -19,7 +19,6 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import io
-import math
 import os
 import time
 
@@ -514,7 +513,6 @@ def build_trade(raw: dict, tariffs: dict | None, customs: dict | None, countries
                 services: dict | None = None, census: dict | None = None) -> dict:
     by_iso = {c["iso3"]: c for c in countries}
     codes = raw["codes"]
-    code_iso = {str(v): k for k, v in codes.items()}
     piso = raw["partner_iso"]
     reps = raw["reporters"]
     # Economies we can show: those fetched so far, plus mirror-only ones once any partner is in.
@@ -843,7 +841,8 @@ def insights(t: dict) -> list[dict]:
     dep = sorted((e for e in t["economies"] if e["export_partners"] and not e["mirror"]),
                  key=lambda e: -(e["export_partners"][0]["share"] or 0))
     if dep:
-        e = dep[0]; p = e["export_partners"][0]
+        e = dep[0]
+        p = e["export_partners"][0]
         out.append({"kind": "dependence", "title": "Most exposed to one customer",
                     "text": f"{e['name']} sends {p['share']:.0f}% of its goods exports to {p['name']}. "
                             f"A tariff from that one buyer hits a large part of its export economy.",
@@ -907,11 +906,11 @@ def insights(t: dict) -> list[dict]:
     # 10. Tariffs
     us = t.get("us_tariff")
     if us and us.get("latest"):
-        l = us["latest"]
+        latest = us["latest"]
         base = next((r for r in us["monthly"] if r["month"] == "2024-12" and r["rate"]), None)
-        txt = f"US customs duties collected were {l['rate']:.1f}% of goods imports in {_month(l['month'])}"
+        txt = f"US customs duties collected were {latest['rate']:.1f}% of goods imports in {_month(latest['month'])}"
         if base:
-            txt += f", up from {base['rate']:.1f}% in December 2024" if l["rate"] > base["rate"] else \
+            txt += f", up from {base['rate']:.1f}% in December 2024" if latest["rate"] > base["rate"] else \
                    f", versus {base['rate']:.1f}% in December 2024"
         if us.get("duties_prev_12m"):
             txt += f". Duties collected in the last 12 months: {_money(us['duties_12m'])} " \

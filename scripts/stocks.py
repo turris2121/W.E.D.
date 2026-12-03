@@ -78,7 +78,6 @@ def build_stocks(raw: dict | None, countries: list[dict], model_raw: dict | None
     if not raw:
         return {"daily": [], "countries": []}
     by_iso = {c["iso3"]: c for c in countries}
-    today = dt.date.today()
     daily = []
     for sid, pts in raw.get("daily", {}).items():
         if len(pts) < 30:

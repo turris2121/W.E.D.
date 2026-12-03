@@ -16,7 +16,6 @@ import csv
 import datetime as dt
 import io
 import json
-import math
 import time
 
 OECD = ("https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_FINMARK,/.M.IRLT+IR3TIB.......")

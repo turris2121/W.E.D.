@@ -186,7 +186,7 @@ def _fetch_tm(session) -> dict:
     h = next(rows)
     ix = {k: i for i, k in enumerate(h)}
     E, Y, V = ix["Element Code"], ix["Year"], ix["Value"]
-    R, P, C, I = ix["Reporter Country Code (M49)"], ix["Partner Country Code (M49)"], ix["Item Code (CPC)"], ix["Item"]
+    R, P, C, IT = ix["Reporter Country Code (M49)"], ix["Partner Country Code (M49)"], ix["Item Code (CPC)"], ix["Item"]
     group_cache: dict[tuple, str | None] = {}
     by_year: dict[str, dict] = {}
     partners: dict[str, str] = {}
@@ -200,7 +200,7 @@ def _fetch_tm(session) -> dict:
         if y > max_year:
             max_year = y
             by_year = {k: v for k, v in by_year.items() if int(k) >= y - 1}
-        key = (row[C], row[I])
+        key = (row[C], row[IT])
         g = group_cache.get(key, "?")
         if g == "?":
             g = group_cache[key] = tm_group(*key)
@@ -214,7 +214,7 @@ def _fetch_tm(session) -> dict:
         yr = by_year.setdefault(str(y), {}).setdefault(rep, {"groups": defaultdict(lambda: defaultdict(float)),
                                                              "items": defaultdict(lambda: defaultdict(float))})
         yr["groups"][g][par] += v
-        yr["items"][row[I]][par] += v
+        yr["items"][row[IT]][par] += v
     # Per reporter: latest year it reported, pruned to the biggest partners and products.
     out = {}
     for y in sorted(by_year, reverse=True):
@@ -306,7 +306,6 @@ def build_food(raw: dict, countries: list[dict]) -> dict:
                 cands = [it for it in t_raw["items"] if key in it["item"].lower()]
                 if cands:
                     best = max(cands, key=lambda it: it["total"])
-                    tot = sum(it["total"] for it in cands)
                     return {"basis": best["item"].replace(";", ","), "partners": [
                         {"name": partner_names.get(p, p).replace(";", ","), "iso3": partner_iso.get(p.zfill(3)),
                          "share": round(100 * v / best["total"], 1) if best["total"] else None} for p, v in best["partners"][:3]]}

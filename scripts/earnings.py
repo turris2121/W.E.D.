@@ -193,19 +193,24 @@ def build_earnings(raw: dict | None) -> dict:
         reasons, score = [], 0
         if beats:
             if n_beat >= len(beats) - 0 and len(beats) >= 3:
-                reasons.append(("up", f"Beat estimates in all of the last {len(beats)} quarters (average surprise {avg_surprise:+.1f}%)")); score += 1
+                reasons.append(("up", f"Beat estimates in all of the last {len(beats)} quarters (average surprise {avg_surprise:+.1f}%)"))
+                score += 1
             elif n_beat <= len(beats) / 2:
-                reasons.append(("down", f"Beat estimates in only {n_beat} of the last {len(beats)} quarters")); score -= 1
+                reasons.append(("down", f"Beat estimates in only {n_beat} of the last {len(beats)} quarters"))
+                score -= 1
             else:
                 reasons.append(("flat", f"Beat estimates in {n_beat} of the last {len(beats)} quarters"))
         if run13 is not None:
             if run13 >= 20:
-                reasons.append(("down", f"Shares already up {run13:.0f}% in 13 weeks: the bar is high, a beat may be priced in")); score -= 1
+                reasons.append(("down", f"Shares already up {run13:.0f}% in 13 weeks: the bar is high, a beat may be priced in"))
+                score -= 1
             elif run13 <= -15:
-                reasons.append(("up", f"Shares down {abs(run13):.0f}% in 13 weeks: expectations are low, an in-line result can lift them")); score += 1
+                reasons.append(("up", f"Shares down {abs(run13):.0f}% in 13 weeks: expectations are low, an in-line result can lift them"))
+                score += 1
         if bull_now is not None and bull_then is not None and abs(bull_now - bull_then) >= 5:
             up = bull_now > bull_then
-            reasons.append(("up" if up else "down", f"Analysts turning {'more' if up else 'less'} positive: buy ratings {bull_then}% → {bull_now}% in 3 months")); score += 1 if up else -1
+            reasons.append(("up" if up else "down", f"Analysts turning {'more' if up else 'less'} positive: buy ratings {bull_then}% → {bull_now}% in 3 months"))
+            score += 1 if up else -1
         if eps_growth is not None:
             if eps_growth >= 25:
                 reasons.append(("flat", f"Analysts expect EPS up {eps_growth:.0f}% on a year ago: a demanding target"))

@@ -181,7 +181,7 @@ def build_banking(raw: dict | None, countries: list[dict], central_banks: list[d
             "rate_change_12m": rc[0], "rate_period": rc[1], "central_bank": rc[2],
         }
         rec["lights"] = lights(rec)
-        n = {s: sum(1 for l in rec["lights"] if l["status"] == s) for s in ("ok", "watch", "concern", "na")}
+        n = {s: sum(1 for light in rec["lights"] if light["status"] == s) for s in ("ok", "watch", "concern", "na")}
         rec["light_counts"] = n
         out.append(rec)
     return out

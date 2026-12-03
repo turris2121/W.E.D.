@@ -220,7 +220,7 @@ def build_debt(raw: dict | None, countries: list[dict], macro: dict | None) -> d
                    "Emerging markets: reserves compared with what a crisis could drain (short-term debt, deposits, exports). 1–1.5× is considered adequate.",
                    ara and ara[0]),
         ]
-        counts = {s: sum(1 for l in lights if l["status"] == s) for s in ("ok", "watch", "concern", "na")}
+        counts = {s: sum(1 for light in lights if light["status"] == s) for s in ("ok", "watch", "concern", "na")}
 
         def series(d):
             return sorted([int(k), v] for k, v in (d or {}).items())
