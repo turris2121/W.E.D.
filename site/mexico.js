@@ -51,7 +51,7 @@ function mxLoad() {
 }
 
 function mxRender() {
-  const d = mxs.d, peso = d.changes.peso, top = d.single[0];
+  const d = mxs.d, peso = d.changes.peso;
   const yrs = peso.length ? `${peso[0][0]}–${peso[peso.length - 1][0]}` : "";
   document.getElementById("mx-span").textContent = `${d.ids.length} variables · yearly changes ${yrs}`;
   const strong = d.single.filter((s) => Math.abs(s.r) >= 0.4 && s.p < 0.05 && !d.vars[s.id].in_pesos);

@@ -601,7 +601,7 @@ function renderUsPartnerDetail() {
       <div>${table(p.products_highest_rate, "Highest-rate products <span class=\"muted\">(main imports only)</span>")}</div>
     </div>`;
   const box = document.getElementById("tr-usp-chart");
-  const pts = p.monthly.filter((m) => m[1] != null).map(([mo, r], i) => [i, r]);
+  const pts = p.monthly.filter((m) => m[1] != null).map(([, r], i) => [i, r]);
   const labels = p.monthly.filter((m) => m[1] != null).map((m) => m[0]);
   if (!box.clientWidth || !pts.length) return;
   // reuse trLines with a month index on x; relabel ticks afterwards

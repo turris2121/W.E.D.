@@ -70,7 +70,6 @@ function showTab(name, sub = "") {
 
 function showBundle(id) {
   bundleState.active = id;
-  const tabs = BUNDLES.find((b) => b.id === id)?.tabs || [];
   document.querySelectorAll(".bundles [data-bundle]").forEach((b) => b.setAttribute("aria-selected", b.dataset.bundle === id ? "true" : "false"));
   document.querySelectorAll(".tabs .tab-group, .tabs .tab-break").forEach((g) => g.classList.toggle("off", g.dataset.bundle !== id));
   document.querySelector(".tabs")?.classList.toggle("grouped", !!BUNDLES.find((b) => b.id === id)?.groups);

@@ -189,7 +189,6 @@ function renderDbCharts() {
   if (!c) return;
   dbLines(document.getElementById("db-c-debt"), [{ name: "Debt", color: "var(--k-pres)", pts: c.debt_series }],
     { proj: c.projection_from, refs: c.advanced ? [[90, "90%"]] : [[60, "60%"]], yFmt: (v) => v.toFixed(0) + "%", zero: true });
-  const ym = (s) => (s || []).map(([p, v]) => [+p.slice(0, 4) + (+p.slice(5, 7) - 1) / 12, v, p]);
   dbLines(document.getElementById("db-c-ext"), [
     { name: "Current account", color: "var(--k-pres)", pts: c.current_account_series.filter(([y]) => y >= 2015) },
     { name: "FDI inflows", color: "var(--k-ref)", pts: c.external.fdi_in },

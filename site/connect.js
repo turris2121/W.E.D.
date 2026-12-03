@@ -343,7 +343,7 @@ function cxKendall(x, y) { // tau-b and a normal-approximation p-value
   return { tau, p: cxNormP(z) };
 }
 function cxDcorRaw(x, y) {
-  const n = x.length, A = [], B = [];
+  const n = x.length;
   const dbl = (v) => { const D = v.map((a) => v.map((b) => Math.abs(a - b))); const rm = D.map(cxMean), gm = cxMean(rm); return D.map((row, i) => row.map((d, j) => d - rm[i] - rm[j] + gm)); };
   const a = dbl(x), b = dbl(y);
   let ab = 0, aa = 0, bb = 0;
@@ -434,11 +434,11 @@ function cxBetacf(a, b, x) {
   return h;
 }
 function cxLgamma(z) {
-  const g = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+  const g = [76.18009172947146, -86.50532032941678, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
   let x = z, y = z, t = x + 5.5; t -= (x + 0.5) * Math.log(t);
   let s = 1.000000000190015;
   for (const c of g) s += c / ++y;
-  return -t + Math.log((2.5066282746310005 * s) / x);
+  return -t + Math.log((2.5066282746310007 * s) / x);
 }
 function cxIbeta(a, b, x) {
   if (x <= 0) return 0;
@@ -606,7 +606,7 @@ function cxSplit(yId, xId, byId) {
 }
 // Insight finder: for one Y, test every X alone and with each common confounder
 function cxFind(yId) {
-  const Y = cx.byId[yId], res = [];
+  const res = [];
   for (const X of cx.ind.indicators) {
     if (X.id === yId || X.n < 15 || cxMulti(X)) continue;
     const base = cxRows([yId, X.id]);

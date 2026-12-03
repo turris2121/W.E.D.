@@ -98,7 +98,6 @@ function renderFoodDetail(c) {
   });
   const deps = c.groups.filter((g) => g.import_dependency != null);
   const p = c.partners;
-  const groupPartners = (groupName) => p?.groups?.[groupName]?.partners || [];
 
   document.getElementById("fd-detail").innerHTML = `
   <section class="panel">
