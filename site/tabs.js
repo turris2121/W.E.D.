@@ -1,5 +1,5 @@
 "use strict";
-/* Tab bar, grouped in bundles (Government / Industry / Society).
+/* Tab bar, grouped in bundles (Government / Industry / Society / Econometric model / Indicators).
    The active tab lives in the URL hash so links work: #trade, #trade/CHN, #trade/USA-CHN, #banks/JP.
    Country detail links (#FRA, upper case) are handled by app.js and keep working on any tab.
    Load order: banks.js, then this file. banks.js has its own 3-tab versions of initTabs/tabHash;
@@ -12,12 +12,13 @@ const tabState = { active: "elections", sub: "" };
 // opening a tab from any link selects its bundle. A tab not listed in a bundle goes to the last bundle.
 // A bundle may split its tabs into labelled sub-groups ("groups"), each on its own row with a label.
 const BUNDLES = [
-  { id: "government", label: "Government", hint: "Politics, money and the state", tabs: ["countries", "elections", "trade", "debt", "bonds", "currencies", "mexico", "banks", "inflation", "banking", "fiscal", "taxes"] },
+  { id: "government", label: "Government", hint: "Politics, money and the state", tabs: ["countries", "elections", "trade", "debt", "bonds", "currencies", "banks", "inflation", "banking", "fiscal", "taxes"] },
   { id: "industry", label: "Industry", hint: "Infrastructure, production and markets", tabs: ["energy", "grid", "internet", "production", "supply", "materials", "earnings", "stocks", "commodities", "crypto"],
     groups: [{ label: "Infrastructure & production", tabs: ["energy", "grid", "internet", "production", "supply", "materials"] },
              { label: "Markets", tabs: ["earnings", "stocks", "commodities", "crypto"] }] },
   { id: "society", label: "Society", hint: "How people live", tabs: ["food", "health", "labour", "costs", "purchasing", "housing", "education", "mood", "happiness", "unhappiness"] },
   { id: "model", label: "Econometric model", hint: "Projections, recession risk and scenarios", tabs: ["forecast", "recession", "scenario", "modeldata", "connections", "elecfx"] },
+  { id: "indicators", label: "Indicators", hint: "Which indicators move each country's currency", tabs: ["mexico"] },
 ];
 const DEFAULT_TAB = "elections"; // landing page; Countries stays first in the Government row
 const bundleState = { active: "government", last: {} };
