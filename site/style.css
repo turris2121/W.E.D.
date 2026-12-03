@@ -1009,3 +1009,34 @@ table.fd-heat td.rc { width: 34px; min-width: 30px; height: 24px; font-size: 10p
 table.fd-heat td.rc.top { outline: 2px solid var(--text); outline-offset: -2px; font-weight: 700; }
 table.fd-heat tbody th { white-space: nowrap; }
 #fd-eras { font-size: 13px; }
+
+/* Mexico tab (site/mexico.js) */
+.mx-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--text-2); margin: 4px 0 10px; }
+.mx-legend i { display: inline-block; width: 20px; height: 11px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+.mx-legend i.r-z { border: 1px solid var(--border); }
+table.mx-matrix { border-collapse: separate; border-spacing: 2px; width: auto; font-variant-numeric: tabular-nums; }
+table.mx-matrix th, table.mx-matrix td { border: 0; padding: 0; background: none; position: static; }
+table.mx-matrix thead th { height: 160px; vertical-align: bottom; font-size: 11px; font-weight: 500; color: var(--text-2); }
+table.mx-matrix thead th button { writing-mode: vertical-rl; transform: rotate(180deg); text-align: left; padding: 0 0 4px; }
+table.mx-matrix tbody th { text-align: right; padding-right: 6px; white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--text-2); }
+table.mx-matrix button.mx-name { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; white-space: nowrap; }
+table.mx-matrix button.mx-name:hover, table.mx-matrix .on button.mx-name { color: var(--text); text-decoration: underline; }
+table.mx-matrix tbody th.mx-grp { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 6px 0 0; }
+table.mx-matrix td { width: 40px; min-width: 40px; height: 28px; text-align: center; font-size: 11px; border-radius: 3px; color: var(--text); }
+table.mx-matrix td.self { background: repeating-linear-gradient(135deg, var(--surface-2) 0 3px, transparent 3px 6px); }
+table.mx-matrix td.r-z { color: var(--muted); }
+table.mx-matrix td.r-p3, table.mx-matrix td.r-p2, table.mx-matrix td.r-m3 { color: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) table.mx-matrix td.r-p3, :root:not([data-theme="light"]) table.mx-matrix td.r-m3 { color: #0b0b0b; } }
+:root[data-theme="dark"] table.mx-matrix td.r-p3, :root[data-theme="dark"] table.mx-matrix td.r-m3 { color: #0b0b0b; }
+table.mx-matrix tr.peso th { color: var(--text); font-weight: 700; }
+table.mx-matrix td.hl { outline: 2px solid var(--text); outline-offset: -1px; }
+table.mx-matrix td.dim { opacity: .3; }
+.mx-dv { position: relative; height: 12px; width: 160px; background: var(--surface-2); border-radius: 3px; }
+.mx-dv::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--muted); }
+.mx-dv span { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.mx-tag { display: inline-block; font-size: 11px; padding: 0 7px; border-radius: 99px; border: 1px solid var(--border); color: var(--text-2); white-space: nowrap; }
+.mx-tag.strong { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.mx-tag.warn { border-color: var(--warn); color: var(--warn); }
+.mx-grp-l { font-size: 11px; color: var(--muted); }
+.mx-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.mx-cards > div { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 13px; display: grid; gap: 4px; min-width: 0; }

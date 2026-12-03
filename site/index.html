@@ -30,6 +30,7 @@
     <button role="tab" id="tab-energy" aria-controls="pane-energy" data-tab="energy" aria-selected="false">Energy</button>
     <button role="tab" id="tab-health" aria-controls="pane-health" data-tab="health" aria-selected="false">Health</button>
     <button role="tab" id="tab-currencies" aria-controls="pane-currencies" data-tab="currencies" aria-selected="false">Exchange rates</button>
+    <button role="tab" id="tab-mexico" aria-controls="pane-mexico" data-tab="mexico" aria-selected="false">Mexico</button>
     <button role="tab" id="tab-banks" aria-controls="pane-banks" data-tab="banks" aria-selected="false">Central banks</button>
     <button role="tab" id="tab-inflation" aria-controls="pane-inflation" data-tab="inflation" aria-selected="false">Inflation</button>
     <button role="tab" id="tab-banking" aria-controls="pane-banking" data-tab="banking" aria-selected="false">Private banks</button>
@@ -945,6 +946,45 @@
     </section>
   </div>
 
+  <!-- ===================== Mexico: what moves the peso ===================== -->
+  <div class="pane" id="pane-mexico" role="tabpanel" aria-labelledby="tab-mexico" hidden>
+    <section class="kpis" id="mx-kpis" aria-label="Mexico summary"></section>
+    <section class="panel">
+      <div class="panel-head"><h2>Mexico: correlation matrix between all variables</h2><span class="muted" id="mx-span"></span></div>
+      <p class="muted intro">Each cell is the correlation between the yearly changes of two variables, from −1 to +1. The peso is the first row and column
+        (+ = the peso got stronger against the dollar). <span class="pos">Blue</span>: they rise and fall together. <span class="neg">Red</span>: one rises when the other falls. Grey: no link.
+        Variables are grouped by type. Hover a cell for the years used; click a variable's name to highlight its row and column.</p>
+      <div class="mx-legend" aria-hidden="true"><span><i class="r-m3"></i>−0.6 or less</span><span><i class="r-m2"></i>−0.4</span><span><i class="r-m1"></i>−0.2</span>
+        <span><i class="r-z"></i>near 0</span><span><i class="r-p1"></i>+0.2</span><span><i class="r-p2"></i>+0.4</span><span><i class="r-p3"></i>+0.6 or more</span></div>
+      <div class="table-scroll"><table class="mx-matrix" id="mx-matrix"></table></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Each variable against the peso</h2><span class="muted">yearly changes</span></div>
+      <p class="muted intro">Ranked by the strength of the link. "Same direction": share of years in which both were above, or both below, their usual change.
+        With about 25 years, a correlation beyond ±0.40 is unlikely to be chance. <span class="mx-tag warn">counted in pesos</span> marks series that rise automatically when the peso falls.</p>
+      <div class="table-scroll" id="mx-rank"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Variables that are really the same signal</h2><span class="muted">correlation of ±0.75 or more with each other</span></div>
+      <p class="muted intro">When two variables move almost together, they carry the same information: count them once.</p>
+      <div class="mx-cards" id="mx-clusters"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Best small combinations</h2><span class="muted">share of the peso's yearly moves explained</span></div>
+      <p class="muted intro">Every combination of 1, 2 and 3 variables was tested. "Adjusted" deducts for using more variables, so adding one only helps if it adds information.</p>
+      <div class="table-scroll" id="mx-best"></div>
+    </section>
+    <section class="panel about">
+      <h2>How it is measured, and who measures it</h2>
+      <div class="how-grid">
+        <div><h3>Sources</h3><p><strong>Banxico</strong> (SIE API): FIX exchange rate, target rate, TIIE and CETES 28 days, 10-year M bono, inflation (headline, core, non-core), reserves, remittances, foreign holdings of government bonds, M2, monetary base, public-sector debt. <strong>INEGI</strong> (BIE API): IGAE, industrial activity, unemployment, consumer confidence, exports and imports. <strong>OECD</strong>: stock index. Updated daily.</p></div>
+        <div><h3>Method</h3><p>Every series is turned into yearly averages (complete years only), then yearly changes: rates and inflation in points, everything else in %. The peso is the % change in the yearly average FIX rate, signed so + means stronger. Correlations use the years each pair has in common.</p></div>
+        <div><h3>Counted in pesos</h3><p>Public debt, the monetary base, M2 and foreign holdings of government bonds are measured in pesos, and part of the debt is in dollars. When the peso falls they rise automatically, so their link with the peso is partly accounting, not a cause.</p></div>
+        <div><h3>Limits</h3><p>Correlation is not causation and runs both ways: a weaker peso pushes up prices and can bring rate rises, and crises hit the peso and the economy at the same time (2009, 2020). 25 yearly observations show strong links, not fine rankings. Not investment advice.</p></div>
+      </div>
+    </section>
+  </div>
+
   <!-- ===================== Housing ===================== -->
   <div class="pane" id="pane-housing" role="tabpanel" aria-labelledby="tab-housing" hidden>
     <section class="panel">
@@ -1486,6 +1526,7 @@
 <script src="commodities.js"></script>
 <script src="currencies.js"></script>
 <script src="fxdrivers.js"></script>
+<script src="mexico.js"></script>
 <script src="purchasing.js"></script>
 <script src="elecfx.js"></script>
 <script src="bonds.js"></script>

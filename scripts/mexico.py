@@ -1,0 +1,275 @@
+"""Mexico: what moves the peso. Mexico's own monthly indicators (Banxico + INEGI) against the peso, for the
+Mexico tab (site/mexico.js). A template to repeat for other countries once it is settled.
+
+Sources (free; keys in GitHub secrets, or in a git-ignored .env file locally):
+  Banxico SIE API (BANXICO_KEY): FIX exchange rate, target rate, TIIE and CETES 28 days, 10-year M bond, inflation
+    (headline, core, non-core), international reserves, remittances, foreign holdings of government bonds, M2,
+    monetary base, public-sector debt
+  INEGI BIE API (INEGI_KEY): IGAE (monthly GDP proxy), industrial activity, unemployment, consumer confidence,
+    exports, imports
+  OECD (already in the dashboard, site/data/ts/MEX.json): Mexican stock market index
+
+Analysis (yearly changes, complete calendar years only, so each year is one independent observation):
+  peso     % change in the yearly average of the FIX rate, signed so + = the peso got stronger against the US$
+  others   rates and inflation: change in points; indexes and amounts: % change of the yearly average
+  matrix   correlation of every pair of variables over the years both have (the Mexico tab's main view)
+  single   each variable against the peso: correlation, p-value, share of years both were above / below their usual change
+  best     the 1-, 2- and 3-variable combinations that explain most of the peso's yearly moves (adjusted R²)
+Correlation is not causation, and it runs both ways: a weaker peso also raises inflation and can bring rate rises.
+Debt, monetary base, M2 and foreign bond holdings are counted in pesos, so they partly mirror the peso by construction.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import itertools
+import json
+import math
+import os
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+BANXICO = "https://www.banxico.org.mx/SieAPIRest/service/v1/series/{ids}/datos/2000-01-01/{end}"
+INEGI = "https://www.inegi.org.mx/app/api/indicadores/desarrolladores/jsonxml/INDICATOR/{id}/es/00/false/BIE-BISE/2.0/{key}?type=json"
+
+# id: (label, group, source, series id, monthly aggregation, transform, seasonal adjust, unit)
+#   aggregation: avg (monthly average of daily/weekly) or last (end of month)
+#   transform: pct (% change) or pts (change in points); the peso is handled separately
+VARS = {
+    "peso": ("Peso vs US$ (+ = stronger)", "Peso", "banxico", "SF17908", "avg", "peso", False, "pesos per US$"),
+    "target": ("Banxico target rate", "Interest rates", "banxico", "SF61745", "avg", "pts", False, "%"),
+    "tiie": ("TIIE 28-day interbank rate", "Interest rates", "banxico", "SF283", "avg", "pts", False, "%"),
+    "cetes": ("CETES 28-day yield", "Interest rates", "banxico", "SF282", "avg", "pts", False, "%"),
+    "m10": ("10-year government bond (M bono)", "Interest rates", "banxico", "SF44071", "avg", "pts", False, "%"),
+    "real_rate": ("Real interest rate (TIIE − inflation)", "Interest rates", "derived", None, None, "pts", False, "%"),
+    "infl": ("Inflation, headline (y/y)", "Prices", "banxico", "SP30578", "avg", "pts", False, "%"),
+    "core": ("Inflation, core (y/y)", "Prices", "banxico", "SP74662", "avg", "pts", False, "%"),
+    "noncore": ("Inflation, non-core: food & energy (y/y)", "Prices", "banxico", "SP74665", "avg", "pts", False, "%"),
+    "igae": ("Economic activity (IGAE)", "Activity", "inegi", "737121", "avg", "pct", False, "index"),
+    "industry": ("Industrial activity", "Activity", "inegi", "736939", "avg", "pct", False, "index"),
+    "unemp": ("Unemployment rate", "Activity", "inegi", "444884", "avg", "pts", False, "%"),
+    "confidence": ("Consumer confidence", "Activity", "inegi", "454168", "avg", "pct", False, "index"),
+    "exports": ("Exports", "External", "inegi", "33223", "avg", "pct", True, "US$ million"),
+    "imports": ("Imports", "External", "inegi", "33226", "avg", "pct", True, "US$ million"),
+    "trade_bal": ("Trade balance", "External", "derived", None, None, "diff", True, "US$ million"),
+    "remit": ("Remittances", "External", "banxico", "SE27803", "avg", "pct", True, "US$ million"),
+    "reserves": ("International reserves", "External", "banxico", "SF43707", "last", "pct", False, "US$ million"),
+    "foreign_bonds": ("Foreign holdings of government bonds", "External", "banxico", "SF65218", "last", "pct", False, "MXN million"),
+    "m2": ("Money supply (M2)", "Money & public debt", "banxico", "SF311418", "avg", "pct", True, "MXN thousand"),
+    "base": ("Monetary base", "Money & public debt", "banxico", "SF29652", "avg", "pct", True, "MXN million"),
+    "debt": ("Public-sector net debt", "Money & public debt", "banxico", "SG193", "avg", "pct", True, "MXN million"),
+    "stocks": ("Stock market (S&P/BMV IPC)", "Markets", "ts", "stocks", "avg", "pct", False, "index"),
+}
+FIRST_YEAR = 2000          # yearly changes from 2001
+IN_PESOS = ["debt", "base", "m2", "foreign_bonds"]  # mirror the peso partly by construction
+
+
+def _keys() -> dict:
+    keys = {k: os.environ.get(k) for k in ("BANXICO_KEY", "INEGI_KEY")}
+    env = ROOT / ".env"
+    if env.exists():
+        for line in env.read_text().splitlines():
+            if "=" in line and not line.strip().startswith("#"):
+                k, v = line.split("=", 1)
+                if k.strip() in keys and not keys[k.strip()]:
+                    keys[k.strip()] = v.strip()
+    return keys
+
+
+def _num(s):
+    try:
+        return float(str(s).replace(",", ""))
+    except (TypeError, ValueError):
+        return None
+
+
+def fetch_mexico(session) -> dict:
+    """{series id: {"YYYY-MM-DD" or "YYYY-MM": value}} straight from the APIs"""
+    keys = _keys()
+    if not keys["BANXICO_KEY"] or not keys["INEGI_KEY"]:
+        raise RuntimeError("BANXICO_KEY / INEGI_KEY not set")
+    out, errors = {}, {}
+    ids = [v[3] for v in VARS.values() if v[2] == "banxico"]
+    end = dt.date.today().isoformat()
+    for i in range(0, len(ids), 10):
+        chunk = ",".join(ids[i:i + 10])
+        try:
+            r = session.get(BANXICO.format(ids=chunk, end=end), headers={"Bmx-Token": keys["BANXICO_KEY"]}, timeout=120)
+            r.raise_for_status()
+            for s in r.json()["bmx"]["series"]:
+                pts = {}
+                for d in s.get("datos") or []:
+                    v = _num(d.get("dato"))
+                    if v is not None:
+                        dd, mm, yy = d["fecha"].split("/")
+                        pts[f"{yy}-{mm}-{dd}"] = v
+                out[s["idSerie"]] = pts
+        except Exception as e:  # noqa: BLE001
+            errors[chunk] = str(e)[:200]
+    for v in VARS.values():
+        if v[2] != "inegi":
+            continue
+        try:
+            r = session.get(INEGI.format(id=v[3], key=keys["INEGI_KEY"]), timeout=120)
+            r.raise_for_status()
+            obs = r.json()["Series"][0]["OBSERVATIONS"]
+            out[v[3]] = {o["TIME_PERIOD"].replace("/", "-"): _num(o["OBS_VALUE"]) for o in obs if _num(o.get("OBS_VALUE")) is not None}
+        except Exception as e:  # noqa: BLE001
+            errors[v[3]] = str(e)[:200]
+    for k, msg in errors.items():  # never write a key into the committed data files
+        for key in keys.values():
+            msg = msg.replace(key, "***")
+        errors[k] = msg
+    if "SF17908" not in out:
+        raise RuntimeError(f"peso series missing: {errors}")
+    return {"series": out, "errors": errors}
+
+
+# --------------------------------------------------------------------------- analysis
+def _monthly(points: dict, how: str) -> dict:
+    """daily/weekly/monthly {date: v} -> {YYYY-MM: v} (average or last of the month)"""
+    acc: dict[str, list] = {}
+    for k in sorted(points):
+        acc.setdefault(k[:7], []).append(points[k])
+    return {m: (v[-1] if how == "last" else sum(v) / len(v)) for m, v in acc.items()}
+
+
+def _yearly(monthly: dict) -> dict:
+    """{YYYY-MM: v} -> {year: average}, complete years only"""
+    acc: dict[int, list] = {}
+    for m, v in monthly.items():
+        acc.setdefault(int(m[:4]), []).append(v)
+    return {y: sum(v) / len(v) for y, v in acc.items() if len(v) == 12 and y >= FIRST_YEAR}
+
+
+def _change(level: dict, how: str) -> dict:
+    out = {}
+    for y, v in level.items():
+        p = level.get(y - 1)
+        if p is None:
+            continue
+        if how in ("pct", "peso"):
+            if v > 0 and p > 0:
+                out[y] = 100 * math.log(v / p) * (-1 if how == "peso" else 1)
+        else:
+            out[y] = v - p
+    return out
+
+
+def _p(r: float, n: int) -> float:
+    """two-sided p-value of a correlation (t statistic, normal tail)"""
+    if n < 4:
+        return 1.0
+    if abs(r) >= 1:
+        return 0.0
+    t = abs(r) * math.sqrt((n - 2) / (1 - r * r))
+    return math.erfc(t / math.sqrt(2))
+
+
+def analyse(levels: dict) -> dict:
+    ch = {}
+    for vid, (_, _, _, _, _, tr, _, _) in VARS.items():
+        if vid in levels:
+            ch[vid] = _change(_yearly(levels[vid]), "pts" if tr == "diff" else tr)
+    ids = [v for v in VARS if v in ch and len(ch[v]) >= 10]
+
+    def pair(a, b):
+        ys = sorted(set(ch[a]) & set(ch[b]))
+        return ys, np.array([ch[a][y] for y in ys]), np.array([ch[b][y] for y in ys])
+
+    matrix = []
+    for a in ids:
+        row = []
+        for b in ids:
+            ys, x, y = pair(a, b)
+            if a == b:
+                row.append([1.0, len(ys)])
+            elif len(ys) >= 8 and x.std() > 0 and y.std() > 0:
+                row.append([round(float(np.corrcoef(x, y)[0, 1]), 3), len(ys)])
+            else:
+                row.append(None)
+        matrix.append(row)
+
+    single = []
+    for v in ids[1:]:
+        ys, x, y = pair(v, "peso")
+        if len(ys) < 8:
+            continue
+        r = float(np.corrcoef(x, y)[0, 1])
+        hit = sum(1 for a, b in zip(x, y) if (a > x.mean()) == (b > y.mean()))
+        single.append({"id": v, "r": round(r, 3), "r2": round(100 * r * r, 1), "p": round(_p(r, len(ys)), 4), "n": len(ys),
+                       "hit": round(100 * hit / len(ys)), "from": ys[0], "to": ys[-1]})
+    single.sort(key=lambda d: -abs(d["r"]))
+
+    best = {}
+    cands = [d["id"] for d in single if d["n"] >= 18]
+    for size in (1, 2, 3):
+        res = []
+        for combo in itertools.combinations(cands, size):
+            ys = sorted(set(ch["peso"]).intersection(*[set(ch[c]) for c in combo]))
+            n = len(ys)
+            if n < 15:
+                continue
+            yv = np.array([ch["peso"][y] for y in ys])
+            X = np.column_stack([np.ones(n)] + [[ch[c][y] for y in ys] for c in combo])
+            b, *_ = np.linalg.lstsq(X, yv, rcond=None)
+            e = yv - X @ b
+            r2 = 1 - (e @ e) / ((yv - yv.mean()) @ (yv - yv.mean()))
+            res.append({"vars": list(combo), "r2": round(100 * r2, 1), "adj": round(100 * (1 - (1 - r2) * (n - 1) / (n - size - 1)), 1),
+                        "n": n, "from": ys[0], "to": ys[-1]})
+        best[str(size)] = sorted(res, key=lambda d: -d["adj"])[:5]
+    return {"ids": ids, "matrix": matrix, "single": single, "best": best,
+            "changes": {v: [[y, round(ch[v][y], 3)] for y in sorted(ch[v])] for v in ids}}
+
+
+def build_mexico(raw: dict | None, out: Path) -> dict:
+    if not raw:
+        raise RuntimeError("no Mexico data")
+    s = raw["series"]
+    levels = {}
+    for vid, (_, _, src, sid, agg, _, _, _) in VARS.items():
+        if src in ("banxico", "inegi") and s.get(sid):
+            levels[vid] = _monthly(s[sid], agg)
+    tsf = out / "ts" / "MEX.json"
+    st = (json.loads(tsf.read_text()).get("series") or {}).get("stocks") if tsf.exists() else None
+    if st:
+        levels["stocks"] = {k: v for k, v in st}
+    if "tiie" in levels and "infl" in levels:
+        levels["real_rate"] = {m: levels["tiie"][m] - levels["infl"][m] for m in set(levels["tiie"]) & set(levels["infl"])}
+    if "exports" in levels and "imports" in levels:
+        levels["trade_bal"] = {m: levels["exports"][m] - levels["imports"][m] for m in set(levels["exports"]) & set(levels["imports"])}
+    if "peso" not in levels:
+        raise RuntimeError("peso series missing")
+    peso = levels["peso"]
+    last = max(peso)
+    a = analyse(levels)
+    src = {"banxico": "Banxico", "inegi": "INEGI", "ts": "OECD", "derived": "W.E.D."}
+    doc = {
+        "updated": dt.date.today().isoformat(),
+        "vars": {k: {"label": v[0], "group": v[1], "source": src[v[2]], "series": v[3], "transform": v[5], "unit": v[7], "in_pesos": k in IN_PESOS,
+                     "first": min(levels[k]) if k in levels else None, "last": max(levels[k]) if k in levels else None}
+                 for k, v in VARS.items() if k in levels},
+        "now": {"month": last, "per_usd": round(peso[last], 4)},
+        **a,
+        "errors": raw.get("errors") or {},
+    }
+    (out / "mexico.json").write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")))
+    return {"vars": len(a["ids"]), "years": len(a["changes"]["peso"]), "top": a["single"][0]["id"] if a["single"] else None}
+
+
+if __name__ == "__main__":
+    import sys
+
+    import requests
+
+    RAW = ROOT / "data" / "raw" / "mexico.json"
+    if RAW.exists() and "--force" not in sys.argv:
+        raw = json.loads(RAW.read_text())["data"]
+    else:
+        raw = fetch_mexico(requests.Session())
+        RAW.write_text(json.dumps({"fetched_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "data": raw}, separators=(",", ":")))
+    print(build_mexico(raw, ROOT / "site" / "data"))
+    d = json.loads((ROOT / "site" / "data" / "mexico.json").read_text())
+    print("errors", d["errors"])
+    print([(x["id"], x["r"], x["hit"]) for x in d["single"][:8]])
