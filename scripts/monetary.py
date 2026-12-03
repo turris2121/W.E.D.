@@ -104,7 +104,7 @@ def fetch_macro(session) -> dict:
                     if not fiscal[a][key] and s:
                         fiscal[a][key] = {y: round(v, 2) for y, v in s.items() if year - 2 <= int(y) <= year + 2}
                         fiscal[a]["source"][key] = "IMF Fiscal Monitor (DataMapper)"
-        except Exception:  # noqa: BLE001 - fall back to the older WEO copy below
+        except Exception:  # noqa: BLE001, S110 - fall back to the older WEO copy below
             pass
         still = [a for a in need if not fiscal[a]["balance"] or not fiscal[a]["debt"]]
         if still:
@@ -160,6 +160,7 @@ def fetch_macro(session) -> dict:
 def _steo_direct(session) -> dict:
     """Brent and Henry Hub monthly prices (history + EIA projection) from the STEO Excel tables on eia.gov."""
     import tempfile
+
     import openpyxl
     r = session.get(STEO_XLSX, timeout=120)
     r.raise_for_status()
@@ -634,7 +635,7 @@ def build_central_banks(bis: dict, countries: list[dict], macro: dict | None = N
     banks = load_banks()
     by_iso = {c["iso3"]: c for c in countries}
     us = bis.get("US", {})
-    us_p, us_rate = _last(us.get("rates", []))
+    _us_p, us_rate = _last(us.get("rates", []))
 
     # Rate of every bank 12 months ago, for the gap-vs-US and US-vs-others comparisons.
     snap = {}

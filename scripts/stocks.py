@@ -85,7 +85,7 @@ def build_stocks(raw: dict | None, countries: list[dict], model_raw: dict | None
         s = dict(pts)
         last_d, last = pts[-1]
         d0 = dt.date.fromisoformat(last_d)
-        ago = lambda days: _at_or_before(s, (d0 - dt.timedelta(days=days)).isoformat())  # noqa: E731
+        ago = lambda days, *, d0=d0, s=s: _at_or_before(s, (d0 - dt.timedelta(days=days)).isoformat())
         ytd = _at_or_before(s, f"{d0.year - 1}-12-31")
         peak = max(v for _, v in pts)
         rets = [math.log(pts[i][1] / pts[i - 1][1]) for i in range(max(1, len(pts) - 252), len(pts)) if pts[i - 1][1]]
@@ -104,12 +104,12 @@ def build_stocks(raw: dict | None, countries: list[dict], model_raw: dict | None
         ks = sorted(s)
         last = ks[-1]
         y, m = int(last[:4]), int(last[5:])
-        back = lambda n: f"{y - (n // 12) - (1 if m - n % 12 <= 0 else 0)}-{(m - n % 12 - 1) % 12 + 1:02d}"  # noqa: E731
+        back = lambda n, *, m=m, y=y: f"{y - (n // 12) - (1 if m - n % 12 <= 0 else 0)}-{(m - n % 12 - 1) % 12 + 1:02d}"
         iso = "EA" if area == "EA20" else area
         c = by_iso.get(area, {})
         code = bis.get(iso) if iso not in ("DEU", "FRA", "ITA", "ESP", "NLD", "BEL", "AUT", "FIN", "IRL", "PRT", "GRC") else "XM"
         f = fx.get(code or (c.get("iso2") or ""), {})
-        usd = lambda n: (_pct(s[last] / f[last], s.get(back(n)) / f[back(n)])  # noqa: E731
+        usd = lambda n, *, area=area, back=back, f=f, last=last, s=s: (_pct(s[last] / f[last], s.get(back(n)) / f[back(n)])
                          if f.get(last) and f.get(back(n)) and s.get(back(n)) else None) if area != "USA" else _pct(s[last], s.get(back(n)))
         peak_k = max(ks, key=lambda k: s[k])
         rows.append({"area": area, "name": {"EA20": "Euro area", "CHN": "China", "KOR": "South Korea", "RUS": "Russia", "TUR": "Türkiye"}.get(area, c.get("name", area)),

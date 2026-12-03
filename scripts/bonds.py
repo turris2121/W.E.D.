@@ -209,8 +209,8 @@ def build_bonds(raw: dict | None, countries: list[dict]) -> dict:
         if not dates:
             continue
         d0 = dates[-1]
-        snap = lambda d: [[m, _at(daily.get(k, {}), d)] for k, m in sorted(cv["mats"].items(), key=lambda x: x[1]) if daily.get(k)]  # noqa: E731
-        ago = lambda days: (dt.date.fromisoformat(d0) - dt.timedelta(days=days)).isoformat()  # noqa: E731
+        snap = lambda d, *, cv=cv, daily=daily: [[m, _at(daily.get(k, {}), d)] for k, m in sorted(cv["mats"].items(), key=lambda x: x[1]) if daily.get(k)]
+        ago = lambda days, *, d0=d0: (dt.date.fromisoformat(d0) - dt.timedelta(days=days)).isoformat()
         mats = sorted(cv["mats"].items(), key=lambda x: x[1])
         k10 = next((k for k, m in mats if m == 10), None)
         kshort = mats[0][0]

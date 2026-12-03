@@ -90,7 +90,7 @@ def _owid(session, slug, col):
     rows = list(csv.DictReader(io.StringIO(text)))
     if not rows:
         return {}
-    col = col or [k for k in rows[0] if k not in ("entity", "code", "year", "owid_region")][0]
+    col = col or next(k for k in rows[0] if k not in ("entity", "code", "year", "owid_region"))
     out = {}
     for r in rows:
         iso, v = r.get("code"), r.get(col)
@@ -102,12 +102,12 @@ def _owid(session, slug, col):
 def _xlsx_rows(data: bytes) -> list[list]:
     """Minimal .xlsx reader (first sheet) using only the standard library."""
     z = zipfile.ZipFile(io.BytesIO(data))
-    strings = [re.sub(r"<[^>]+>", "", s) for s in re.findall(r"<si>(.*?)</si>", z.read("xl/sharedStrings.xml").decode(), re.S)]
+    strings = [re.sub(r"<[^>]+>", "", s) for s in re.findall(r"<si>(.*?)</si>", z.read("xl/sharedStrings.xml").decode(), re.DOTALL)]
     sheet = z.read("xl/worksheets/sheet1.xml").decode()
     rows = []
-    for row in re.findall(r"<row[^>]*>(.*?)</row>", sheet, re.S):
+    for row in re.findall(r"<row[^>]*>(.*?)</row>", sheet, re.DOTALL):
         cells = {}
-        for ref, attrs, body in re.findall(r'<c r="([A-Z]+)\d+"([^>]*)>(.*?)</c>', row, re.S):
+        for ref, attrs, body in re.findall(r'<c r="([A-Z]+)\d+"([^>]*)>(.*?)</c>', row, re.DOTALL):
             v = re.search(r"<v>(.*?)</v>", body)
             if not v:
                 continue
@@ -267,7 +267,7 @@ def build_society(raw: dict, countries: list[dict], health: dict | None) -> dict
             iso = name_iso.get(r["Country name"].lower())
             if not iso:
                 continue
-            f = lambda k: round(float(r[k]), 3) if r.get(k) not in (None, "") else None  # noqa: E731
+            f = lambda k, *, r=r: round(float(r[k]), 3) if r.get(k) not in (None, "") else None
             whr[iso] = {"rank": int(float(r["Rank"])) if r.get("Rank") else None, "score": f("Life evaluation (3-year average)"),
                         "low": f("Lower whisker"), "high": f("Upper whisker"),
                         "parts": {"Income (GDP per person)": f("Explained by: Log GDP per capita"),
@@ -304,8 +304,8 @@ def build_society(raw: dict, countries: list[dict], health: dict | None) -> dict
         c = by_iso.get(iso, {})
         e = c.get("economy", {})
         h = H.get(iso, {})
-        o = lambda k: _latest(ow.get(k, {}).get(iso))  # noqa: E731
-        w = lambda k: wb.get(k, {}).get(iso)  # noqa: E731
+        o = lambda k, *, iso=iso: _latest(ow.get(k, {}).get(iso))
+        w = lambda k, *, iso=iso: wb.get(k, {}).get(iso)
         inj = ghe.get("by_country", {}).get(iso, {})
         accidents = sorted(({"cause": INJURY[k], "rate": v[0], "deaths": v[1]} for k, v in inj.items() if k in INJURY and v[1]),
                            key=lambda x: -x["rate"])

@@ -97,7 +97,7 @@ def _ipu_val(v):
 def fetch_ipu(session, iso2s: set, prev: dict | None) -> dict:
     """Lower-house election results (seats per party, largest party share, turnout) from IPU Parline, for the
     covered countries since 1994. Results already in the cache are not downloaded again."""
-    out = dict((prev or {}))
+    out = dict(prev or {})
     ids, page = [], 1
     while page <= 20:
         js = json.loads(_get(session, IPU_LIST, {"page[size]": 500, "page[number]": page}, timeout=120))
@@ -123,7 +123,7 @@ def fetch_ipu(session, iso2s: set, prev: dict | None) -> dict:
                       "largest": _ipu_val(a.get("largest_party_seat_percent")), "turnout": _ipu_val(a.get("turnout")),
                       "seats_total": _ipu_val(a.get("number_of_seats_at_stake")), "seats": sorted(seats, reverse=True)}
             time.sleep(0.2)
-        except Exception:  # noqa: BLE001 - one missing record should not stop the rest
+        except Exception:  # noqa: BLE001, S112 - one missing record should not stop the rest
             continue
     return out
 
@@ -138,12 +138,12 @@ def fetch_elecfx(session, sparql, countries: list[dict], prev: dict | None = Non
           ?h p:P39 ?st . ?st ps:P39 ?o ; pq:P580 ?start . OPTIONAL { ?st pq:P582 ?end }
           FILTER(?start >= "1975-01-01"^^xsd:dateTime || (BOUND(?end) && ?end >= "1985-01-01"^^xsd:dateTime))
           OPTIONAL { ?h p:P102 ?pst . ?pst ps:P102 ?party . OPTIONAL { ?pst pq:P580 ?ps } OPTIONAL { ?pst pq:P582 ?pe } }
-          SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } }""" % " ".join("wd:" + o for o in offices[i:i + 10])
+          SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } }""" % " ".join("wd:" + o for o in offices[i:i + 10])  # noqa: UP031 - % keeps the SPARQL braces readable
         holders += [{k: r.get(k) for k in ("o", "h", "hLabel", "start", "end", "party", "ps", "pe")} for r in sparql(q, timeout=120)]
         time.sleep(1)
     missing = sorted({_q(r["h"]) for r in holders if (r.get("hLabel") or "Q").startswith("Q")})
     if missing:  # the label service sometimes returns the bare ID; ask for the English label directly
-        q = 'SELECT ?h ?l WHERE { VALUES ?h { %s } ?h rdfs:label ?l . FILTER(LANG(?l) IN ("en", "mul", "es", "pt", "fr", "de")) }' % " ".join("wd:" + x for x in missing)
+        q = 'SELECT ?h ?l WHERE { VALUES ?h { %s } ?h rdfs:label ?l . FILTER(LANG(?l) IN ("en", "mul", "es", "pt", "fr", "de")) }' % " ".join("wd:" + x for x in missing)  # noqa: UP031 - % keeps the SPARQL braces readable
         names = {}
         for r in sparql(q, timeout=90):
             names.setdefault(_q(r["h"]), r["l"])
@@ -157,7 +157,7 @@ def fetch_elecfx(session, sparql, countries: list[dict], prev: dict | None = Non
     for i in range(0, len(parties), 120):
         q = """SELECT ?p ?pLabel ?alignLabel ?ideoLabel WHERE { VALUES ?p { %s }
           OPTIONAL { ?p wdt:P1387 ?align } OPTIONAL { ?p wdt:P1142 ?ideo }
-          SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } }""" % " ".join("wd:" + x for x in parties[i:i + 120])
+          SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } }""" % " ".join("wd:" + x for x in parties[i:i + 120])  # noqa: UP031 - % keeps the SPARQL braces readable
         for r in sparql(q, timeout=120):
             d = pinfo.setdefault(_q(r["p"]), {"label": r.get("pLabel"), "align": [], "ideo": []})
             for k, f in (("alignLabel", "align"), ("ideoLabel", "ideo")):
@@ -169,7 +169,7 @@ def fetch_elecfx(session, sparql, countries: list[dict], prev: dict | None = Non
     q = """SELECT ?e ?eLabel ?d ?c ?tLabel WHERE { VALUES ?c { %s }
       ?e wdt:P1001 ?c ; wdt:P585 ?d . FILTER(?d >= "1994-01-01T00:00:00Z"^^xsd:dateTime)
       ?e wdt:P31/wdt:P279* wd:Q40231 . OPTIONAL { ?e wdt:P31 ?t }
-      SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } }""" % vals
+      SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } }""" % vals  # noqa: UP031 - % keeps the SPARQL braces readable
     erows = sparql(q, timeout=180)
     inv = {v: k for k, v in cq.items() if k in COUNTRIES}
     elections = {}
@@ -221,7 +221,7 @@ def fetch_elecfx(session, sparql, countries: list[dict], prev: dict | None = Non
         return out
     near_days = around(edates)  # dollar index: around every election (used to remove the dollar's move)
     near_code = {ECB_CODES[i]: around([e["date"] for e in es if e["date"] >= "1999-01-01"]) for i, es in decisive.items() if ECB_CODES.get(i)}
-    keep = lambda d: d in near_days  # noqa: E731
+    keep = lambda d: d in near_days
     daily = {}
     try:
         z = zipfile.ZipFile(io.BytesIO(_get(session, ECB, binary=True)))
@@ -367,7 +367,7 @@ def build_timelines(raw: dict) -> dict:
                 for p, ps, pe in t["parties"]:
                     cov = (ps is None or ps <= t["start"]) and (pe is None or pe >= t["start"])
                     cands.append((cov, ps is not None, ps or "", p))
-                pq = sorted(cands, reverse=True)[0][3] if cands else None
+                pq = max(cands)[3] if cands else None
             sc, how = party_score(pq, pinfo, ov)
             if fix and fix.get("score") is not None:
                 sc, how = fix["score"], "correction"
@@ -420,7 +420,7 @@ def _streak(tl: list, date: str, side: str) -> float:
 def select_elections(raw: dict) -> dict:
     """National elections that decide who runs the government, one per vote (the last round), by country."""
     by_c = {}
-    for q, e in raw["elections"].items():
+    for e in raw["elections"].values():
         if not e.get("iso3") or len(e.get("date") or "") < 10 or e["date"].endswith("-01-01"):  # 1 January = year-only date
             continue
         text = " ".join([e["label"] or ""] + e["types"]).lower()
@@ -521,7 +521,7 @@ def add_currency(ev: list, raw: dict) -> None:
                     ch_u.append(math.log(u[p1] / u[p0]))
                     if xm.get(p0) and xm.get(p1):
                         ch_e.append(math.log((u[p1] / xm[p1]) / (u[p0] / xm[p0])))
-            sd = lambda x: float(np.std(x)) if len(x) > 6 else 1.0  # noqa: E731
+            sd = lambda x: float(np.std(x)) if len(x) > 6 else 1.0
             if min(sd(ch_u), sd(ch_e)) < 0.003:
                 reasons.append("currency pegged")
         if (c.get(m0) or 0) > 40:
@@ -952,7 +952,7 @@ def party_analysis(ev: list) -> dict:
     for pq, es in by.items():
         if len(es) < 2:
             continue
-        avg = lambda k: (round(float(np.mean(v)), 2) if (v := [x for x in (win[k](e) for e in es) if x is not None]) else None)  # noqa: E731
+        avg = lambda k, *, es=es: (round(float(np.mean(v)), 2) if (v := [x for x in (win[k](e) for e in es) if x is not None]) else None)
         zz = [e["z"].get("post3") for e in es if e.get("z", {}).get("post3") is not None]
         table.append({"pq": pq, "party": es[-1]["after"]["party"], "family": es[-1]["after"].get("family"), "iso3": es[0]["iso3"], "name": es[0].get("name"),
                       "flag": es[0].get("flag"), "n": len(es), "took_power": sum(1 for e in es if e["after"].get("pq") != e["before"].get("pq")),

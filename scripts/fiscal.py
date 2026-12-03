@@ -112,7 +112,7 @@ def build_fiscal(raw: dict, countries: list[dict]) -> dict:
     for iso in top_economies(countries, N):
         c, m, w = by_iso.get(iso, {}), raw["imf"].get(iso, {}), raw["wb"].get(iso, {})
         e = c.get("economy", {})
-        g = lambda k, yr=y: (m.get(k) or {}).get(yr)  # noqa: E731
+        g = lambda k, yr=y, *, m=m: (m.get(k) or {}).get(yr)
         imp = round(-(g("capb") - g("capb", yp)), 2) if g("capb") is not None and g("capb", yp) is not None else None
         imp_next = round(-(g("capb", yn) - g("capb")), 2) if g("capb", yn) is not None and g("capb") is not None else None
         interest = round(g("primary") - g("balance"), 2) if g("primary") is not None and g("balance") is not None else None

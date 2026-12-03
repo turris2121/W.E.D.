@@ -146,13 +146,13 @@ def build_housing(raw: dict | None, countries: list[dict], society_raw: dict | N
             continue
         qs = sorted(real)
         last = qs[-1]
-        g = lambda d, k: (round(100 * (d[last] / d[_q_shift(last, -k)] - 1), 1) if d.get(last) and d.get(_q_shift(last, -k)) else None)  # noqa: E731
+        g = lambda d, k, *, last=last: (round(100 * (d[last] / d[_q_shift(last, -k)] - 1), 1) if d.get(last) and d.get(_q_shift(last, -k)) else None)
         peak_q = max(qs, key=lambda q: real[q])
         c = by_iso.get(iso, {})
         hh = raw["hh_credit"].get(iso, {})
         hq = sorted(hh)
         ahp = raw["ahp"].get(iso, {})
-        latest = lambda d: (max(d), d[max(d)]) if d else None  # noqa: E731
+        latest = lambda d: (max(d), d[max(d)]) if d else None
         pti, ptr = latest(ahp.get("HPI_YDH_AVG", {})), latest(ahp.get("HPI_RPI_AVG", {}))
         w = raw["wb"].get(iso, {})
         pt = raw["prop_tax"].get(iso, {})

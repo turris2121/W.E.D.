@@ -143,7 +143,7 @@ def _minerals(session):
 
 def _crops(session, iso_by_m49):
     r = _get(session, FAO_QCL, stream=True)
-    tmp = tempfile.NamedTemporaryFile(suffix=".zip")
+    tmp = tempfile.NamedTemporaryFile(suffix=".zip")  # noqa: SIM115 - read lazily below; removed when the function returns
     for chunk in r.iter_content(1 << 20):
         tmp.write(chunk)
     tmp.flush()

@@ -131,10 +131,10 @@ def _brent(session) -> dict:
     m = re.search(r'https?://[^"]+CMO-Historical-Data-Monthly\.xlsx', page)
     if not m:
         raise RuntimeError("World Bank commodity page: monthly Excel link not found")
-    tmp = tempfile.NamedTemporaryFile(suffix=".xlsx")
-    tmp.write(_get(session, m.group(0), binary=True))
-    tmp.flush()
-    rows = list(openpyxl.load_workbook(tmp.name, read_only=True, data_only=True)["Monthly Prices"].iter_rows(values_only=True))
+    with tempfile.NamedTemporaryFile(suffix=".xlsx") as tmp:
+        tmp.write(_get(session, m.group(0), binary=True))
+        tmp.flush()
+        rows = list(openpyxl.load_workbook(tmp.name, read_only=True, data_only=True)["Monthly Prices"].iter_rows(values_only=True))
     hi = next(i for i, r in enumerate(rows) if r and any(str(c or "").startswith("Crude oil, Brent") for c in r))
     j = [str(c or "").strip() for c in rows[hi]].index(next(str(c).strip() for c in rows[hi] if str(c or "").startswith("Crude oil, Brent")))
     out = {}

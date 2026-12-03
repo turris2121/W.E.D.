@@ -17,41 +17,40 @@ import sys
 import time
 from pathlib import Path
 
-import requests
-
-import monetary  # scripts/monetary.py (central banks, IS-LM rules)
-import trade  # scripts/trade.py (trade flows, tariffs, taxes)
-import labour  # scripts/labour.py (harmonised unemployment, definition changes, minimum wages)
-import food  # scripts/food.py (FAOSTAT diets, self-sufficiency, food import partners)
-import energy  # scripts/energy.py (Ember, OWID, GEM pipeline, World Bank energy prices)
-import health  # scripts/health.py (WHO outcomes, causes of death, health systems, spending, risks)
 import alerts  # scripts/alerts.py (daily Telegram alerts: debt, interest, premium, reserves, currency)
 import banking  # scripts/banking.py (private banks: structure, deposit insurance, run-risk lights)
-import debt  # scripts/debt.py (government debt, r - g, yields, balance of payments, reserves)
-import society  # scripts/society.py (costs of life, mood vs reality, education, happiness, unhappiness)
-import fiscal  # scripts/fiscal.py (fiscal policy of the 25 largest economies)
-import production  # scripts/production.py (value added by sector, GDP by spending, industrial output)
-import supply  # scripts/supply.py (supply-chain pressure, chokepoints, import dependence)
-import materials  # scripts/materials.py (who produces critical minerals and rare farm products)
-import earnings  # scripts/earnings.py (earnings calendar, record and lean for the 50 largest US companies)
-import taxes  # scripts/taxes.py (tax revenue and structure, top rates, wealth taxes)
-import crypto  # scripts/crypto.py (30 largest crypto-assets, Fear & Greed)
-import housing  # scripts/housing.py (house prices, affordability, correlations)
-import grid  # scripts/grid.py (grid structure, reliability, transition; reuses Energy outputs)
-import internet  # scripts/internet.py (mobile vs fixed, technologies, data use, submarine cables)
-import model_data  # scripts/model_data.py (long quarterly history for the Econometric model bundle)
-import model  # scripts/model.py (BVAR forecasts, scenarios, recession risk, track record)
-import stocks  # scripts/stocks.py (daily indices from FRED, monthly national indices from the OECD)
-import commodities  # scripts/commodities.py (World Bank Pink Sheet + FRED daily oil and gas)
-import currencies  # scripts/currencies.py (ECB reference rates, BIS exchange rates, FRED dollar index)
-import purchasing  # scripts/purchasing.py (income by class: World Bank PIP; before/after tax: OECD)
-import elecfx  # scripts/elecfx.py (elections, left/right swings and the currency: regressions)
 import bonds  # scripts/bonds.py (government bond yields, yield curves, real yields, recession signal)
-import inflation  # scripts/inflation.py (monthly inflation, drivers, targets, IMF forecasts, annual for all countries)
-import timeseries  # scripts/timeseries.py (per-country time-series bundles for the over-time explorer)
-import mexico  # scripts/mexico.py (Mexico tab: Banxico + INEGI indicators vs the peso, yearly correlation matrix)
-import fxdrivers  # scripts/fxdrivers.py (what moves each currency: Shapley shares, rolling correlations)
+import commodities  # scripts/commodities.py (World Bank Pink Sheet + FRED daily oil and gas)
 import connect  # scripts/connect.py (one indicator table + cross-links from every tab's output; runs last)
+import crypto  # scripts/crypto.py (30 largest crypto-assets, Fear & Greed)
+import currencies  # scripts/currencies.py (ECB reference rates, BIS exchange rates, FRED dollar index)
+import debt  # scripts/debt.py (government debt, r - g, yields, balance of payments, reserves)
+import earnings  # scripts/earnings.py (earnings calendar, record and lean for the 50 largest US companies)
+import elecfx  # scripts/elecfx.py (elections, left/right swings and the currency: regressions)
+import energy  # scripts/energy.py (Ember, OWID, GEM pipeline, World Bank energy prices)
+import fiscal  # scripts/fiscal.py (fiscal policy of the 25 largest economies)
+import food  # scripts/food.py (FAOSTAT diets, self-sufficiency, food import partners)
+import fxdrivers  # scripts/fxdrivers.py (what moves each currency: Shapley shares, rolling correlations)
+import grid  # scripts/grid.py (grid structure, reliability, transition; reuses Energy outputs)
+import health  # scripts/health.py (WHO outcomes, causes of death, health systems, spending, risks)
+import housing  # scripts/housing.py (house prices, affordability, correlations)
+import inflation  # scripts/inflation.py (monthly inflation, drivers, targets, IMF forecasts, annual for all countries)
+import internet  # scripts/internet.py (mobile vs fixed, technologies, data use, submarine cables)
+import labour  # scripts/labour.py (harmonised unemployment, definition changes, minimum wages)
+import materials  # scripts/materials.py (who produces critical minerals and rare farm products)
+import mexico  # scripts/mexico.py (Mexico tab: Banxico + INEGI indicators vs the peso, yearly correlation matrix)
+import model  # scripts/model.py (BVAR forecasts, scenarios, recession risk, track record)
+import model_data  # scripts/model_data.py (long quarterly history for the Econometric model bundle)
+import monetary  # scripts/monetary.py (central banks, IS-LM rules)
+import production  # scripts/production.py (value added by sector, GDP by spending, industrial output)
+import purchasing  # scripts/purchasing.py (income by class: World Bank PIP; before/after tax: OECD)
+import requests
+import society  # scripts/society.py (costs of life, mood vs reality, education, happiness, unhappiness)
+import stocks  # scripts/stocks.py (daily indices from FRED, monthly national indices from the OECD)
+import supply  # scripts/supply.py (supply-chain pressure, chokepoints, import dependence)
+import taxes  # scripts/taxes.py (tax revenue and structure, top rates, wealth taxes)
+import timeseries  # scripts/timeseries.py (per-country time-series bundles for the over-time explorer)
+import trade  # scripts/trade.py (trade flows, tariffs, taxes)
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -387,7 +386,7 @@ def ipu_unwrap(v):
     """IPU values are nested: time series lists, {value, missing_reason}, {term}, {en, fr}."""
     for _ in range(6):
         if isinstance(v, list) and v and isinstance(v[0], dict) and "date_from" in v[0]:
-            v = sorted(v, key=lambda x: x.get("date_from") or "")[-1].get("value")
+            v = max(reversed(v), key=lambda x: x.get("date_from") or "").get("value")
         elif isinstance(v, dict) and "missing_reason" in v and "value" in v:
             v = v["value"]
         else:
@@ -556,7 +555,7 @@ def humanize(term):
 
 
 MONARCH_WORDS = re.compile(r"monarch|king|queen|emir|sultan|emperor|grand duke|prince|"
-                           r"co-prince|pope|yang di-pertuan", re.I)
+                           r"co-prince|pope|yang di-pertuan", re.IGNORECASE)
 
 
 def system_category(govs: list[str], hos_office: str | None = None,
@@ -616,7 +615,7 @@ def fmt_date(iso: str | None, precision: int) -> str | None:
 
 SKIP_ELECTION = re.compile(r"municipal|local|gubernatorial|state election|primary|leadership|"
                            r"by-election|regent|mayor|regional|provincial|mock|show election|"
-                           r"county|city council|cantonal|party|m[aä]slihat", re.I)
+                           r"county|city council|cantonal|party|m[aä]slihat", re.IGNORECASE)
 
 
 def election_kind(label: str, types: list[str]) -> str:
@@ -749,7 +748,7 @@ def merge(src: dict) -> list[dict]:
             term = as_float(ch.get("parliamentary_term"))
             next_est = None
             if last_date and term and ch.get("designation_mode") != "appointed":
-                next_est = str(int(last_date[:4]) + int(round(term)))
+                next_est = str(int(last_date[:4]) + round(term))
             chamber_list.append({
                 "name": ch.get("chamber_name"),
                 "role": humanize(ch.get("struct_parl_status")),

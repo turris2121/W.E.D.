@@ -115,7 +115,7 @@ def fetch_earnings(session, prev: dict | None = None) -> dict:
     for s, rec in out.items():
         q = rec["quote"]
         if q.get("t") and q.get("c"):
-            day = dt.datetime.utcfromtimestamp(q["t"]).date().isoformat()
+            day = dt.datetime.fromtimestamp(q["t"], dt.timezone.utc).date().isoformat()
             prices.setdefault(s, {})[day] = q["c"]
     return {"profiles": profiles, "profiles_date": profiles_date, "top": top, "companies": out, "prices": prices,
             "fetched": today.isoformat()}

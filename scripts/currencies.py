@@ -144,7 +144,7 @@ def build_currencies(raw: dict | None, countries: list[dict]) -> dict:
         ks = sorted(s)
         last_d = ks[-1]
         d0 = dt.date.fromisoformat(last_d)
-        ago = lambda days: _at_or_before(s, (d0 - dt.timedelta(days=days)).isoformat())  # noqa: E731
+        ago = lambda days, *, d0=d0, s=s: _at_or_before(s, (d0 - dt.timedelta(days=days)).isoformat())
         rets = [math.log(s[ks[i]] / s[ks[i - 1]]) for i in range(max(1, len(ks) - 255), len(ks))]
         vol = round(100 * (sum(r * r for r in rets) / max(1, len(rets) - 1)) ** 0.5 * 252 ** 0.5, 1) if rets else None
         c = by_iso.get(iso, {})
@@ -161,7 +161,7 @@ def build_currencies(raw: dict | None, countries: list[dict]) -> dict:
             continue
         ks = sorted(s)
         last = ks[-1]
-        back = lambda n: f"{int(last[:4]) - n}{last[4:]}"  # noqa: E731
+        back = lambda n, *, last=last: f"{int(last[:4]) - n}{last[4:]}"
         c = by_iso.get(iso, {})
         out.append({"code": cur, "iso3": iso, "country": {"RUS": "Russia", "VNM": "Vietnam", "TWN": "Taiwan"}.get(iso, c.get("name", iso)),
                     "flag": c.get("flag"), "source": "BIS monthly", "date": last, "per_usd": round(s[last], 4), "usd_value": round(1 / s[last], 6),
@@ -176,8 +176,8 @@ def build_currencies(raw: dict | None, countries: list[dict]) -> dict:
         sd = dict(dl)
         last_d, last = dl[-1]
         d0 = dt.date.fromisoformat(last_d)
-        ago = lambda days: _at_or_before(sd, (d0 - dt.timedelta(days=days)).isoformat())  # noqa: E731
-        pct = lambda a, b: round(100 * (a / b - 1), 1) if a and b else None  # noqa: E731
+        ago = lambda days: _at_or_before(sd, (d0 - dt.timedelta(days=days)).isoformat())
+        pct = lambda a, b: round(100 * (a / b - 1), 1) if a and b else None
         dollar = {"date": last_d, "value": last, "m1": pct(last, ago(30)), "ytd": pct(last, _at_or_before(sd, f"{d0.year - 1}-12-31")),
                   "y1": pct(last, ago(365)), "y5": pct(last, ago(365 * 5)), "series": dl[-800:][::3], "reer": eer_info(USD_AREA)}
     return {"currencies": out, "dollar": dollar, "errors": raw.get("errors", {})}

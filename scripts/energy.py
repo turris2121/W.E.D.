@@ -151,7 +151,7 @@ def _fetch_gas_tech(session) -> dict | None:
         import openpyxl
         r = session.get(GOGPT_XLSX, timeout=120)
         r.raise_for_status()
-        tmp = tempfile.NamedTemporaryFile(suffix=".xlsx")
+        tmp = tempfile.NamedTemporaryFile(suffix=".xlsx")  # noqa: SIM115 - read lazily below; removed when the function returns
         tmp.write(r.content)
         tmp.flush()
         ws = openpyxl.load_workbook(tmp.name, read_only=True, data_only=True)["Oil & Gas by Technology (MW)"]
@@ -183,13 +183,13 @@ def _fetch_prices(session) -> dict:
     m = re.search(r'https?://[^"]+CMO-Historical-Data-Monthly\.xlsx', page.text)
     if not m:
         raise RuntimeError("World Bank commodity page: monthly Excel link not found")
-    tmp = tempfile.NamedTemporaryFile(suffix=".xlsx")
-    r = session.get(m.group(0), timeout=180)
-    r.raise_for_status()
-    tmp.write(r.content)
-    tmp.flush()
-    wb = openpyxl.load_workbook(tmp.name, read_only=True, data_only=True)
-    rows = list(wb["Monthly Prices"].iter_rows(values_only=True))
+    with tempfile.NamedTemporaryFile(suffix=".xlsx") as tmp:
+        r = session.get(m.group(0), timeout=180)
+        r.raise_for_status()
+        tmp.write(r.content)
+        tmp.flush()
+        wb = openpyxl.load_workbook(tmp.name, read_only=True, data_only=True)
+        rows = list(wb["Monthly Prices"].iter_rows(values_only=True))
     updated = next((str(r[0]) for r in rows[:6] if r and r[0] and "Updated" in str(r[0])), None)
     hdr_i = next(i for i, r in enumerate(rows) if r and any(str(c or "").startswith("Crude oil, Brent") for c in r))
     hdr = [str(c or "").strip() for c in rows[hdr_i]]
@@ -254,7 +254,7 @@ def _fetch_oil_us(session) -> dict:
                 vals.setdefault(ym[:4], {})[r[h["Description"]]] = v
     year = max(y for y, d in vals.items() if "Total Petroleum Consumed by the Transportation Sector" in d)
     d = vals[year]
-    g = lambda k: d.get(k) or 0  # noqa: E731
+    g = lambda k: d.get(k) or 0
     tr = "Consumed by the Transportation Sector"
     ind_total = g("Total Petroleum Consumed by the Industrial Sector")
     feedstock = (g("Total Hydrocarbon Gas Liquids Consumed by the Industrial Sector") +
@@ -539,7 +539,7 @@ def build_energy(raw: dict, countries: list[dict], eia: dict | None = None) -> d
             y = _latest_year(ow, "primary_energy_consumption")
             if y:
                 o = ow[y]
-                def selfsuff(f):
+                def selfsuff(f, *, ow=ow):
                     # latest year with both production and consumption
                     yy = max((k for k, v in ow.items() if f"{f}_production" in v and f"{f}_consumption" in v), default=None)
                     if not yy or not ow[yy][f"{f}_consumption"]:

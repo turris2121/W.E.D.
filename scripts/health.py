@@ -190,7 +190,7 @@ def build_health(raw: dict, countries: list[dict]) -> dict:
         le, hale = vals.get("life_exp", {}).get("value"), vals.get("hale", {}).get("value")
         rec["years_in_ill_health"] = round(le - hale, 1) if le and hale else None
         details[iso] = rec
-        g = lambda k: vals.get(k, {}).get("value")  # noqa: E731
+        g = lambda k, *, vals=vals: vals.get(k, {}).get("value")
         summary.append({"iso3": iso, "name": c["name"], "flag": c.get("flag"), "region": c.get("region"),
                         "gdp_rank": rec["gdp_rank"], **{k: g(k) for k in INDICATORS},
                         "top_cause": rec["causes"][0]["cause"] if rec["causes"] else None})

@@ -103,7 +103,7 @@ def build_production(raw: dict, countries: list[dict]) -> dict:
     out = []
     for iso in top_economies(countries, N):
         c, w = by_iso.get(iso, {}), wb.get(iso, {})
-        L = lambda k: _latest(w.get(k))  # noqa: E731
+        L = lambda k, *, w=w: _latest(w.get(k))
         m_usd = w.get("manuf_usd", {})
         share = {y: round(100 * v / world_m[y], 2) for y, v in m_usd.items() if world_m.get(y)}
         sh_latest = _latest(share)

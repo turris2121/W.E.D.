@@ -161,7 +161,7 @@ def build_banking(raw: dict | None, countries: list[dict], central_banks: list[d
         e = c.get("economy", {})
         rules = dict(rules_all.get(iso, {}))
         if rules.get("eu"):
-            rules = {**{"license": eu.get("license"), "resolution": eu.get("resolution"), "payout": "Within 7 working days"}, **rules}
+            rules = {"license": eu.get("license"), "resolution": eu.get("resolution"), "payout": "Within 7 working days", **rules}
             rules["eu_rule"] = eu.get("deposit")
         fsi = raw["fsi"].get(c.get("iso2", ""), {})
         latest = {k: {"value": v[-1][1], "period": v[-1][0]} for k, v in fsi.items() if v}

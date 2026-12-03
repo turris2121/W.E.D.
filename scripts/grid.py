@@ -72,7 +72,7 @@ def build_grid(raw: dict | None, countries: list[dict], out_dir: Path, top: list
         el = det.get("electricity") or {}
         pipe = (det.get("pipeline") or {}).get("gw") or {}
         building = pipe.get("construction") or {}
-        L = lambda k: (w.get(k) or {}).get("value")  # noqa: E731
+        L = lambda k, *, w=w: (w.get(k) or {}).get("value")
         losses, outages = L("losses"), L("firms_outages")
         clean, ws, coal = p.get("clean_share"), p.get("wind_solar_share"), p.get("coal_share")
         lights = [

@@ -82,14 +82,14 @@ def tm_group(cpc: str, item: str):
     cpc = cpc.lstrip("'")
     if cpc.startswith("F"):
         for pat, g in F_RULES:
-            if re.search(pat, item, re.I):
+            if re.search(pat, item, re.IGNORECASE):
                 return g
         return "Other"
     if cpc.startswith(NOT_FOOD):
         return None
     if cpc.startswith("239"):
-        return "Dairy & eggs" if re.search(r"egg", item, re.I) else "Coffee, tea, cocoa & spices" if re.search(
-            r"coffee|tea|mate", item, re.I) else "Other"
+        return "Dairy & eggs" if re.search(r"egg", item, re.IGNORECASE) else "Coffee, tea, cocoa & spices" if re.search(
+            r"coffee|tea|mate", item, re.IGNORECASE) else "Other"
     for prefixes, g in CPC_GROUPS:
         if cpc.startswith(prefixes):
             return g
@@ -129,7 +129,7 @@ def _num(v):
 
 
 def _download(session, name: str) -> tempfile.NamedTemporaryFile:
-    tmp = tempfile.NamedTemporaryFile(suffix=".zip")
+    tmp = tempfile.NamedTemporaryFile(suffix=".zip")  # noqa: SIM115 - returned to the caller
     with session.get(BULK + name, stream=True, timeout=600) as r:
         r.raise_for_status()
         for chunk in r.iter_content(1 << 20):
@@ -149,7 +149,7 @@ def _last_modified(session, name: str) -> str | None:
 def _fetch_fbs(session) -> dict:
     tmp = _download(session, FBS_FILE)
     z = zipfile.ZipFile(tmp.name)
-    name = [n for n in z.namelist() if n.endswith("All_Data.csv")][0]
+    name = next(n for n in z.namelist() if n.endswith("All_Data.csv"))
     rows = csv.reader(io.TextIOWrapper(z.open(name), encoding="latin-1", newline=""))
     h = next(rows)
     ix = {k: i for i, k in enumerate(h)}
@@ -181,7 +181,7 @@ def _fetch_fbs(session) -> dict:
 def _fetch_tm(session) -> dict:
     tmp = _download(session, TM_FILE)
     z = zipfile.ZipFile(tmp.name)
-    name = [n for n in z.namelist() if "All_Data" in n][0]
+    name = next(n for n in z.namelist() if "All_Data" in n)
     rows = csv.reader(io.TextIOWrapper(z.open(name), encoding="latin-1", newline=""))
     h = next(rows)
     ix = {k: i for i, k in enumerate(h)}
@@ -298,7 +298,7 @@ def build_food(raw: dict, countries: list[dict]) -> dict:
         surpluses = sorted([f for f in foods if f["net_trade"] > 0], key=lambda f: -f["net_trade"])[:10]
 
         # Suppliers for each shortfall: the matching traded product if there is one, else the food group.
-        def suppliers_for(f):
+        def suppliers_for(f, *, t_raw=t_raw):
             if not t_raw or f["group"] == "Fish & seafood":
                 return None
             key = _product_key(f["item"])

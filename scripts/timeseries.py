@@ -53,7 +53,7 @@ def build(out: Path = OUT) -> dict:
     S: dict[str, dict[str, dict]] = {}
 
     def put(iso, sid, period, v):
-        if iso and v not in (None, "") and v == v:
+        if iso and v not in (None, "") and v == v:  # noqa: PLR0124 - NaN check; v may be a string
             S.setdefault(iso, {}).setdefault(sid, {})[period] = round(float(v), 4)
 
     # quarterly model panel (19 G20 economies)

@@ -99,9 +99,9 @@ def build_panel(raw: dict, housing_raw: dict | None, countries: list[dict]) -> d
             "hp_yoy": {q: 100 * (spp[q] / spp[_qshift(q, -4)] - 1) for q in spp if spp.get(_qshift(q, -4))},
             "oil": brent, "oil_chg": {q: 100 * math.log(brent[q] / brent[_qshift(q, -1)]) for q in brent if brent.get(_qshift(q, -1))},
             "oil_yoy": {q: 100 * (brent[q] / brent[_qshift(q, -4)] - 1) for q in brent if brent.get(_qshift(q, -4))},
-            "us_r": us_r, "us_spread": {q: v for q, v in us_sp.items() if v == v},
+            "us_r": us_r, "us_spread": {q: v for q, v in us_sp.items() if not math.isnan(v)},
         }
-        cols = {k: {q: round(v, 4) for q, v in d.items() if v == v and q >= "2000-Q1"} for k, d in cols.items()}
+        cols = {k: {q: round(v, 4) for q, v in d.items() if not math.isnan(v) and q >= "2000-Q1"} for k, d in cols.items()}
         # policy rates: BIS has no rate when a central bank targeted money instead (Japan 2001-06, 2013-16)
         cols = {k: _fill_gaps(d, 24 if k in ("r", "us_r") else 2) for k, d in cols.items()}
         panel[iso] = cols
@@ -330,9 +330,8 @@ def _recession_starts(g: dict):
     starts = set()
     for i in range(1, len(qs) - 1):
         q, nq, pq = qs[i], qs[i + 1], qs[i - 1]
-        if neg[q] and neg.get(nq) and not (neg.get(pq) and neg.get(qs[i - 2] if i >= 2 else pq)):
-            if not neg.get(pq):
-                starts.add(q)
+        if neg[q] and neg.get(nq) and not (neg.get(pq) and neg.get(qs[i - 2] if i >= 2 else pq)) and not neg.get(pq):
+            starts.add(q)
     return starts
 
 
@@ -380,7 +379,7 @@ def recession_model(panel: dict):
     pos, neg = p[y == 1], p[y == 0]
     auc = float(np.mean([[1.0 if a > c else 0.5 if a == c else 0.0 for c in neg] for a in pos])) if len(pos) and len(neg) else None
     out = {"coef": {k: round(float(v), 3) for k, v in zip(REC_X, b[1:])}, "intercept": round(float(b[0]), 3),
-           "base_rate": round(float(y.mean()), 3), "n": int(len(y)), "events": int(y.sum()), "auc": auc and round(auc, 2),
+           "base_rate": round(float(y.mean()), 3), "n": len(y), "events": int(y.sum()), "auc": auc and round(auc, 2),
            "labels": REC_LABEL, "countries": {}}
     for iso, c in panel.items():
         if iso == "EA":
@@ -432,7 +431,7 @@ def backtest(iso, cols, res):
                 naive[v][h].append(Y[-1, i] - actual)
         for h in (1, 4):
             mean_b[h].append(float(np.mean(Y[:, 0])) - Yall[t + h, 0])
-    rm = lambda e: round(float(np.sqrt(np.mean(np.square(e)))), 2) if e else None  # noqa: E731
+    rm = lambda e: round(float(np.sqrt(np.mean(np.square(e)))), 2) if e else None
     return {v: {str(h): {"model": rm(errs[v][h]), "no_change": rm(naive[v][h]),
                          **({"hist_mean": rm(mean_b[h])} if v == "g" else {}), "n": len(errs[v][h])}
                 for h in (1, 4)} for v in ("g", "pi")}

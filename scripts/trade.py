@@ -585,7 +585,7 @@ def build_trade(raw: dict, tariffs: dict | None, customs: dict | None, countries
         exp_partners = partners(ex_p, ex_prev, exports)
         imp_partners = partners(im_p, im_prev, imports)
 
-        def bloc_share(d, total):
+        def bloc_share(d, total, *, iso=iso):
             eu = sum(v for k, v in d.items() if (piso.get(k) or [None])[0] in EU27 and (piso.get(k) or [None])[0] != iso)
             us = d.get(str(codes["USA"]), 0) if iso != "USA" else 0
             cn = d.get(str(codes["CHN"]), 0) if iso != "CHN" else 0
@@ -804,7 +804,7 @@ def _month(mo: str) -> str:
 
 def insights(t: dict) -> list[dict]:
     E = {e["iso3"]: e for e in t["economies"]}
-    nm = lambda iso: E[iso]["name"] if iso in E else iso  # noqa: E731
+    nm = lambda iso: E[iso]["name"] if iso in E else iso
     out = []
 
     # 1. Biggest relationships

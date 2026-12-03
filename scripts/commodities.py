@@ -59,11 +59,11 @@ def fetch_commodities(session) -> dict:
     m = re.search(r'https?://[^"]+CMO-Historical-Data-Monthly\.xlsx', page)
     if not m:
         raise RuntimeError("World Bank commodity page: monthly Excel link not found")
-    tmp = tempfile.NamedTemporaryFile(suffix=".xlsx")
-    tmp.write(_get(session, m.group(0), binary=True))
-    tmp.flush()
-    wb = openpyxl.load_workbook(tmp.name, read_only=True, data_only=True)
-    rows = list(wb["Monthly Prices"].iter_rows(values_only=True))
+    with tempfile.NamedTemporaryFile(suffix=".xlsx") as tmp:
+        tmp.write(_get(session, m.group(0), binary=True))
+        tmp.flush()
+        wb = openpyxl.load_workbook(tmp.name, read_only=True, data_only=True)
+        rows = list(wb["Monthly Prices"].iter_rows(values_only=True))
     hi = next(i for i, r in enumerate(rows) if r and any(str(c or "").startswith("Crude oil, Brent") for c in r))
     names, units = [_clean(c) for c in rows[hi]], [str(c or "").strip("() ") for c in rows[hi + 1]]
     updated = next((str(r[0]) for r in rows[:6] if r and r[0] and "Updated" in str(r[0])), None)
@@ -164,7 +164,7 @@ def build_commodities(raw: dict | None) -> dict:
         sd = dict(pts)
         last_d, last = pts[-1]
         d0 = dt.date.fromisoformat(last_d)
-        ago = lambda days: next((sd[k] for k in sorted(sd, reverse=True) if k <= (d0 - dt.timedelta(days=days)).isoformat()), None)  # noqa: E731
+        ago = lambda days, *, d0=d0, sd=sd: next((sd[k] for k in sorted(sd, reverse=True) if k <= (d0 - dt.timedelta(days=days)).isoformat()), None)
         daily.append({"id": sid, "name": FRED_DAILY[sid][0], "unit": FRED_DAILY[sid][1], "date": last_d, "value": last,
                       "w1": _pct(last, ago(7)), "m1": _pct(last, ago(30)), "y1": _pct(last, ago(365)),
                       "series": pts[-500:][::2]})

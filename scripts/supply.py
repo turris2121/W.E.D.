@@ -111,7 +111,7 @@ def _chokepoints(cp: dict) -> list[dict]:
         recent = [d for d in days if dt.date.fromisoformat(d[0]) > last_date - dt.timedelta(days=30)]
         yago = [d for d in days if last_date - dt.timedelta(days=395) < dt.date.fromisoformat(d[0]) <= last_date - dt.timedelta(days=365)]
         base = [d for d in days if d[0].startswith("2023-") and d[0] < "2023-11"]  # before the Red Sea attacks
-        avg = lambda rows, i: round(sum(r[i] for r in rows) / len(rows), 1) if rows else None  # noqa: E731
+        avg = lambda rows, i: round(sum(r[i] for r in rows) / len(rows), 1) if rows else None
         monthly = {}
         for d in days:
             m = monthly.setdefault(d[0][:7], [0, 0, 0])

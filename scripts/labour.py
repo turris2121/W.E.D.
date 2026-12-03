@@ -119,7 +119,7 @@ COVERAGE_PATTERNS = [
 def _coverage(note: str) -> list[str]:
     found = []
     for pat, label in COVERAGE_PATTERNS:
-        m = re.search(pat, note or "", re.I)
+        m = re.search(pat, note or "", re.IGNORECASE)
         if m:
             if m.groups():
                 if pat.startswith("minimum") and m.group(1) == "15":

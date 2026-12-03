@@ -101,7 +101,7 @@ def _latest(d):
 def _oecd_pick(o: dict, net, measure, mode, unit, speed="Not applicable"):
     best = None
     for k, series in o.items():
-        nt, ms, md, sp, un, fq = k.split("|")
+        nt, ms, md, sp, un, _fq = k.split("|")
         if nt == net and ms == measure and md == mode and un == unit and sp == speed:
             p = max(series)
             if best is None or p > best[0]:

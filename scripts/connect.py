@@ -9,6 +9,7 @@ fetch_all.py, or on its own: python scripts/connect.py
 from __future__ import annotations
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -129,7 +130,7 @@ def build_indicators() -> dict:
     log = []
 
     def add(iid, iso, v, year=None):
-        if iso and v is not None and isinstance(v, (int, float)) and v == v:
+        if iso and v is not None and isinstance(v, (int, float)) and not math.isnan(v):
             vals.setdefault(iso, {})[iid] = [round(float(v), 4), str(year)[:7] if year else None]
 
     def link(iso, tab, sub=None):
@@ -468,8 +469,8 @@ def build_signals(ind: dict) -> list[dict]:
     C = _load("countries") or []
     for c in C:
         names[c["iso3"]] = c["name"]
-    nm = lambda iso: names.get(iso, iso)  # noqa: E731
-    val = lambda iso, k: (V.get(iso, {}).get(k) or [None])[0]  # noqa: E731
+    nm = lambda iso: names.get(iso, iso)
+    val = lambda iso, k: (V.get(iso, {}).get(k) or [None])[0]
     fx = {c["code"]: c for c in (_load("currencies") or {}).get("currencies", [])}
     fx_iso = {c["code"]: (c["iso3"] if c["iso3"] != "EA" else "DEU") for c in fx.values()}
     cmd = _load("commodities") or {}
@@ -674,7 +675,7 @@ def build_all(out: Path = OUT) -> dict:
     prev = {}
     try:
         prev = {s["id"]: s.get("since") for s in json.loads((out / "signals.json").read_text()).get("signals", [])}
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001, S110 - no previous signals file: start fresh
         pass
     import datetime as _dt
     today = _dt.date.today().isoformat()

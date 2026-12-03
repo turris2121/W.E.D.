@@ -77,7 +77,7 @@ def build_taxes(raw: dict | None, countries: list[dict], fiscal_raw: dict | None
         c, r = by_iso.get(iso, {}), raw["rs"].get(iso, {})
         tot = r.get("total", {})
         year = max(tot, key=int) if tot else None
-        g = lambda k: (r.get(k) or {}).get(year) if year else None  # noqa: E731
+        g = lambda k, *, r=r, year=year: (r.get(k) or {}).get(year) if year else None
         mix = {k: g(k) for k in CATS.values() if k != "total"}
         out.append({
             "iso3": iso, "name": {"CHN": "China", "KOR": "South Korea", "RUS": "Russia", "TUR": "Türkiye"}.get(iso, c.get("name", iso)),
