@@ -392,6 +392,7 @@ const MX_CRISES = [
   { yrs: ["2018"], name: "NAFTA talks and Mexican election", cause: "NAFTA renegotiation stalled under tariff threats (May), uncertainty before the July election, then the new government's cancellation of the Texcoco airport (Oct)." },
   { yrs: ["2020"], name: "COVID-19", cause: "The pandemic and the Saudi-Russia oil price war (Mar 2020) caused a global dash for dollars; Pemex and Mexico's credit ratings were cut." },
   { yrs: ["2024"], name: "Mexican election and judicial reform", cause: "Morena's landslide (Jun 2024) opened the way to a constitutional supermajority and the judicial reform; the unwinding of yen carry trades (Aug) and Trump's re-election with tariff threats (Nov) added to it." },
+  { yrs: ["2026"], name: "Narrowing rate gap with the US", cause: "Banxico kept cutting its rate (7.00% in January, 6.50% from June) while the US fed funds rate rose again from September (3.63% to 3.88%), so the gap fell from about 3.4 points to 2.6 by October. Holding pesos instead of dollars paid less, and carry-trade money left." },
 ];
 const MX_CRISIS_YRS = MX_CRISES.flatMap((c) => c.yrs);
 
@@ -402,11 +403,11 @@ function mxCrisisTable(r) {
   const pc = (v) => `<span class="${v >= 0 ? "pos" : "neg"}">${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%</span>`;
   const rows = MX_CRISES.map((c) => `<tr><td><strong>${esc(c.name)}</strong></td><td>${c.yrs.join("–")}</td><td class="mx-cause">${esc(c.cause)}</td>
     <td>${c.yrs.map((y) => { const w = worst(y); return w ? `${MX_MON[w[1]]} ${y}: ${pc(w[0])}` : "–"; }).join("<br>")}</td>
-    <td>${c.yrs.map((y) => `${y}: ${pc(yearChg(y))}`).join("<br>")}</td>
+    <td>${c.yrs.map((y) => { const n = (r.byyear[y] || []).filter((x) => x != null).length; return `${y}${n < 12 ? ` <span class="muted">(to ${MX_MON[n - 1]})</span>` : ""}: ${pc(yearChg(y))}`; }).join("<br>")}</td>
     <td><button class="mx-s-btn" data-pc="${c.yrs.join(",")}">Show on chart</button></td></tr>`).join("");
   return `<section class="panel">
     <div class="panel-head"><h2>Crisis years for the peso, and their cause</h2><span class="muted">peso figures: Banxico FIX, + = stronger · causes: W.E.D. summary</span></div>
-    <p class="muted intro">The years in which a shock hit the peso hardest since 2000. The two peso columns are calculated from the data on this page: the month with the steepest fall (change in the monthly average FIX rate) and the change over the whole year (December to December).
+    <p class="muted intro">The years in which a shock hit the peso hardest since 2000 (the current year counts up to its latest month). The two peso columns are calculated from the data on this page: the month with the steepest fall (change in the monthly average FIX rate) and the change over the whole year (December to December).
       "Show on chart" puts just those years on the chart above; the "Crisis years" button shows them all at once.</p>
     <div class="table-scroll"><table class="mx-crisis"><thead><tr><th>Crisis</th><th>Years</th><th>Cause</th><th>Worst month</th><th>Peso over the year</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
   </section>`;
