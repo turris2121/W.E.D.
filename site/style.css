@@ -1079,6 +1079,5 @@ table.mx-s-heat tr.on th { color: var(--text); font-weight: 700; }
 .mx-py-svg.hov .mx-pyl.hl { opacity: 1; }
 .mx-py-svg.hov .mx-pyl.hl path:first-child { stroke-width: 3.5; }
 .mx-py-svg.many.hov .mx-pyl.hl .mx-pyl-lab { display: inline; }
-.mx-rule { margin-top: 0; }
 .mx-py-svg.hov .mx-avgs { opacity: .35; }
 .mx-out { pointer-events: none; }

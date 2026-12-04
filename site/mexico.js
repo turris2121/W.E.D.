@@ -244,60 +244,56 @@ function mxBest() {
   if (document.readyState === "complete") go(); else addEventListener("load", go);
 })();
 
-/* average of each month across years, and the same average without outliers. Rules (picked in the tab):
-   mad  robust: drop a year's value if it is more than 3 robust SDs (1.4826 x median absolute deviation) from the median
-   sd   drop it if it is more than 2 standard deviations from the mean of that month */
-const MX_RULES = { mad: "Robust: more than 3 MAD from the median (recommended)", sd: "More than 2 standard deviations from the mean" };
+/* three monthly averages across years: all years; without outliers by the 2-SD rule (more than 2 standard deviations
+   from that month's mean); without outliers by the robust rule (more than 3 x 1.4826 x median absolute deviation from
+   that month's median, which crisis years cannot widen) */
+const MX_AV = {
+  avg: { dash: "", cap: "butt", lab: "average", leg: "average, all years" },
+  sd: { dash: "10 5", cap: "butt", lab: "w/o outliers: 2 SD", leg: "without outliers, 2 standard deviations from the mean" },
+  mad: { dash: "0.1 6", cap: "round", lab: "w/o outliers: robust", leg: "without outliers, robust (3 MAD from the median)" },
+};
 function mxAvgs(byYear, used) {
-  const rule = mxs.orule || "mad", avg = [], trim = [], out = [];
+  const A = { avg: [], sd: { trim: [], out: [] }, mad: { trim: [], out: [] } };
+  const med = (a) => { const s = [...a].sort((p, q) => p - q), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
   for (let i = 0; i < 12; i++) {
     const pts = used.map((y) => [y, byYear[y][i]]).filter(([, v]) => v != null), v = pts.map((p) => p[1]), n = v.length;
-    if (!n) { avg.push(null); trim.push(null); out.push([]); continue; }
+    if (!n) { A.avg.push(null); for (const r of ["sd", "mad"]) { A[r].trim.push(null); A[r].out.push([]); } continue; }
     const mean = v.reduce((a, b) => a + b, 0) / n;
-    let bad = () => false;
-    if (rule === "sd" && n > 2) {
-      const sd = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1));
-      bad = (x) => Math.abs(x - mean) > 2 * sd;
-    } else if (rule === "mad") {
-      const srt = [...v].sort((a, b) => a - b), med = (a) => (a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2);
-      const m = med(srt), mad = 1.4826 * med(v.map((x) => Math.abs(x - m)).sort((a, b) => a - b));
-      if (mad > 0) bad = (x) => Math.abs(x - m) > 3 * mad;
+    const sd = n > 2 ? Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1)) : 0;
+    const m = med(v), mad = 1.4826 * med(v.map((x) => Math.abs(x - m)));
+    const bad = { sd: (x) => sd > 0 && Math.abs(x - mean) > 2 * sd, mad: (x) => mad > 0 && Math.abs(x - m) > 3 * mad };
+    A.avg.push(mean);
+    for (const r of ["sd", "mad"]) {
+      const keep = pts.filter(([, x]) => !bad[r](x));
+      A[r].trim.push(keep.reduce((a, p) => a + p[1], 0) / keep.length);
+      A[r].out.push(pts.filter(([, x]) => bad[r](x)).map((p) => p[0]));
     }
-    const keep = pts.filter(([, x]) => !bad(x));
-    avg.push(mean); trim.push(keep.reduce((a, p) => a + p[1], 0) / keep.length);
-    out.push(pts.filter(([, x]) => bad(x)).map((p) => p[0]));
   }
-  return { avg, trim, out };
+  return A;
 }
-/* both average lines (ink: solid = all years, dashed = without outliers), crosses on removed points, end labels */
+/* the three lines in ink, told apart by pattern (solid / dashed / dotted); removed points: ring = 2 SD, cross = robust */
 function mxAvgSvg(A, byYear, x, y, path) {
-  const ln = (vals, dash) => `<path d="${path(vals)}" fill="none" stroke="var(--surface)" stroke-width="7" stroke-linejoin="round"/>
-    <path d="${path(vals)}" fill="none" stroke="var(--text)" stroke-width="3" stroke-dasharray="${dash}" stroke-linejoin="round"/>`;
-  const xs = A.out.flatMap((ys, i) => ys.map((yr) => {
-    const cx = x(i), cy = y(byYear[yr][i]), d = 5;
-    return `<g class="mx-out"><path d="M${cx - d},${cy - d} L${cx + d},${cy + d} M${cx - d},${cy + d} L${cx + d},${cy - d}" stroke="var(--surface)" stroke-width="5"/>
-      <path d="M${cx - d},${cy - d} L${cx + d},${cy + d} M${cx - d},${cy + d} L${cx + d},${cy - d}" stroke="var(--text)" stroke-width="2"/></g>`;
-  })).join("");
+  const ser = { avg: A.avg, sd: A.sd.trim, mad: A.mad.trim };
+  const ln = (k) => `<path d="${path(ser[k])}" fill="none" stroke="var(--surface)" stroke-width="7" stroke-linejoin="round"/>
+    <path d="${path(ser[k])}" fill="none" stroke="var(--text)" stroke-width="3" stroke-dasharray="${MX_AV[k].dash}" stroke-linecap="${MX_AV[k].cap}" stroke-linejoin="round"/>`;
+  const marks = A.sd.out.flatMap((ys, i) => ys.map((yr) => `<circle class="mx-out" cx="${x(i)}" cy="${y(byYear[yr][i])}" r="7" fill="none" stroke="var(--text)" stroke-width="1.5"/>`))
+    .concat(A.mad.out.flatMap((ys, i) => ys.map((yr) => {
+      const cx = x(i), cy = y(byYear[yr][i]), d = 4.5, p = `M${cx - d},${cy - d} L${cx + d},${cy + d} M${cx - d},${cy + d} L${cx + d},${cy - d}`;
+      return `<g class="mx-out"><path d="${p}" stroke="var(--surface)" stroke-width="5"/><path d="${p}" stroke="var(--text)" stroke-width="2"/></g>`;
+    }))).join("");
   const li = A.avg.map((v, i) => (v == null ? -1 : i)).filter((i) => i >= 0).pop();
-  let ya = y(A.avg[li]), yt = y(A.trim[li]);
-  if (Math.abs(ya - yt) < 13) { const m = (ya + yt) / 2, up = A.avg[li] >= A.trim[li]; ya = m + (up ? -7 : 7); yt = m + (up ? 7 : -7); }
-  return `${ln(A.avg, "")}${ln(A.trim, "9 4")}${xs}
-    <text x="${x(li) + 8}" y="${ya + 4}" font-size="11" font-weight="700" fill="var(--text)">average</text>
-    <text x="${x(li) + 8}" y="${yt + 4}" font-size="11" font-weight="700" fill="var(--text)">w/o outliers</text>`;
+  const labs = Object.keys(ser).map((k) => ({ k, y: y(ser[k][li]) })).sort((a, b) => a.y - b.y);
+  for (let j = 1; j < labs.length; j++) if (labs[j].y - labs[j - 1].y < 13) labs[j].y = labs[j - 1].y + 13;
+  const sw = (k) => `<line x1="0" x2="18" y1="0" y2="0" stroke="var(--text)" stroke-width="2.5" stroke-dasharray="${MX_AV[k].dash}" stroke-linecap="${MX_AV[k].cap}"/>`;
+  return `${ln("avg")}${ln("sd")}${ln("mad")}${marks}${labs.map((l) => `<g transform="translate(${x(li) + 8},${l.y})">${sw(l.k)}
+    <text x="22" y="4" font-size="11" font-weight="700" fill="var(--text)">${MX_AV[l.k].lab}</text></g>`).join("")}`;
 }
-const mxAvgLegend = (A, used) => `<span><svg width="30" height="10" aria-hidden="true"><line x1="1" x2="29" y1="5" y2="5" stroke="var(--text)" stroke-width="3"/></svg> average (${used} years)</span>
-  <span><svg width="30" height="10" aria-hidden="true"><line x1="1" x2="29" y1="5" y2="5" stroke="var(--text)" stroke-width="3" stroke-dasharray="9 4"/></svg> average without outliers</span>
-  <span><svg width="12" height="12" aria-hidden="true"><path d="M2,2 L10,10 M2,10 L10,2" stroke="var(--text)" stroke-width="2"/></svg> outlier left out (${A.out.flat().length})</span>`;
-const mxRuleBtns = () => `<div class="mx-s-btns mx-rule" role="group" aria-label="Outlier rule"><span class="muted" style="font-size:12px;align-self:center">Outliers:</span>${
-  Object.entries(MX_RULES).map(([k, l]) => `<button class="mx-s-btn${(mxs.orule || "mad") === k ? " on" : ""}" data-or="${k}" aria-pressed="${(mxs.orule || "mad") === k}">${l}</button>`).join("")}</div>`;
-document.addEventListener("click", (ev) => {
-  const b = ev.target.closest("[data-or]");
-  if (!b || !mxs.d) return;
-  mxs.orule = b.dataset.or;
-  mxSeasonYears(); mxPesoYears();
-});
-const mxOutTip = (A, i, fmt) => `<br>Average: ${fmt(A.avg[i])} · without outliers: <strong>${fmt(A.trim[i])}</strong>${
-  A.out[i].length ? `<br><span class="muted">left out: ${A.out[i].join(", ")}</span>` : ""}`;
+const mxAvgLegend = (A, used) => Object.keys(MX_AV).map((k) => `<span><svg width="30" height="10" aria-hidden="true"><line x1="2" x2="28" y1="5" y2="5" stroke="var(--text)" stroke-width="3" stroke-dasharray="${MX_AV[k].dash}" stroke-linecap="${MX_AV[k].cap}"/></svg> ${MX_AV[k].leg}${k === "avg" ? ` (${used} years)` : ""}</span>`).join("")
+  + `<span><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--text)" stroke-width="1.5"/></svg> left out by 2 SD (${A.sd.out.flat().length})</span>
+  <span><svg width="12" height="12" aria-hidden="true"><path d="M2,2 L10,10 M2,10 L10,2" stroke="var(--text)" stroke-width="2"/></svg> left out by robust (${A.mad.out.flat().length})</span>`;
+const mxOutTip = (A, i, fmt) => `<br>Average: <strong>${fmt(A.avg[i])}</strong>
+  <br>Without outliers, 2 SD: <strong>${fmt(A.sd.trim[i])}</strong>${A.sd.out[i].length ? ` <span class="muted">(left out ${A.sd.out[i].join(", ")})</span>` : ""}
+  <br>Without outliers, robust: <strong>${fmt(A.mad.trim[i])}</strong>${A.mad.out[i].length ? ` <span class="muted">(left out ${A.mad.out[i].join(", ")})</span>` : ""}`;
 
 /* bottom of the tab: summary table of regular months, then each year as a line (x = months, y = the flow) */
 function mxSeasonYears() {
@@ -318,8 +314,8 @@ function mxSeasonYears() {
     </section>
     <section class="panel">
       <div class="panel-head"><h2>Each year, month by month</h2><span class="muted">one line per year · older years lighter, recent years darker</span></div>
-      <p class="muted intro">The flow's actual value each month, one line per year, so you can see whether the calendar pattern repeats. The thick solid line is the average across complete years; the thick dashed one is the same average with unusual years left out of each month (marked ✕). Hover a line to pick out its year.</p>
-      <div class="mx-s-btns" role="group" aria-label="Flow">${btns}</div>${mxRuleBtns()}
+      <p class="muted intro">The flow's actual value each month, one line per year, so you can see whether the calendar pattern repeats. Three thick ink lines summarise the years: the average of complete years (solid), the average without outliers by the 2-standard-deviation rule (dashed; removed points ringed ○) and by the robust median ± 3 MAD rule (dotted; removed points marked ✕). Hover a line to pick out its year.</p>
+      <div class="mx-s-btns" role="group" aria-label="Flow">${btns}</div>
       <div id="mx-y-chart"></div>
     </section>`;
   box.querySelector(".mx-s-btns[aria-label='Flow']").addEventListener("click", (ev) => {
@@ -336,7 +332,7 @@ function mxYChart() {
   const k = mxs.yfocus, r = mxs.d.seasonal.rows[k], box = document.getElementById("mx-y-chart");
   const yrs = Object.keys(r.byyear).sort(), full = yrs.filter((y) => r.byyear[y].every((v) => v != null));
   const A = mxAvgs(r.byyear, full);
-  const W = 860, H = 380, L = 56, R = 96, T = 14, B = 28, pw = (W - L - R) / 11;
+  const W = 860, H = 380, L = 56, R = 150, T = 14, B = 28, pw = (W - L - R) / 11;
   const all = yrs.flatMap((y) => r.byyear[y].filter((v) => v != null));
   const lo = Math.min(0, ...all), hi = Math.max(0, ...all), pad = (hi - lo) * 0.04 || 1, y0 = lo - pad, y1 = hi + pad;
   const x = (i) => L + i * pw, y = (v) => T + (H - T - B) * (1 - (v - y0) / (y1 - y0));
@@ -413,19 +409,19 @@ function mxPesoYears() {
     <div class="panel-head"><h2>The peso, year by year</h2><span class="muted">FIX rate, Banxico SIE SF17908 · + = the peso got stronger against the US$</span></div>
     <p class="muted intro">One line per year, ${esc(full[0])}–${esc(full[full.length - 1])}: did the peso go up or down each month? Every year has its own fixed combination of
       colour, marker shape and line pattern (the colours are chosen to stay distinct with colour blindness), shown in the legend. <strong>Hover the chart</strong> to pick out the nearest year:
-      its line is drawn thick and the others fade. Click years below to hide or show them. The thick ink lines are the average of the complete years shown (solid) and the same average with outliers left out (dashed; the removed points are marked ✕).</p>
+      its line is drawn thick and the others fade. Click years below to hide or show them. The three thick ink lines summarise the complete years shown: the average (solid), the average without outliers by the 2-standard-deviation rule (dashed; removed points ringed ○) and by the robust median ± 3 MAD rule (dotted; removed points marked ✕).</p>
     <div class="mx-s-btns" role="group" aria-label="Measure">
       <button class="mx-s-btn${mxs.pmode === "month" ? " on" : ""}" data-pm="month" aria-pressed="${mxs.pmode === "month"}">Change that month</button>
       <button class="mx-s-btn${mxs.pmode === "ytd" ? " on" : ""}" data-pm="ytd" aria-pressed="${mxs.pmode === "ytd"}">Change since the start of the year</button>
       <button class="mx-s-btn" data-pa="all">Show ${esc(full[0])}–${esc(full[full.length - 1])}</button>
-      <button class="mx-s-btn" data-pa="none">Hide all</button></div>${mxRuleBtns()}
+      <button class="mx-s-btn" data-pa="none">Hide all</button></div>
     <div id="mx-py-chart"></div>
     <div class="mx-yr-chips" role="group" aria-label="Years (legend)">${yrs.map((y) => {
       const on = mxs.pyrs.has(y);
       return `<button class="mx-yr-chip${on ? " on" : ""}" data-py="${y}" aria-pressed="${on}">${mxSwatch(sty[y], 28)}${y}</button>`;
     }).join("")}</div></section>`;
   box.querySelector(".mx-s-btns").addEventListener("click", (ev) => {
-    const b = ev.target.closest("button"); if (!b || b.dataset.or) return;
+    const b = ev.target.closest("button"); if (!b) return;
     if (b.dataset.pm) mxs.pmode = b.dataset.pm;
     if (b.dataset.pa === "all") mxs.pyrs = new Set(full);
     if (b.dataset.pa === "none") mxs.pyrs = new Set();
@@ -451,7 +447,7 @@ function mxPYChart(yrs, sty) {
   const shown = yrs.filter((y) => mxs.pyrs.has(y));
   const V = Object.fromEntries(shown.map((y) => [y, val(y)]));
   const full = shown.filter((yr) => V[yr].every((v) => v != null)), A = full.length ? mxAvgs(V, full) : null;
-  const W = 860, H = 440, L = 56, R = 96, T = 22, B = 30, pw = (W - L - R) / 11;
+  const W = 860, H = 440, L = 56, R = 150, T = 22, B = 30, pw = (W - L - R) / 11;
   const all = shown.flatMap((y) => V[y].filter((v) => v != null));
   const lo = Math.min(0, ...all), hi = Math.max(0, ...all), pad = (hi - lo) * 0.04 || 1, y0 = lo - pad, y1 = hi + pad;
   const x = (i) => L + i * pw, y = (v) => T + (H - T - B) * (1 - (v - y0) / (y1 - y0));
