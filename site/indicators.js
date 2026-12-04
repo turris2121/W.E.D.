@@ -109,7 +109,8 @@ function ixSkeleton(d) {
 
 const IX_QLAB = { fx: "", portfolio_in: "Foreign portfolio inflows", fdi_in: "Foreign direct investment inflows",
   fx_buying: "Residents' purchases of foreign currency", fxi: "Central bank FX intervention (purchases)",
-  reserves_chg: "Change in reserves", bonds_chg: "Foreign purchases of government bonds", res_abroad: "Residents' purchases of foreign securities", cb_net_buy: "Central bank net dollar purchases (actual)" };
+  reserves_chg: "Change in reserves", bonds_chg: "Foreign purchases of government bonds", res_abroad: "Residents' purchases of foreign securities", cb_net_buy: "Central bank net dollar purchases (actual)",
+  fx_settle: "Banks' net FX settlement for clients" };
 
 /* capital flows by quarter (d.quarterly) or by month (d.monthly): same-period correlation, and which moves first */
 function ixFlows(d, kind = "quarterly") {

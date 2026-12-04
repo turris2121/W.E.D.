@@ -164,6 +164,17 @@ MFLOWS = {
     # Statistics Canada table 36-10-0028: foreign net purchases of Canadian securities; Canadians' net flows into foreign
     # securities are negative when Canadians buy, so the sign is flipped to read as residents' purchases
     "CAN": {"portfolio_in": ("dbnomics", "STATCAN/36100028/1.1.1", "cad_m"), "res_abroad": ("dbnomics", "STATCAN/36100028/1.23.1", "cad_m", -1)},
+    # China: SAFE, banks' foreign exchange settlement and sales for clients (net = clients selling more FX to banks than
+    # buying, i.e. money coming into the yuan), total and the portfolio-investment part, US$ 100 million
+    "CHN": {"portfolio_in": ("safe", "portfolio", "usd_100m"), "fx_settle": ("safe", "balance", "usd_100m")},
+    # UK: Bank of England, monthly change in non-residents' holdings of gilts adjusted for price changes (a flow), £ million
+    "GBR": {"bonds_chg": ("boe", "LPMB9P6", "gbp_m")},
+    # Australia: RBA table A4 (via DBnomics; rba.gov.au blocks automated downloads), RBA market FX transactions, A$ million
+    "AUS": {"cb_net_buy": ("dbnomics", "RBA/A4/ARFXORFXM", "aud_m")},
+    # Argentina: BCRA API, change in reserves from the BCRA's foreign currency purchases, daily US$ million summed by month
+    "ARG": {"cb_net_buy": ("bcra", "78", "usd_m")},
+    # Switzerland: SNB, foreign currency reserves in US$ million (stock; the change includes valuation)
+    "CHE": {"reserves_chg": ("snb", "snbimfra:T2:T1", "usd_m_stock")},
     # Korea: Bank of Korea balance of payments through the OECD data API (no key; ECOS needs one), US$ million;
     # reserve assets are transactions
     "KOR": {"portfolio_in": ("oecd", "KOR.WXD.FA_P_F.L.T.M.USD_EXC.N", "usd_m"), "fdi_in": ("oecd", "KOR.WXD.FA_D_F.L.T.M.USD_EXC.N", "usd_m"),
@@ -173,7 +184,8 @@ MFLOWS = {
     "IND": {"portfolio_in": ("nsdl", "FPI net investment", "inr_crore"), "cb_net_buy": ("rbi", "RBI net purchase of US$", "usd_m")},
     "BRA": {"portfolio_in": ("bcb", "22924", "usd_m"), "fdi_in": ("bcb", "22885", "usd_m"), "reserves_chg": ("bcb", "23043", "usd_m")},
 }
-MFLOW_SRC = {"oecd": "Bank of Korea via OECD", "evds": "Central Bank of Türkiye (EVDS)", "nsdl": "NSDL (FPI flows reported to SEBI)", "rbi": "RBI Handbook and Bulletin", "dbnomics": "Statistics Canada (via DBnomics)", "fred": "FRED (US Treasury TIC)", "ecb": "ECB", "boj": "Bank of Japan", "bcb": "Banco Central do Brasil", "imfx": "IMF", "reserves": "IMF via FRED"}
+DBNOMICS_SRC = {"STATCAN": "Statistics Canada (via DBnomics)", "RBA": "Reserve Bank of Australia (via DBnomics)"}
+MFLOW_SRC = {"safe": "SAFE (China)", "boe": "Bank of England", "bcra": "BCRA (Argentina)", "snb": "Swiss National Bank", "oecd": "Bank of Korea via OECD", "evds": "Central Bank of Türkiye (EVDS)", "nsdl": "NSDL (FPI flows reported to SEBI)", "rbi": "RBI Handbook and Bulletin", "fred": "FRED (US Treasury TIC)", "ecb": "ECB", "boj": "Bank of Japan", "bcb": "Banco Central do Brasil", "imfx": "IMF", "reserves": "IMF via FRED"}
 
 
 def _ecb_series(session, key: str) -> dict:
@@ -370,6 +382,81 @@ def _oecd_series(session, key: str) -> dict:
     return {x["TIME_PERIOD"]: float(x["OBS_VALUE"]) for x in csv.DictReader(io.StringIO(r.text)) if x.get("OBS_VALUE")}
 
 
+SAFE_PAGE = "https://www.safe.gov.cn/en/2023/0215/2048.html"
+BOE = "https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp"
+BCRA = "https://api.bcra.gob.ar/estadisticas/v4.0/monetarias/{id}"
+SNB = "https://data.snb.ch/api/cube/{cube}/data/csv/en"
+
+
+def _safe_settlement(session) -> dict:
+    """SAFE time-series workbook 'Data on Foreign Exchange Settlement and Sales by Banks', sheet 'in USD (Monthly)':
+    row 'III. Balance' (total) and its 'Portfolio investment' line -> {"balance": {...}, "portfolio": {...}}"""
+    import io
+
+    import openpyxl
+    page = session.get(SAFE_PAGE, timeout=60).text
+    for href in re.findall(r'href="([^"]+\.xlsx)"', page):
+        r = session.get("https://www.safe.gov.cn" + href if href.startswith("/") else href, timeout=120)
+        try:
+            wb = openpyxl.load_workbook(io.BytesIO(r.content), read_only=True, data_only=True)
+        except Exception:  # noqa: BLE001
+            continue
+        if "in USD (Monthly)" not in wb.sheetnames:
+            continue
+        rows = [x for x in wb["in USD (Monthly)"].iter_rows(values_only=True) if any(v is not None for v in x)]
+        head = next(x for x in rows if x and str(x[0]).strip() == "Item")
+        dates = [(i, v) for i, v in enumerate(head) if isinstance(v, dt.datetime)]
+        out, in_bal = {"balance": {}, "portfolio": {}}, False
+        for x in rows:
+            lab = str(x[0] or "").strip()
+            if lab.startswith("III. Balance"):
+                in_bal, key = True, "balance"
+            elif lab.startswith("IV."):
+                in_bal = False
+            elif in_bal and lab.startswith("Portfolio investment"):
+                key = "portfolio"
+            else:
+                continue
+            for i, d in dates:
+                if isinstance(x[i], (int, float)):
+                    out[key][d.strftime("%Y-%m")] = float(x[i])
+        if out["balance"]:
+            return out
+    raise RuntimeError("SAFE: settlement workbook not found")
+
+
+def _boe_series(session, code: str) -> dict:
+    r = session.get(BOE, params={"csv.x": "yes", "Datefrom": "01/Jan/1999", "Dateto": "now", "SeriesCodes": code, "CSVF": "TN", "UsingCodes": "Y"}, timeout=90)
+    r.raise_for_status()
+    out = {}
+    for line in r.text.strip().splitlines()[1:]:
+        d, v = line.split(",")[:2]
+        out[dt.datetime.strptime(d.strip(), "%d %b %Y").strftime("%Y-%m")] = float(v)
+    return out
+
+
+def _bcra_series(session, vid: str) -> dict:
+    """BCRA daily variable -> monthly sum"""
+    out: dict[str, float] = {}
+    for y in range(2003, dt.date.today().year + 1):
+        r = session.get(BCRA.format(id=vid), params={"desde": f"{y}-01-01", "hasta": f"{y}-12-31", "limit": 3000}, timeout=60)
+        r.raise_for_status()
+        for x in r.json()["results"][0]["detalle"]:
+            out[x["fecha"][:7]] = out.get(x["fecha"][:7], 0.0) + float(x["valor"])
+        time.sleep(0.3)
+    return out
+
+
+def _snb_series(session, sid: str) -> dict:
+    import csv
+    import io
+    cube, d0, d1 = sid.split(":")
+    r = session.get(SNB.format(cube=cube), timeout=60)
+    r.raise_for_status()
+    return {x[0]: float(x[3]) for x in csv.reader(io.StringIO(r.text.lstrip("\ufeff")), delimiter=";")
+            if len(x) == 4 and x[1] == d0 and x[2] == d1 and x[3] not in ("", "Value")}
+
+
 def _dbnomics_series(session, sid: str) -> dict:
     r = session.get(DBNOMICS.format(sid=sid), params={"observations": 1}, timeout=120)
     r.raise_for_status()
@@ -385,9 +472,14 @@ def fetch_monthly_flows(session) -> tuple[dict, dict]:
             pts.update({f"evds:{k}": v for k, v in _evds_series(session, evds).items()})
         except Exception as e:  # noqa: BLE001
             errors["evds"] = str(e).replace(_key("TCMB_KEY") or "\0", "***")[:200]
+    if any(o[0] == "safe" for spec in MFLOWS.values() for o in spec.values()):
+        try:
+            pts.update({f"safe:{k}": v for k, v in _safe_settlement(session).items()})
+        except Exception as e:  # noqa: BLE001
+            errors["safe"] = str(e)[:200]
     for spec in MFLOWS.values():
         for src, sid, *_ in spec.values():
-            if src in ("fred", "evds"):
+            if src in ("fred", "evds", "safe"):
                 continue  # fetched with the other FRED series / in one EVDS call above
             if src in ("nsdl", "rbi"):
                 try:
@@ -399,7 +491,8 @@ def fetch_monthly_flows(session) -> tuple[dict, dict]:
                     errors[f"{src}:{sid}"] = str(e)[:200]
                 continue
             try:
-                pts[f"{src}:{sid}"] = {"ecb": _ecb_series, "boj": _boj_series, "bcb": _bcb_series, "dbnomics": _dbnomics_series, "oecd": _oecd_series}[src](session, sid)
+                pts[f"{src}:{sid}"] = {"ecb": _ecb_series, "boj": _boj_series, "bcb": _bcb_series, "dbnomics": _dbnomics_series, "oecd": _oecd_series,
+                                          "boe": _boe_series, "bcra": _bcra_series, "snb": _snb_series}[src](session, sid)
             except Exception as e:  # noqa: BLE001
                 errors[f"{src}:{sid}"] = str(e)[:200]
     return pts, errors
@@ -742,7 +835,7 @@ def flow_links(lv: dict, fx_how: str, flows: dict, prev, order: list, min_n: int
             "series": {v: [[k, round(series[v][k], 3)] for k in sorted(series[v])] for v in ids}}
 
 
-MFLOW_ORDER = ["portfolio_in", "fdi_in", "res_abroad", "cb_net_buy", "fxi", "reserves_chg", "bonds_chg"]
+MFLOW_ORDER = ["portfolio_in", "fdi_in", "res_abroad", "fx_settle", "cb_net_buy", "fxi", "reserves_chg", "bonds_chg"]
 
 
 def _monthly_avg(points: dict) -> dict:
@@ -769,6 +862,8 @@ def monthly_flows(code: str, fx_pts: dict, fx_how: str, raw: dict, cfg, extra: d
     jpyusd = _monthly_avg(fred.get("CCUSMA02JPM618N") or {})
     cadusd = _monthly_avg(fred.get("CCUSMA02CAM618N") or {})
     inrusd = _monthly_avg(fred.get("CCUSMA02INM618N") or {})
+    gbpusd = _monthly_avg(fred.get("CCUSMA02GBM618N") or {})
+    audusd = _monthly_avg(fred.get("CCUSMA02AUM618N") or {})
     srcs, flows = {}, {}
 
     def scale(m: dict, unit: str) -> dict:
@@ -779,7 +874,8 @@ def monthly_flows(code: str, fx_pts: dict, fx_how: str, raw: dict, cfg, extra: d
                 continue
             usd = v * 1e6 if unit == "usd_m" else v * 1e6 * eurusd[k] if unit == "eur_m" and k in eurusd else \
                 v * 1e8 / jpyusd[k] if unit == "jpy_100m" and k in jpyusd else v * 1e6 / cadusd[k] if unit == "cad_m" and k in cadusd \
-                else v * 1e7 / inrusd[k] if unit == "inr_crore" and k in inrusd else None
+                else v * 1e7 / inrusd[k] if unit == "inr_crore" and k in inrusd else v * 1e8 if unit == "usd_100m" \
+                else v * 1e6 / gbpusd[k] if unit == "gbp_m" and k in gbpusd else v * 1e6 / audusd[k] if unit == "aud_m" and k in audusd else None
             if usd is not None:
                 out[k] = 100 * usd / (g * 1e9 / 12)
         return out
@@ -788,7 +884,14 @@ def monthly_flows(code: str, fx_pts: dict, fx_how: str, raw: dict, cfg, extra: d
         pts = fred.get(sid) if src == "fred" else (raw.get("mflows") or {}).get(f"{src}:{sid}")
         if pts:
             sg = sign[0] if sign else 1
-            flows[var] = {k: sg * v for k, v in scale(_monthly_avg(pts), unit).items()}; srcs[var] = (MFLOW_SRC[src], sid)
+            m = _monthly_avg(pts)
+            label = DBNOMICS_SRC[sid.split("/")[0]] if src == "dbnomics" else MFLOW_SRC[src]
+            if unit == "usd_m_stock":  # change in a stock: includes valuation, flagged
+                m, unit = {k: v - m[_mprev(k)] for k, v in m.items() if _mprev(k) in m}, "usd_m"
+                srcs[var] = (label, sid, True)
+            else:
+                srcs[var] = (label, sid)
+            flows[var] = {k: sg * v for k, v in scale(m, unit).items()}
     o = cfg[6].get("fxi")
     if o and o[0] == "imfx":
         mkey = o[2][:-2] + ".M"
