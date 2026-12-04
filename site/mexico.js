@@ -67,6 +67,120 @@ function mxRender() {
     const dd = { quarterly: d.quarterly, monthly: d.monthly, currency: "peso", vars: { fx: { label: "Peso vs US$" } } };
     q.innerHTML = (d.quarterly ? ixFlows(dd, "quarterly") : "") + (d.monthly ? ixFlows(dd, "monthly") : "");
   }
+  if (d.seasonal) mxSeason();
+}
+
+/* calendar pattern of each monthly flow: which months regularly run above / below their year's average */
+const MX_SLAB = { bonds_chg: "Foreign purchases of government bonds", remit: "Remittances", reserves_chg: "Change in reserves",
+  fxi: "FX intervention (IMF estimate)", fx: "Peso vs US$ (reference)" };
+const MX_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MX_SNOTE = {
+  bonds_chg: "Month-on-month change in foreigners' holdings of government securities (pesos), converted to US$ at the month's FIX rate.",
+  remit: "Monthly remittances received, US$ million, not seasonally adjusted.",
+  reserves_chg: "Change in the end-of-month stock of international reserves, US$ million.",
+  fxi: "IMF's monthly estimate of spot FX intervention (proxy, % of GDP); + = Banxico buying dollars.",
+  fx: "% change of the monthly average of the FIX rate, signed so + = the peso got stronger.",
+};
+const mxUpCls = (u) => (u >= 80 ? "r-p3" : u >= 65 ? "r-p2" : u >= 55 ? "r-p1" : u > 45 ? "r-z" : u > 35 ? "r-m1" : u > 20 ? "r-m2" : "r-m3");
+const mxSrcUrl = (s) => (s.source === "IMF" ? "https://data.imf.org/" : "https://www.banxico.org.mx/SieInternet/");
+
+function mxSeason() {
+  const S = mxs.d.seasonal, box = document.getElementById("mx-season");
+  if (!box) return;
+  if (!mxs.sfocus || !S.rows[mxs.sfocus]) mxs.sfocus = S.ids.includes("remit") ? "remit" : S.ids[0];
+  const head = `<thead><tr><th></th>${MX_MON.map((m) => `<th>${m}</th>`).join("")}</tr></thead>`;
+  const body = S.ids.map((k) => {
+    const r = S.rows[k];
+    return `<tr class="${k === "fx" ? "mx-s-ref" : ""}${k === mxs.sfocus ? " on" : ""}"><th><button class="mx-name" data-mxs="${esc(k)}">${esc(MX_SLAB[k] || k)}</button></th>${
+      r.months.map((m, i) => `<td class="${mxUpCls(m.up)}${m.verdict !== "mixed" ? " reg" : ""}" data-k="${esc(k)}" data-m="${i}">${
+        m.verdict === "up" ? "▲" : m.verdict === "down" ? "▼" : ""}${m.up}%</td>`).join("")}</tr>`;
+  }).join("");
+  const reg = (k, v) => S.rows[k].months.map((m, i) => (m.verdict === v ? MX_MON[i] : null)).filter(Boolean);
+  const summary = S.ids.filter((k) => k !== "fx").map((k) => {
+    const u = reg(k, "up"), dn = reg(k, "down");
+    return `<li><strong>${esc(MX_SLAB[k])}</strong>: ${u.length ? `up in ${u.join(", ")}` : "no month regularly up"}; ${dn.length ? `down in ${dn.join(", ")}` : "no month regularly down"}.</li>`;
+  }).join("");
+  const srcs = S.ids.map((k) => {
+    const r = S.rows[k];
+    return `<div><strong>${esc(MX_SLAB[k])}</strong>
+      <span><a href="${mxSrcUrl(r)}" target="_blank" rel="noopener">${esc(r.source === "IMF" ? "IMF data portal" : "Banxico SIE")}</a> · series <code>${esc(r.series)}</code></span>
+      <span class="muted">${esc(MX_SNOTE[k] || "")}</span>
+      <span class="muted">Shown as ${esc(r.unit)} · ${esc(r.from)}–${esc(r.to)} (${r.years} complete years)</span>
+      ${r.valued ? '<span><span class="mx-tag warn">valued in US$</span> <span class="muted">also moves with the dollar\'s value against other reserve currencies</span></span>' : ""}</div>`;
+  }).join("");
+  box.innerHTML = `<section class="panel">
+    <div class="panel-head"><h2>Seasonality: which months flows regularly go up or down</h2><span class="muted">complete calendar years · each month against its year's average</span></div>
+    <p class="muted intro">For every complete year, each month's flow is compared with that year's own monthly average, which removes the trend and the size of the flow and leaves only the calendar pattern.
+      Each cell is the share of years in which that month was <em>above</em> its year's average. <span class="pos">Blue</span>: usually above. <span class="neg">Red</span>: usually below.
+      ▲ / ▼ (outlined) mark months that are <strong>regularly</strong> up or down: 65% of years or more in one direction and unlikely to be chance (sign test, p &lt; 0.05). This is a calendar pattern, not a forecast.</p>
+    <div class="mx-legend"><span><i class="r-m3"></i>20% or less</span><span><i class="r-m2"></i>35%</span><span><i class="r-m1"></i>45%</span><span><i class="r-z"></i>about half</span><span><i class="r-p1"></i>55%</span><span><i class="r-p2"></i>65%</span><span><i class="r-p3"></i>80% or more of years above</span></div>
+    <div class="mx-season">
+      <div class="mx-s-main">
+        <div class="table-scroll"><table class="mx-matrix mx-s-heat" id="mx-s-heat">${head}<tbody>${body}</tbody></table></div>
+        <div id="mx-s-bars"></div>
+        <ul class="mx-s-sum">${summary}</ul>
+      </div>
+      <aside class="mx-s-src"><h3>Where the data comes from</h3><div class="mx-cards">${srcs}</div>
+        <p class="muted">Flows are scaled to % of monthly GDP (IMF yearly GDP in US$ ÷ 12) so years of different size weigh alike. Built by <code>scripts/mexico.py</code>, updated daily.</p></aside>
+    </div></section>`;
+  mxSBars();
+  const t = document.getElementById("mx-s-heat");
+  t.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-mxs]") || ev.target.closest("td[data-k]");
+    if (!b) return;
+    mxs.sfocus = b.dataset.mxs || b.dataset.k;
+    t.querySelectorAll("tr.on").forEach((e) => e.classList.remove("on"));
+    b.closest("tr").classList.add("on");
+    mxSBars();
+  });
+  t.addEventListener("mousemove", (ev) => {
+    const td = ev.target.closest("td[data-k]");
+    if (!td) { mxTipHide(); return; }
+    const r = S.rows[td.dataset.k], m = r.months[+td.dataset.m];
+    mxTip(`<strong>${esc(MX_SLAB[td.dataset.k])}</strong> · ${MX_MON[+td.dataset.m]}<br>Above its year's average in ${m.up}% of ${m.n} years<br>
+      Typical gap vs the year's average: ${mxSgn(m.median, 3)} (middle half ${mxSgn(m.q1, 3)} to ${mxSgn(m.q3, 3)})<br>
+      ${m.verdict === "up" ? "Regularly up" : m.verdict === "down" ? "Regularly down" : "No regular direction"} · sign test p = ${m.p < 0.001 ? "<0.001" : m.p.toFixed(3)}`, ev);
+  });
+  t.addEventListener("mouseleave", mxTipHide);
+}
+
+/* bars for the selected flow: mean gap vs the year's average by month, whiskers = middle half of the years */
+function mxSBars() {
+  const k = mxs.sfocus, r = mxs.d.seasonal.rows[k], box = document.getElementById("mx-s-bars");
+  const W = 720, H = 240, L = 52, R = 10, T = 16, B = 26, pw = (W - L - R) / 12;
+  const lo = Math.min(0, ...r.months.map((m) => Math.min(m.q1, m.mean))), hi = Math.max(0, ...r.months.map((m) => Math.max(m.q3, m.mean)));
+  const pad = (hi - lo) * 0.06 || 1, y0 = lo - pad, y1 = hi + pad;
+  const y = (v) => T + (H - T - B) * (1 - (v - y0) / (y1 - y0));
+  const step = Math.pow(10, Math.floor(Math.log10((y1 - y0) / 4))), mult = [1, 2, 5, 10].find((m) => (y1 - y0) / (step * m) <= 5) || 10;
+  const tk = [];
+  for (let v = Math.ceil(y0 / (step * mult)) * step * mult; v <= y1; v += step * mult) tk.push(+v.toFixed(6));
+  const dec = step * mult >= 1 ? 0 : Math.min(3, -Math.floor(Math.log10(step * mult)));
+  const grid = tk.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border)" stroke-width="${v === 0 ? 1.5 : 1}"${v === 0 ? "" : ' stroke-dasharray="2 3"'}/>
+    <text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--text-2)">${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(dec)}</text>`).join("");
+  const bars = r.months.map((m, i) => {
+    const x = L + i * pw, bw = pw - 10, cx = x + pw / 2, top = y(Math.max(0, m.mean)), bot = y(Math.min(0, m.mean)), h = Math.max(1, bot - top);
+    const fill = m.verdict === "up" ? "var(--dv-p2)" : m.verdict === "down" ? "var(--dv-m2)" : "var(--muted)";
+    const rr = Math.min(4, h / 2), up = m.mean >= 0;
+    const path = up ? `M${x + 5},${bot} V${top + rr} Q${x + 5},${top} ${x + 5 + rr},${top} H${x + 5 + bw - rr} Q${x + 5 + bw},${top} ${x + 5 + bw},${top + rr} V${bot} Z`
+      : `M${x + 5},${top} V${bot - rr} Q${x + 5},${bot} ${x + 5 + rr},${bot} H${x + 5 + bw - rr} Q${x + 5 + bw},${bot} ${x + 5 + bw},${bot - rr} V${top} Z`;
+    return `<g data-m="${i}"><rect x="${x}" y="${T}" width="${pw}" height="${H - T - B}" fill="transparent"/>
+      <path d="${path}" fill="${fill}" opacity="${m.verdict === "mixed" ? 0.55 : 1}"/>
+      <line x1="${cx}" x2="${cx}" y1="${y(m.q1)}" y2="${y(m.q3)}" stroke="var(--text-2)" stroke-width="1.5"/>
+      <line x1="${cx - 4}" x2="${cx + 4}" y1="${y(m.q1)}" y2="${y(m.q1)}" stroke="var(--text-2)" stroke-width="1.5"/>
+      <line x1="${cx - 4}" x2="${cx + 4}" y1="${y(m.q3)}" y2="${y(m.q3)}" stroke="var(--text-2)" stroke-width="1.5"/>
+      <text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--text-2)">${MX_MON[i]}</text></g>`;
+  }).join("");
+  box.innerHTML = `<h3 class="mx-s-title">${esc(MX_SLAB[k])}: average gap vs the year's average, by month <span class="muted">(${esc(r.unit)})</span></h3>
+    <svg class="mx-s-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(MX_SLAB[k])}: average monthly gap against the year's average">${grid}${bars}</svg>
+    <div class="mx-legend"><span><i style="background:var(--dv-p2)"></i>regularly up</span><span><i style="background:var(--dv-m2)"></i>regularly down</span><span><i style="background:var(--muted);opacity:.55"></i>no regular direction</span><span>│ whisker: middle half of the years</span></div>`;
+  const svg = box.querySelector("svg");
+  svg.addEventListener("mousemove", (ev) => {
+    const g = ev.target.closest("g[data-m]");
+    if (!g) { mxTipHide(); return; }
+    const m = r.months[+g.dataset.m];
+    mxTip(`<strong>${MX_MON[+g.dataset.m]}</strong> · ${esc(MX_SLAB[k])}<br>Average gap ${mxSgn(m.mean, 3)} · median ${mxSgn(m.median, 3)}<br>Above the year's average in ${m.up}% of ${m.n} years`, ev);
+  });
+  svg.addEventListener("mouseleave", mxTipHide);
 }
 
 function mxMatrix() {

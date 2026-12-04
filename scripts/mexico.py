@@ -244,6 +244,45 @@ def analyse(levels: dict) -> dict:
             "changes": {v: [[y, round(ch[v][y], 3)] for y in sorted(ch[v])] for v in ids}}
 
 
+def _sign_p(k: int, n: int) -> float:
+    """two-sided sign test: chance of k or more (or as few) of n months above the year's mean if it were a coin toss"""
+    if n == 0:
+        return 1.0
+    lo = min(k, n - k)
+    return min(1.0, 2 * sum(math.comb(n, i) for i in range(lo + 1)) / 2 ** n)
+
+
+def seasonality(series: dict) -> dict:
+    """calendar pattern of each monthly series {id: {YYYY-MM: v}}: complete years only; each month's value minus its
+    year's 12-month mean (removes trend and level), then per calendar month the mean / median / IQR of that deviation,
+    the share of years it was above the year's mean and a sign test"""
+    out = {}
+    for vid, m in series.items():
+        years = {}
+        for k, v in m.items():
+            years.setdefault(k[:4], {})[int(k[5:7])] = v
+        full = {y: ms for y, ms in years.items() if len(ms) == 12}
+        if len(full) < 8:
+            continue
+        dev = {mo: [] for mo in range(1, 13)}
+        for ms in full.values():
+            avg = sum(ms.values()) / 12
+            for mo, v in ms.items():
+                dev[mo].append(v - avg)
+        months = []
+        for mo in range(1, 13):
+            a = np.array(dev[mo])
+            n, k = len(a), int((a > 0).sum())
+            up, p = 100 * k / n, _sign_p(k, n)
+            months.append({"mean": round(float(a.mean()), 4), "median": round(float(np.median(a)), 4),
+                           "q1": round(float(np.percentile(a, 25)), 4), "q3": round(float(np.percentile(a, 75)), 4),
+                           "up": round(up), "n": n, "p": round(p, 4),
+                           "verdict": "up" if up >= 65 and p < 0.05 else "down" if up <= 35 and p < 0.05 else "mixed"})
+        ys = sorted(full)
+        out[vid] = {"months": months, "from": ys[0], "to": ys[-1], "years": len(ys)}
+    return out
+
+
 def build_mexico(raw: dict | None, out: Path) -> dict:
     if not raw:
         raise RuntimeError("no Mexico data")
@@ -279,7 +318,23 @@ def build_mexico(raw: dict | None, out: Path) -> dict:
             extra["bonds_chg"] = ({k: (v - bonds[indicators._mprev(k)]) / peso[k] for k, v in bonds.items() if indicators._mprev(k) in bonds and peso.get(k)},
                                   "usd_m", ("Banxico", "SF65218"))
         mf = indicators.monthly_flows("MEX", peso, "peso", raw, cfg, extra)
-    src = {"banxico": "Banxico", "inegi": "INEGI", "ts": "OECD", "derived": "W.E.D."}
+    seasonal = None
+    if mf:
+        sser = {k: dict(v) for k, v in mf["series"].items()}
+        gdp = {int(y): v for y, v in ((raw.get("imf") or {}).get("gdp_usd", {}).get("MEX") or {}).items()}
+        rem = _monthly(s["SE27803"], "avg") if s.get("SE27803") else {}
+        if rem and gdp:  # remittances, US$ million (not seasonally adjusted) -> % of monthly GDP, as the other flows
+            sser["remit"] = {k: 100 * v * 1e6 / (gdp[int(k[:4])] * 1e9 / 12) for k, v in rem.items() if gdp.get(int(k[:4]))}
+        order = ["bonds_chg", "remit", "reserves_chg", "fxi", "fx"]
+        info = {**(mf.get("sources") or {}),
+                "remit": {"source": "Banxico", "series": "SE27803", "valued": False},
+                "fx": {"source": "Banxico", "series": "SF17908", "valued": False}}
+        sres = seasonality({k: sser[k] for k in order if k in sser})
+        for k, v in sres.items():
+            v.update(info.get(k, {}))
+            v["unit"] = "% change of the FIX monthly average (+ = stronger peso)" if k == "fx" else "% of monthly GDP"
+        seasonal = {"ids": [k for k in order if k in sres], "rows": sres}
+    src ={"banxico": "Banxico", "inegi": "INEGI", "ts": "OECD", "derived": "W.E.D."}
     doc = {
         "updated": dt.date.today().isoformat(),
         "vars": {k: {"label": v[0], "group": v[1], "source": src[v[2]], "series": v[3], "transform": v[5], "unit": v[7], "in_pesos": k in IN_PESOS,
@@ -289,6 +344,7 @@ def build_mexico(raw: dict | None, out: Path) -> dict:
         **a,
         "quarterly": qf,
         "monthly": mf,
+        "seasonal": seasonal,
         "errors": raw.get("errors") or {},
     }
     (out / "mexico.json").write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")))
