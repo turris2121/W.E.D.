@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04T20:04:04+00:00",
+  "generated_at": "2026-12-04T20:52:45+00:00",
   "count": 197,
   "sources": {
     "countries": {
@@ -49,7 +49,7 @@
     },
     "tariffs": {
       "url": "https://data.worldbank.org + https://data-explorer.oecd.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-04T20:04:04+00:00"
     },
     "us_customs": {
