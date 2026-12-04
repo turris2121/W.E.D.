@@ -1063,7 +1063,7 @@ table.mx-s-heat tr.on th { color: var(--text); font-weight: 700; }
 .mx-y-line.dim { opacity: .25; }
 .mx-y-line.hl { stroke-width: 3; stroke: var(--accent); }
 /* Mexico: peso year lines. Three hues validated colour-blind-safe on all pairs (light and dark) plus the ink colour;
-   each year also gets its own marker shape and dash, so colour is never the only cue */
+   each year combines one of them with a marker shape and a dash, so colour is never the only cue */
 :root { --yr-1: #257de0; --yr-2: #f47230; --yr-3: #00b894; --yr-4: var(--text); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --yr-1: #338ced; --yr-2: #e76624; --yr-3: #00a888; } }
 :root[data-theme="dark"] { --yr-1: #338ced; --yr-2: #e76624; --yr-3: #00a888; }
@@ -1072,5 +1072,10 @@ table.mx-s-heat tr.on th { color: var(--text); font-weight: 700; }
 .mx-yr-chip:hover { color: var(--text); border-color: var(--text-2); }
 .mx-yr-chip.on { color: var(--text); font-weight: 700; border-width: 2px; padding: 1px 7px; }
 .mx-yr-chip svg { display: block; }
-.mx-yr-ctx { stroke: var(--muted); stroke-width: 1; opacity: .35; }
-.mx-yr-ctx.hl { opacity: 1; stroke-width: 2.5; stroke: var(--text-2); }
+.mx-yr-chip:not(.on) { opacity: .5; }
+.mx-yr-chip:not(.on) svg { filter: grayscale(1); }
+.mx-py-svg.many .mx-pyl-lab { display: none; }
+.mx-py-svg.hov .mx-pyl { opacity: .15; }
+.mx-py-svg.hov .mx-pyl.hl { opacity: 1; }
+.mx-py-svg.hov .mx-pyl.hl path:first-child { stroke-width: 3.5; }
+.mx-py-svg.many.hov .mx-pyl.hl .mx-pyl-lab { display: inline; }

@@ -333,59 +333,62 @@ function mxYChart() {
   });
 }
 
-/* peso, one line per year: up to 4 years picked, each with its own colour, marker and dash; the rest grey for context */
-const MX_YR = [
-  { c: "var(--yr-1)", dash: "", shape: "circle" },
-  { c: "var(--yr-2)", dash: "8 4", shape: "square" },
-  { c: "var(--yr-3)", dash: "3 3", shape: "triangle" },
-  { c: "var(--yr-4)", dash: "10 3 2 3", shape: "diamond" },
-];
+/* peso, one line per year (2000-2025 by default). Every year keeps a fixed style: one of 3 colour-blind-safe hues or the
+   ink colour, x one of 4 marker shapes, x solid or dashed, so 32 distinct combinations and colour is never the only cue */
+const MX_YC = ["var(--yr-1)", "var(--yr-2)", "var(--yr-3)", "var(--yr-4)"];
+const MX_YS = ["circle", "square", "triangle", "diamond"];
+const MX_YD = ["", "6 3"];
+const mxYStyle = (j) => ({ c: MX_YC[j % 4], shape: MX_YS[Math.floor(j / 4) % 4], dash: MX_YD[Math.floor(j / 16) % 2] });
 function mxMark(shape, cx, cy, fill, s = 4.5) {
-  const ring = `stroke="var(--surface)" stroke-width="1.5"`;
+  const ring = `stroke="var(--surface)" stroke-width="1"`;
   if (shape === "square") return `<rect x="${cx - s}" y="${cy - s}" width="${2 * s}" height="${2 * s}" fill="${fill}" ${ring}/>`;
   if (shape === "triangle") return `<path d="M${cx},${cy - s * 1.25} L${cx + s * 1.15},${cy + s * 0.85} L${cx - s * 1.15},${cy + s * 0.85} Z" fill="${fill}" ${ring}/>`;
   if (shape === "diamond") return `<path d="M${cx},${cy - s * 1.3} L${cx + s * 1.3},${cy} L${cx},${cy + s * 1.3} L${cx - s * 1.3},${cy} Z" fill="${fill}" ${ring}/>`;
   return `<circle cx="${cx}" cy="${cy}" r="${s}" fill="${fill}" ${ring}/>`;
 }
+const mxSwatch = (st, w = 34) => `<svg width="${w}" height="12" viewBox="0 0 ${w} 12" aria-hidden="true" style="vertical-align:-1px">
+  <line x1="1" x2="${w - 1}" y1="6" y2="6" stroke="${st.c}" stroke-width="2" stroke-dasharray="${st.dash}"/>${mxMark(st.shape, w / 2, 6, st.c, 4)}</svg>`;
 
 function mxPesoYears() {
   const r = mxs.d.seasonal?.rows?.fx, box = document.getElementById("mx-peso-years");
   if (!r || !box) return;
   const yrs = Object.keys(r.byyear).sort();
-  if (!mxs.pyrs) { mxs.pyrs = [null, null, null, null]; yrs.slice(-4).forEach((y, i) => { mxs.pyrs[i] = y; }); mxs.porder = yrs.slice(-4); }
+  const full = yrs.filter((y) => y >= "2000" && y <= "2025");
+  if (!mxs.pyrs) mxs.pyrs = new Set(full);
   if (!mxs.pmode) mxs.pmode = "month";
+  const sty = Object.fromEntries(yrs.map((y, j) => [y, mxYStyle(j)]));
   box.innerHTML = `<section class="panel">
     <div class="panel-head"><h2>The peso, year by year</h2><span class="muted">FIX rate, Banxico SIE SF17908 · + = the peso got stronger against the US$</span></div>
-    <p class="muted intro">One line per year: did the peso go up or down each month? Pick up to 4 years to compare. Each one gets its own colour, marker shape and line pattern
-      (the colours are chosen to stay distinct with colour blindness), and its year is written at the end of the line. All other years stay in grey behind; hover any line to see its year.</p>
+    <p class="muted intro">One line per year, ${esc(full[0])}–${esc(full[full.length - 1])}: did the peso go up or down each month? Every year has its own fixed combination of
+      colour, marker shape and line pattern (the colours are chosen to stay distinct with colour blindness), shown in the legend. <strong>Hover the chart</strong> to pick out the nearest year:
+      its line is drawn thick and the others fade. Click years below to hide or show them.</p>
     <div class="mx-s-btns" role="group" aria-label="Measure">
       <button class="mx-s-btn${mxs.pmode === "month" ? " on" : ""}" data-pm="month" aria-pressed="${mxs.pmode === "month"}">Change that month</button>
-      <button class="mx-s-btn${mxs.pmode === "ytd" ? " on" : ""}" data-pm="ytd" aria-pressed="${mxs.pmode === "ytd"}">Change since the start of the year</button></div>
-    <div class="mx-yr-chips" role="group" aria-label="Years">${yrs.map((y) => {
-      const s = mxs.pyrs.indexOf(y), st = MX_YR[s];
-      return `<button class="mx-yr-chip${s >= 0 ? " on" : ""}" data-py="${y}" aria-pressed="${s >= 0}"${s >= 0 ? ` style="border-color:${st.c}"` : ""}>${
-        s >= 0 ? `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">${mxMark(st.shape, 6, 6, st.c, 4)}</svg>` : ""}${y}</button>`;
-    }).join("")}</div>
-    <div id="mx-py-chart"></div></section>`;
+      <button class="mx-s-btn${mxs.pmode === "ytd" ? " on" : ""}" data-pm="ytd" aria-pressed="${mxs.pmode === "ytd"}">Change since the start of the year</button>
+      <button class="mx-s-btn" data-pa="all">Show ${esc(full[0])}–${esc(full[full.length - 1])}</button>
+      <button class="mx-s-btn" data-pa="none">Hide all</button></div>
+    <div id="mx-py-chart"></div>
+    <div class="mx-yr-chips" role="group" aria-label="Years (legend)">${yrs.map((y) => {
+      const on = mxs.pyrs.has(y);
+      return `<button class="mx-yr-chip${on ? " on" : ""}" data-py="${y}" aria-pressed="${on}">${mxSwatch(sty[y], 28)}${y}</button>`;
+    }).join("")}</div></section>`;
   box.querySelector(".mx-s-btns").addEventListener("click", (ev) => {
-    const b = ev.target.closest("[data-pm]"); if (!b) return;
-    mxs.pmode = b.dataset.pm; mxPesoYears();
+    const b = ev.target.closest("button"); if (!b) return;
+    if (b.dataset.pm) mxs.pmode = b.dataset.pm;
+    if (b.dataset.pa === "all") mxs.pyrs = new Set(full);
+    if (b.dataset.pa === "none") mxs.pyrs = new Set();
+    mxPesoYears();
   });
   box.querySelector(".mx-yr-chips").addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-py]"); if (!b) return;
-    const y = b.dataset.py, s = mxs.pyrs.indexOf(y);
-    if (s >= 0) { mxs.pyrs[s] = null; mxs.porder = mxs.porder.filter((v) => v !== y); }
-    else {
-      let free = mxs.pyrs.indexOf(null);
-      if (free < 0) { const old = mxs.porder.shift(); free = mxs.pyrs.indexOf(old); }  // a 5th year replaces the one picked first
-      mxs.pyrs[free] = y; mxs.porder.push(y);
-    }
+    const y = b.dataset.py;
+    if (mxs.pyrs.has(y)) mxs.pyrs.delete(y); else mxs.pyrs.add(y);
     mxPesoYears();
   });
-  mxPYChart(yrs);
+  mxPYChart(yrs, sty);
 }
 
-function mxPYChart(yrs) {
+function mxPYChart(yrs, sty) {
   const r = mxs.d.seasonal.rows.fx, box = document.getElementById("mx-py-chart");
   const val = (y) => {
     const m = r.byyear[y];
@@ -393,9 +396,10 @@ function mxPYChart(yrs) {
     let c = 1;  // compounded from the monthly % changes: change since the end of the previous December
     return m.map((v) => (v == null ? null : (c *= 1 + v / 100, 100 * (c - 1))));
   };
-  const V = Object.fromEntries(yrs.map((y) => [y, val(y)]));
-  const W = 860, H = 400, L = 56, R = 52, T = 22, B = 30, pw = (W - L - R) / 11;
-  const all = yrs.flatMap((y) => V[y].filter((v) => v != null));
+  const shown = yrs.filter((y) => mxs.pyrs.has(y));
+  const V = Object.fromEntries(shown.map((y) => [y, val(y)]));
+  const W = 860, H = 440, L = 56, R = 52, T = 22, B = 30, pw = (W - L - R) / 11;
+  const all = shown.flatMap((y) => V[y].filter((v) => v != null));
   const lo = Math.min(0, ...all), hi = Math.max(0, ...all), pad = (hi - lo) * 0.04 || 1, y0 = lo - pad, y1 = hi + pad;
   const x = (i) => L + i * pw, y = (v) => T + (H - T - B) * (1 - (v - y0) / (y1 - y0));
   const step = Math.pow(10, Math.floor(Math.log10((y1 - y0) / 4))), st = step * ([1, 2, 5, 10].find((m) => (y1 - y0) / (step * m) <= 6) || 10);
@@ -407,41 +411,40 @@ function mxPYChart(yrs) {
     + MX_MON.map((m, i) => `<text x="${x(i)}" y="${H - 10}" text-anchor="middle" font-size="11" fill="var(--text-2)">${m}</text>`).join("")
     + `<text x="${L + 4}" y="${T - 8}" font-size="11" font-weight="600" fill="var(--text-2)">▲ peso stronger</text>
        <text x="${L + 4}" y="${H - B - 6}" font-size="11" font-weight="600" fill="var(--text-2)">▼ peso weaker</text>`;
-  const ctx = yrs.filter((yr) => !mxs.pyrs.includes(yr)).map((yr) => `<path class="mx-yr-ctx" data-y="${yr}" d="${path(V[yr])}" fill="none"/>`).join("");
-  const labs = [];
-  const sel = mxs.pyrs.map((yr, s) => {
-    if (!yr || !V[yr]) return "";
-    const st = MX_YR[s], vals = V[yr], li = vals.map((v, i) => (v == null ? -1 : i)).filter((i) => i >= 0).pop();
-    if (li >= 0) labs.push({ yr, s, x: x(li) + 9, y: y(vals[li]) });
-    return `<path d="${path(vals)}" fill="none" stroke="var(--surface)" stroke-width="5" stroke-linejoin="round"/>
-      <path d="${path(vals)}" fill="none" stroke="${st.c}" stroke-width="2.5" stroke-dasharray="${st.dash}" stroke-linejoin="round"/>
-      ${vals.map((v, i) => (v == null ? "" : mxMark(st.shape, x(i), y(v), st.c))).join("")}`;
+  const many = shown.length > 8, ms = many ? 3 : 4.5;
+  const lines = shown.map((yr) => {
+    const s = sty[yr], vals = V[yr], li = vals.map((v, i) => (v == null ? -1 : i)).filter((i) => i >= 0).pop();
+    return `<g class="mx-pyl" data-y="${yr}">
+      <path d="${path(vals)}" fill="none" stroke="${s.c}" stroke-width="${many ? 1.5 : 2.5}" stroke-dasharray="${s.dash}" stroke-linejoin="round"/>
+      ${vals.map((v, i) => (v == null ? "" : mxMark(s.shape, x(i), y(v), s.c, ms))).join("")}
+      ${li >= 0 ? `<text class="mx-pyl-lab" x="${x(li) + 9}" y="${y(vals[li]) + 4}" font-size="12" font-weight="700" fill="var(--text)">${yr}</text>` : ""}</g>`;
   }).join("");
-  labs.sort((a, b) => a.y - b.y);  // nudge end labels apart so they never overlap
-  for (let i = 1; i < labs.length; i++) if (labs[i].x - labs[i - 1].x < 40 && labs[i].y - labs[i - 1].y < 14) labs[i].y = labs[i - 1].y + 14;
-  const labTxt = labs.map((l) => `<text x="${l.x}" y="${l.y + 4}" font-size="12" font-weight="700" fill="var(--text)">${l.yr}</text>`).join("");
-  const legend = mxs.pyrs.map((yr, s) => (yr ? `<span><svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true" style="vertical-align:-1px;margin-right:4px">
-      <line x1="1" x2="33" y1="6" y2="6" stroke="${MX_YR[s].c}" stroke-width="2.5" stroke-dasharray="${MX_YR[s].dash}"/>${mxMark(MX_YR[s].shape, 17, 6, MX_YR[s].c, 4)}</svg>${yr}</span>` : "")).join("")
-    + `<span><i style="background:var(--muted);height:2px;vertical-align:3px;opacity:.6"></i>other years</span>`;
-  box.innerHTML = `<svg class="mx-s-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Peso monthly change, one line per year">${grid}<g class="mx-yr-ctxs">${ctx}</g>${sel}${labTxt}
+  box.innerHTML = `<svg class="mx-s-svg mx-py-svg${many ? " many" : ""}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Peso change by month, one line per year, ${shown.length} years">${grid}
+      <g class="mx-pyls">${lines}</g>
       <line class="mx-y-x" y1="${T}" y2="${H - B}" stroke="var(--text-2)" stroke-width="1" visibility="hidden"/>
       <rect x="${L - pw / 2}" y="${T}" width="${W - L - R + pw}" height="${H - T - B}" fill="transparent"/></svg>
-    <div class="mx-legend">${legend}</div>
-    <p class="muted" style="font-size:12px;margin:4px 0 0">${mxs.pmode === "month"
+    <p class="muted" style="font-size:12px;margin:4px 0 0">${shown.length} years shown. ${mxs.pmode === "month"
       ? "Each point: % change in the month's average FIX rate against the month before."
       : "Each point: % change in the peso from the previous December's average to that month's average, compounded from the monthly changes."}</p>`;
-  const svg = box.querySelector("svg"), xl = svg.querySelector(".mx-y-x");
+  if (!shown.length) return;
+  const svg = box.querySelector("svg"), xl = svg.querySelector(".mx-y-x"), g = svg.querySelector(".mx-pyls");
   svg.addEventListener("mousemove", (ev) => {
     const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
     const p = pt.matrixTransform(svg.getScreenCTM().inverse());
     const i = Math.max(0, Math.min(11, Math.round((p.x - L) / pw)));
     let best = null, bd = Infinity;
-    for (const yr of yrs) { const v = V[yr][i]; if (v != null && Math.abs(y(v) - p.y) < bd) { bd = Math.abs(y(v) - p.y); best = yr; } }
+    for (const yr of shown) { const v = V[yr][i]; if (v != null && Math.abs(y(v) - p.y) < bd) { bd = Math.abs(y(v) - p.y); best = yr; } }
     xl.setAttribute("x1", x(i)); xl.setAttribute("x2", x(i)); xl.setAttribute("visibility", "visible");
-    svg.querySelectorAll(".mx-yr-ctx").forEach((e) => e.classList.toggle("hl", e.dataset.y === best));
-    const rows = mxs.pyrs.map((yr, s) => (yr && V[yr][i] != null ? `<svg width="12" height="12" viewBox="0 0 12 12" style="vertical-align:-1px">${mxMark(MX_YR[s].shape, 6, 6, MX_YR[s].c, 4)}</svg> ${yr}: <strong>${fmt(V[yr][i], 2)}</strong>` : "")).filter(Boolean);
-    const near = best && !mxs.pyrs.includes(best) ? `<br><span class="muted">nearest grey line</span> ${best}: <strong>${fmt(V[best][i], 2)}</strong>` : "";
-    mxTip(`<strong>${MX_MON[i]}</strong> · peso ${mxs.pmode === "month" ? "change that month" : "change since January"}<br>${rows.join("<br>")}${near}`, ev);
+    svg.classList.add("hov");
+    g.querySelectorAll(".mx-pyl").forEach((e) => e.classList.toggle("hl", e.dataset.y === best));
+    const hl = g.querySelector(".mx-pyl.hl"); if (hl) g.appendChild(hl);
+    const vals = shown.map((yr) => V[yr][i]).filter((v) => v != null);
+    const up = vals.filter((v) => v > 0).length;
+    mxTip(`${best ? `${mxSwatch(sty[best], 28)} <strong>${best}, ${MX_MON[i]}</strong>: ${fmt(V[best][i], 2)}<br>` : ""}
+      <span class="muted">${MX_MON[i]} across the ${vals.length} years shown: peso stronger in ${up}, weaker in ${vals.length - up}</span>`, ev);
   });
-  svg.addEventListener("mouseleave", () => { xl.setAttribute("visibility", "hidden"); mxTipHide(); svg.querySelectorAll(".mx-yr-ctx.hl").forEach((e) => e.classList.remove("hl")); });
+  svg.addEventListener("mouseleave", () => {
+    xl.setAttribute("visibility", "hidden"); mxTipHide(); svg.classList.remove("hov");
+    g.querySelectorAll(".mx-pyl.hl").forEach((e) => e.classList.remove("hl"));
+  });
 }
