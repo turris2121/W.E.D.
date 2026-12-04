@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04T00:15:56+00:00",
+  "generated_at": "2026-12-04T00:17:57+00:00",
   "count": 197,
   "sources": {
     "countries": {
@@ -14,7 +14,7 @@
     },
     "fx": {
       "url": "https://www.exchangerate-api.com (open.er-api.com)",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-04T00:15:56+00:00"
     },
     "politics": {
