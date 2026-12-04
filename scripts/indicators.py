@@ -164,10 +164,12 @@ MFLOWS = {
     # Statistics Canada table 36-10-0028: foreign net purchases of Canadian securities; Canadians' net flows into foreign
     # securities are negative when Canadians buy, so the sign is flipped to read as residents' purchases
     "CAN": {"portfolio_in": ("dbnomics", "STATCAN/36100028/1.1.1", "cad_m"), "res_abroad": ("dbnomics", "STATCAN/36100028/1.23.1", "cad_m", -1)},
+    # Turkey: CBRT EVDS (key TCMB_KEY), analytic balance of payments, US$ million; reserve assets are transactions
+    "TUR": {"portfolio_in": ("evds", "TP.ODANA6.Q17", "usd_m"), "fdi_in": ("evds", "TP.ODANA6.Q15", "usd_m"), "reserves_chg": ("evds", "TP.ODANA6.Q34", "usd_m")},
     "IND": {"portfolio_in": ("nsdl", "FPI net investment", "inr_crore"), "cb_net_buy": ("rbi", "RBI net purchase of US$", "usd_m")},
     "BRA": {"portfolio_in": ("bcb", "22924", "usd_m"), "fdi_in": ("bcb", "22885", "usd_m"), "reserves_chg": ("bcb", "23043", "usd_m")},
 }
-MFLOW_SRC = {"nsdl": "NSDL (FPI flows reported to SEBI)", "rbi": "RBI Handbook and Bulletin", "dbnomics": "Statistics Canada (via DBnomics)", "fred": "FRED (US Treasury TIC)", "ecb": "ECB", "boj": "Bank of Japan", "bcb": "Banco Central do Brasil", "imfx": "IMF", "reserves": "IMF via FRED"}
+MFLOW_SRC = {"evds": "Central Bank of Türkiye (EVDS)", "nsdl": "NSDL (FPI flows reported to SEBI)", "rbi": "RBI Handbook and Bulletin", "dbnomics": "Statistics Canada (via DBnomics)", "fred": "FRED (US Treasury TIC)", "ecb": "ECB", "boj": "Bank of Japan", "bcb": "Banco Central do Brasil", "imfx": "IMF", "reserves": "IMF via FRED"}
 
 
 def _ecb_series(session, key: str) -> dict:
@@ -333,6 +335,26 @@ def rbi_fx(session) -> tuple[dict, list]:
     return out, ids
 
 
+EVDS = "https://evds3.tcmb.gov.tr/igmevdsms-dis/series={ids}&startDate=01-01-1999&endDate=31-12-{y}&type=json"
+
+
+def _evds_series(session, ids: list) -> dict:
+    """CBRT EVDS monthly series -> {series id: {YYYY-MM: value}}; the key goes in a header, never in the URL"""
+    key = _key("TCMB_KEY")
+    if not key:
+        raise RuntimeError("TCMB_KEY not set")
+    r = session.get(EVDS.format(ids="-".join(ids), y=dt.date.today().year), headers={"key": key}, timeout=120)
+    r.raise_for_status()
+    out = {i: {} for i in ids}
+    for it in r.json()["items"]:
+        y, m = it["Tarih"].split("-")[:2]
+        for i in ids:
+            v = it.get(i.replace(".", "_"))
+            if v not in (None, ""):
+                out[i][f"{y}-{int(m):02d}"] = float(v)
+    return out
+
+
 def _dbnomics_series(session, sid: str) -> dict:
     r = session.get(DBNOMICS.format(sid=sid), params={"observations": 1}, timeout=120)
     r.raise_for_status()
@@ -342,10 +364,16 @@ def _dbnomics_series(session, sid: str) -> dict:
 
 def fetch_monthly_flows(session) -> tuple[dict, dict]:
     pts, errors = {}, {}
+    evds = sorted({o[1] for spec in MFLOWS.values() for o in spec.values() if o[0] == "evds"})
+    if evds:
+        try:
+            pts.update({f"evds:{k}": v for k, v in _evds_series(session, evds).items()})
+        except Exception as e:  # noqa: BLE001
+            errors["evds"] = str(e).replace(_key("TCMB_KEY") or "\0", "***")[:200]
     for spec in MFLOWS.values():
         for src, sid, *_ in spec.values():
-            if src == "fred":
-                continue  # fetched with the other FRED series
+            if src in ("fred", "evds"):
+                continue  # fetched with the other FRED series / in one EVDS call above
             if src in ("nsdl", "rbi"):
                 try:
                     if src == "nsdl":

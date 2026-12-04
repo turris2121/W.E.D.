@@ -43,6 +43,7 @@ jobs:
           BANXICO_KEY: ${{ secrets.BANXICO_KEY }}     # Mexico tab; free token from banxico.org.mx/SieAPIRest
           INEGI_KEY: ${{ secrets.INEGI_KEY }}         # Mexico tab; free token from INEGI's API de Indicadores
           FRED_KEY: ${{ secrets.FRED_KEY }}           # Indicators bundle; free key from fredaccount.stlouisfed.org/apikeys
+          TCMB_KEY: ${{ secrets.TCMB_KEY }}           # Turkey monthly flows; free key from evds3.tcmb.gov.tr (profile)
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}   # optional; alerts via @BotFather bot
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}       # optional; your chat id with the bot
         run: python scripts/fetch_all.py ${{ inputs.force && '--force' || '' }}
