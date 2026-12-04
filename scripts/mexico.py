@@ -279,7 +279,9 @@ def seasonality(series: dict) -> dict:
                            "up": round(up), "n": n, "p": round(p, 4),
                            "verdict": "up" if up >= 65 and p < 0.05 else "down" if up <= 35 and p < 0.05 else "mixed"})
         ys = sorted(full)
-        out[vid] = {"months": months, "from": ys[0], "to": ys[-1], "years": len(ys)}
+        # each year's 12 values as they are (incomplete years too, null where missing), for the year-by-year chart
+        byyear = {y: [round(ms[mo], 4) if mo in ms else None for mo in range(1, 13)] for y, ms in sorted(years.items())}
+        out[vid] = {"months": months, "from": ys[0], "to": ys[-1], "years": len(ys), "byyear": byyear}
     return out
 
 

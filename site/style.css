@@ -1052,8 +1052,13 @@ table.mx-s-heat tr.mx-s-ref th { font-style: italic; }
 table.mx-s-heat tr.on th { color: var(--text); font-weight: 700; }
 .mx-s-title { font-size: 13px; font-weight: 600; margin: 14px 0 4px; }
 .mx-s-svg { width: 100%; height: auto; display: block; }
-.mx-s-sum { font-size: 13px; color: var(--text-2); margin: 8px 0 0; padding-left: 18px; display: grid; gap: 2px; }
 .mx-s-src h3 { font-size: 13px; margin: 0 0 8px; }
 .mx-s-src .mx-cards { grid-template-columns: 1fr; gap: 8px; }
 .mx-s-src .mx-cards > div { font-size: 12px; }
 .mx-s-src > p { font-size: 12px; margin-top: 8px; }
+.mx-s-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.mx-s-btn { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); cursor: pointer; }
+.mx-s-btn:hover { color: var(--text); }
+.mx-s-btn.on { background: var(--text); border-color: var(--text); color: var(--surface); }
+.mx-y-line.dim { opacity: .25; }
+.mx-y-line.hl { stroke-width: 3; stroke: var(--accent); }

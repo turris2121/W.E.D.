@@ -67,7 +67,7 @@ function mxRender() {
     const dd = { quarterly: d.quarterly, monthly: d.monthly, currency: "peso", vars: { fx: { label: "Peso vs US$" } } };
     q.innerHTML = (d.quarterly ? ixFlows(dd, "quarterly") : "") + (d.monthly ? ixFlows(dd, "monthly") : "");
   }
-  if (d.seasonal) mxSeason();
+  if (d.seasonal) { mxSeason(); mxSeasonYears(); }
 }
 
 /* calendar pattern of each monthly flow: which months regularly run above / below their year's average */
@@ -95,11 +95,6 @@ function mxSeason() {
       r.months.map((m, i) => `<td class="${mxUpCls(m.up)}${m.verdict !== "mixed" ? " reg" : ""}" data-k="${esc(k)}" data-m="${i}">${
         m.verdict === "up" ? "▲" : m.verdict === "down" ? "▼" : ""}${m.up}%</td>`).join("")}</tr>`;
   }).join("");
-  const reg = (k, v) => S.rows[k].months.map((m, i) => (m.verdict === v ? MX_MON[i] : null)).filter(Boolean);
-  const summary = S.ids.filter((k) => k !== "fx").map((k) => {
-    const u = reg(k, "up"), dn = reg(k, "down");
-    return `<li><strong>${esc(MX_SLAB[k])}</strong>: ${u.length ? `up in ${u.join(", ")}` : "no month regularly up"}; ${dn.length ? `down in ${dn.join(", ")}` : "no month regularly down"}.</li>`;
-  }).join("");
   const srcs = S.ids.map((k) => {
     const r = S.rows[k];
     return `<div><strong>${esc(MX_SLAB[k])}</strong>
@@ -118,7 +113,6 @@ function mxSeason() {
       <div class="mx-s-main">
         <div class="table-scroll"><table class="mx-matrix mx-s-heat" id="mx-s-heat">${head}<tbody>${body}</tbody></table></div>
         <div id="mx-s-bars"></div>
-        <ul class="mx-s-sum">${summary}</ul>
       </div>
       <aside class="mx-s-src"><h3>Where the data comes from</h3><div class="mx-cards">${srcs}</div>
         <p class="muted">Flows are scaled to % of monthly GDP (IMF yearly GDP in US$ ÷ 12) so years of different size weigh alike. Built by <code>scripts/mexico.py</code>, updated daily.</p></aside>
@@ -249,3 +243,92 @@ function mxBest() {
   document.addEventListener("tabshow", (ev) => { if (ev.detail.name === "mexico") mxLoad(); });
   if (document.readyState === "complete") go(); else addEventListener("load", go);
 })();
+
+/* bottom of the tab: summary table of regular months, then each year as a line (x = months, y = the flow) */
+function mxSeasonYears() {
+  const S = mxs.d.seasonal, box = document.getElementById("mx-season-years");
+  if (!box) return;
+  if (!mxs.yfocus || !S.rows[mxs.yfocus]) mxs.yfocus = S.ids.includes("remit") ? "remit" : S.ids[0];
+  const reg = (k, v) => S.rows[k].months.map((m, i) => (m.verdict === v ? MX_MON[i] : null)).filter(Boolean).join(", ") || '<span class="muted">none</span>';
+  const rows = S.ids.map((k) => {
+    const r = S.rows[k];
+    return `<tr><td>${esc(MX_SLAB[k])}</td><td><a href="${mxSrcUrl(r)}" target="_blank" rel="noopener">${esc(r.source === "IMF" ? "IMF" : "Banxico SIE")}</a></td>
+      <td><code>${esc(r.series)}</code></td><td class="muted">${esc(r.from)}–${esc(r.to)}</td><td class="pos">${reg(k, "up")}</td><td class="neg">${reg(k, "down")}</td></tr>`;
+  }).join("");
+  const btns = S.ids.map((k) => `<button class="mx-s-btn${k === mxs.yfocus ? " on" : ""}" data-mxy="${esc(k)}" aria-pressed="${k === mxs.yfocus}">${esc(MX_SLAB[k])}</button>`).join("");
+  box.innerHTML = `<section class="panel">
+      <div class="panel-head"><h2>Regular months by flow</h2><span class="muted">summary of the seasonality chart</span></div>
+      <p class="muted intro">"Regularly" = the month was above (or below) its year's average in 65% of complete years or more, and unlikely to be chance (sign test, p &lt; 0.05).</p>
+      <div class="table-scroll"><table><thead><tr><th>Flow</th><th>Source</th><th>Series</th><th>Complete years</th><th>Regularly up</th><th>Regularly down</th></tr></thead><tbody>${rows}</tbody></table></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Each year, month by month</h2><span class="muted">one line per year · older years lighter, recent years darker</span></div>
+      <p class="muted intro">The flow's actual value each month, one line per year, so you can see whether the calendar pattern repeats. The thick line is the average across complete years. Hover a line to pick out its year.</p>
+      <div class="mx-s-btns" role="group" aria-label="Flow">${btns}</div>
+      <div id="mx-y-chart"></div>
+    </section>`;
+  box.querySelector(".mx-s-btns").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-mxy]");
+    if (!b) return;
+    mxs.yfocus = b.dataset.mxy;
+    box.querySelectorAll(".mx-s-btn").forEach((e) => { e.classList.toggle("on", e === b); e.setAttribute("aria-pressed", e === b); });
+    mxYChart();
+  });
+  mxYChart();
+}
+
+function mxYChart() {
+  const k = mxs.yfocus, r = mxs.d.seasonal.rows[k], box = document.getElementById("mx-y-chart");
+  const yrs = Object.keys(r.byyear).sort(), full = yrs.filter((y) => r.byyear[y].every((v) => v != null));
+  const avg = MX_MON.map((_, i) => full.reduce((s, y) => s + r.byyear[y][i], 0) / full.length);
+  const W = 860, H = 380, L = 56, R = 64, T = 14, B = 28, pw = (W - L - R) / 11;
+  const all = yrs.flatMap((y) => r.byyear[y].filter((v) => v != null));
+  const lo = Math.min(0, ...all), hi = Math.max(0, ...all), pad = (hi - lo) * 0.04 || 1, y0 = lo - pad, y1 = hi + pad;
+  const x = (i) => L + i * pw, y = (v) => T + (H - T - B) * (1 - (v - y0) / (y1 - y0));
+  const step = Math.pow(10, Math.floor(Math.log10((y1 - y0) / 4))), mult = [1, 2, 5, 10].find((m) => (y1 - y0) / (step * m) <= 6) || 10, st = step * mult;
+  const tk = [];
+  for (let v = Math.ceil(y0 / st) * st; v <= y1; v += st) tk.push(+v.toFixed(6));
+  const dec = st >= 1 ? 0 : Math.min(3, -Math.floor(Math.log10(st)));
+  const fmt = (v, d = dec) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d);
+  const grid = tk.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border)" stroke-width="${v === 0 ? 1.5 : 1}"${v === 0 ? "" : ' stroke-dasharray="2 3"'}/>
+    <text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--text-2)">${fmt(v)}</text>`).join("")
+    + MX_MON.map((m, i) => `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--text-2)">${m}</text>`).join("");
+  const path = (vals) => vals.reduce((p, v, i) => (v == null ? p : p + `${p && vals[i - 1] != null ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`), "");
+  const n = yrs.length, last = yrs[n - 1];
+  const lines = yrs.map((yr, j) => {
+    const t = n > 1 ? Math.round(15 + 85 * j / (n - 1)) : 100;
+    return `<path class="mx-y-line" data-y="${yr}" d="${path(r.byyear[yr])}" fill="none" stroke="color-mix(in oklab, var(--dv-p3) ${t}%, var(--dv-p1))" stroke-width="1.5" stroke-linejoin="round"/>`;
+  }).join("");
+  const lv = r.byyear[last], li = lv.map((v, i) => (v == null ? -1 : i)).filter((i) => i >= 0).pop();
+  const labs = `<text x="${x(11) + 6}" y="${y(avg[11]) + 4}" font-size="11" font-weight="700" fill="var(--text)">average</text>`
+    + (li >= 0 ? `<circle cx="${x(li)}" cy="${y(lv[li])}" r="4" fill="var(--dv-p3)" stroke="var(--surface)" stroke-width="2"/>
+       <text x="${x(li) + 8}" y="${y(lv[li]) - 6}" font-size="11" font-weight="600" fill="var(--text)">${last}</text>` : "");
+  box.innerHTML = `<h3 class="mx-s-title">${esc(MX_SLAB[k])} <span class="muted">(${esc(r.unit)}) · ${esc(yrs[0])}–${esc(last)}</span></h3>
+    <svg class="mx-s-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(MX_SLAB[k])}: one line per year, by month">${grid}
+      <g class="mx-y-lines">${lines}</g>
+      <path d="${path(avg)}" fill="none" stroke="var(--surface)" stroke-width="6" stroke-linejoin="round"/>
+      <path d="${path(avg)}" fill="none" stroke="var(--text)" stroke-width="3" stroke-linejoin="round"/>${labs}
+      <line class="mx-y-x" y1="${T}" y2="${H - B}" stroke="var(--text-2)" stroke-width="1" visibility="hidden"/>
+      <rect x="${L - pw / 2}" y="${T}" width="${W - L - R + pw}" height="${H - T - B}" fill="transparent"/></svg>
+    <div class="mx-legend"><span><i style="background:linear-gradient(90deg, color-mix(in oklab, var(--dv-p3) 15%, var(--dv-p1)), var(--dv-p3))"></i>${esc(yrs[0])} → ${esc(last)}</span>
+      <span><i style="background:var(--text);height:3px;vertical-align:3px"></i>average of complete years (${full.length})</span>${
+      full.length < n ? `<span class="muted">${n - full.length} incomplete year(s) shown up to their last month</span>` : ""}</div>`;
+  const svg = box.querySelector("svg"), xl = svg.querySelector(".mx-y-x");
+  svg.addEventListener("mousemove", (ev) => {
+    const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    const i = Math.max(0, Math.min(11, Math.round((p.x - L) / pw)));
+    let best = null, bd = Infinity;
+    for (const yr of yrs) { const v = r.byyear[yr][i]; if (v != null && Math.abs(y(v) - p.y) < bd) { bd = Math.abs(y(v) - p.y); best = yr; } }
+    xl.setAttribute("x1", x(i)); xl.setAttribute("x2", x(i)); xl.setAttribute("visibility", "visible");
+    svg.querySelectorAll(".mx-y-line").forEach((e) => { const on = e.dataset.y === best; e.classList.toggle("hl", on); e.classList.toggle("dim", !on); });
+    const hl = svg.querySelector(".mx-y-line.hl"); if (hl) hl.parentNode.appendChild(hl);
+    const v = best ? r.byyear[best][i] : null;
+    mxTip(`<strong>${MX_MON[i]} ${esc(best || "")}</strong> · ${esc(MX_SLAB[k])}<br>${v == null ? "–" : fmt(v, 3)} <span class="muted">${esc(r.unit)}</span><br>
+      Average ${MX_MON[i]}: ${fmt(avg[i], 3)}`, ev);
+  });
+  svg.addEventListener("mouseleave", () => {
+    xl.setAttribute("visibility", "hidden"); mxTipHide();
+    svg.querySelectorAll(".mx-y-line").forEach((e) => e.classList.remove("hl", "dim"));
+  });
+}
