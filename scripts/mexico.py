@@ -285,6 +285,30 @@ def seasonality(series: dict) -> dict:
     return out
 
 
+def rate_gap(levels: dict) -> dict | None:
+    """Banxico target rate minus the US fed funds rate (monthly averages) next to the peso, for the rate-gap chart.
+    The fed funds rate is read from the Indicators bundle's raw file (FRED FEDFUNDS), already fetched by fetch_all."""
+    f = ROOT / "data" / "raw" / "indicators.json"
+    try:
+        us = (json.loads(f.read_text())["data"].get("fred") or {}).get("FEDFUNDS") or {}
+    except Exception:  # noqa: BLE001
+        return None
+    us = _monthly(us, "avg")
+    mx, peso = levels.get("target") or {}, levels.get("peso") or {}
+    months = sorted(set(mx) & set(us) & set(peso))
+    if len(months) < 36:
+        return None
+    rows = [[m, round(mx[m], 3), round(us[m], 3), round(mx[m] - us[m], 3), round(peso[m], 4)] for m in months]
+
+    def corr(k: int, lead: int = 0) -> tuple[float, int]:
+        """correlation of k-month changes: gap (points) vs peso strength (%, + = stronger), the gap leading by `lead` months"""
+        x = [rows[i][3] - rows[i - k][3] for i in range(k, len(rows) - lead)]
+        y = [100 * (rows[i - k][4] / rows[i][4] - 1) for i in range(k + lead, len(rows))]
+        return round(float(np.corrcoef(x, y)[0, 1]), 3), len(x)
+    return {"rows": rows, "r12": corr(12), "r1": corr(1), "r1_lead": corr(1, 1),
+            "mx": ("Banxico", "SF61745"), "us": ("FRED", "FEDFUNDS"), "peso": ("Banxico", "SF17908")}
+
+
 def build_mexico(raw: dict | None, out: Path) -> dict:
     if not raw:
         raise RuntimeError("no Mexico data")
@@ -347,6 +371,7 @@ def build_mexico(raw: dict | None, out: Path) -> dict:
         "quarterly": qf,
         "monthly": mf,
         "seasonal": seasonal,
+        "rategap": rate_gap(levels),
         "errors": raw.get("errors") or {},
     }
     (out / "mexico.json").write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")))

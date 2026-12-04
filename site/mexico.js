@@ -68,6 +68,7 @@ function mxRender() {
     q.innerHTML = (d.quarterly ? ixFlows(dd, "quarterly") : "") + (d.monthly ? ixFlows(dd, "monthly") : "");
   }
   if (d.seasonal) { mxSeason(); mxSeasonYears(); mxPesoYears(); }
+  if (d.rategap) mxRateGap();
 }
 
 /* calendar pattern of each monthly flow: which months regularly run above / below their year's average */
@@ -540,4 +541,90 @@ function mxPYChart(yrs, sty) {
     xl.setAttribute("visibility", "hidden"); mxTipHide(); svg.classList.remove("hov");
     g.querySelectorAll(".mx-pyl.hl").forEach((e) => e.classList.remove("hl"));
   });
+}
+
+/* rate gap (Banxico target − US fed funds) and the peso, two panels on one time axis (never a dual axis);
+   crisis years shaded; correlations from scripts/mexico.py rate_gap() */
+function mxRateGap() {
+  const g = mxs.d.rategap, box = document.getElementById("mx-rategap");
+  if (!g || !box) return;
+  const rng = mxs.grange || "all";
+  const all = g.rows, last = all[all.length - 1][0];
+  const from = rng === "5y" ? `${+last.slice(0, 4) - 5}${last.slice(4)}` : rng === "2y" ? `${+last.slice(0, 4) - 2}${last.slice(4)}` : all[0][0];
+  const R = all.filter((r) => r[0] >= from);
+  const W = 860, L = 56, Rr = 20, x0 = L, x1 = W - Rr, P1 = [22, 190], P2 = [248, 420], H = 448;
+  const t = (m) => +m.slice(0, 4) + (+m.slice(5, 7) - 1) / 12;
+  const ta = t(R[0][0]), tb = t(R[R.length - 1][0]) || ta + 1;
+  const x = (m) => x0 + (x1 - x0) * (t(m) - ta) / (tb - ta || 1);
+  const scale = (vals, [top, bot], inv) => {
+    const lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi - lo) * 0.08 || 0.5, a = lo - pad, b = hi + pad;
+    const f = (v) => (inv ? top + (bot - top) * (v - a) / (b - a) : bot - (bot - top) * (v - a) / (b - a));
+    const step = Math.pow(10, Math.floor(Math.log10((b - a) / 4))), st = step * ([1, 2, 5, 10].find((m) => (b - a) / (step * m) <= 5) || 10);
+    const tk = []; for (let v = Math.ceil(a / st) * st; v <= b; v += st) tk.push(+v.toFixed(6));
+    return { f, tk, dec: st >= 1 ? 0 : 1 };
+  };
+  const G = scale(R.map((r) => r[3]).concat([0]), P1, false), Pz = scale(R.map((r) => r[4]), P2, true);
+  const line = (k, f) => R.map((r, i) => `${i ? "L" : "M"}${x(r[0]).toFixed(1)},${f(r[k]).toFixed(1)}`).join("");
+  const axis = (S, [top, bot], unit) => S.tk.map((v) => `<line x1="${x0}" x2="${x1}" y1="${S.f(v)}" y2="${S.f(v)}" stroke="var(--border)" stroke-dasharray="2 3"/>
+    <text x="${x0 - 6}" y="${S.f(v) + 4}" text-anchor="end" font-size="11" fill="var(--text-2)">${v.toFixed(S.dec)}${unit}</text>`).join("");
+  const y0 = +R[0][0].slice(0, 4), y1 = +R[R.length - 1][0].slice(0, 4), span = y1 - y0;
+  const years = []; for (let y = y0; y <= y1; y++) years.push(y);
+  const every = span > 12 ? 2 : 1;
+  const xt = years.filter((y) => t(`${y}-01`) >= ta && (y - y0) % every === 0).map((y) => `<line x1="${x(`${y}-01`)}" x2="${x(`${y}-01`)}" y1="${P2[1]}" y2="${P2[1] + 4}" stroke="var(--text-2)"/>
+    <text x="${x(`${y}-01`)}" y="${P2[1] + 17}" text-anchor="middle" font-size="11" fill="var(--text-2)">${y}</text>`).join("");
+  const shade = (typeof MX_CRISES !== "undefined" ? MX_CRISES : []).flatMap((c) => c.yrs.map((y) => [y, c.name])).map(([y, n]) => {
+    const a = Math.max(ta, +y), b = Math.min(tb, +y + 1);
+    if (b <= a) return "";
+    const xa = x0 + (x1 - x0) * (a - ta) / (tb - ta), xb = x0 + (x1 - x0) * (b - ta) / (tb - ta);
+    return [P1, P2].map(([top, bot]) => `<rect x="${xa}" y="${top}" width="${xb - xa}" height="${bot - top}" fill="var(--surface-2)"><title>${esc(y)}: ${esc(n)}</title></rect>`).join("");
+  }).join("");
+  const zero = G.f(0) >= P1[0] && G.f(0) <= P1[1] ? `<line x1="${x0}" x2="${x1}" y1="${G.f(0)}" y2="${G.f(0)}" stroke="var(--text-2)" stroke-width="1.5"/>` : "";
+  const lr = R[R.length - 1];
+  const sg = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2);
+  const read = (r) => (Math.abs(r) < 0.1 ? "almost no link" : r > 0 ? "a wider gap went with a stronger peso" : "a wider gap went with a weaker peso");
+  const btn = (k, l) => `<button class="mx-s-btn${rng === k ? " on" : ""}" data-gr="${k}" aria-pressed="${rng === k}">${l}</button>`;
+  box.innerHTML = `<section class="panel">
+    <div class="panel-head"><h2>Rate gap with the US vs the peso</h2><span class="muted">Banxico SIE SF61745 − FRED FEDFUNDS · peso: Banxico SIE SF17908 (FIX) · monthly averages</span></div>
+    <p class="muted intro">Top: Banxico's target rate minus the US fed funds rate, in percentage points. A wide gap pays investors to hold pesos instead of dollars (the "carry trade"); a narrowing gap removes part of that reward.
+      Bottom: pesos per US dollar, drawn <strong>upside down</strong> so that up = stronger peso in both panels. Shaded bands are the crisis years in the table above.</p>
+    <div class="mx-s-btns" role="group" aria-label="Period">${btn("all", `Since ${all[0][0].slice(0, 4)}`)}${btn("5y", "Last 5 years")}${btn("2y", "Last 2 years")}</div>
+    <svg class="mx-s-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Rate gap between Mexico and the US, and the peso, by month">
+      ${shade}${axis(G, P1, "")}${zero}${axis(Pz, P2, "")}${xt}
+      <text x="${x0}" y="${P1[0] - 8}" font-size="12" font-weight="700" fill="var(--text)">Rate gap, points <tspan font-weight="400" fill="var(--text-2)">(Banxico − Fed) · now ${lr[3].toFixed(2)}</tspan></text>
+      <text x="${x0}" y="${P2[0] - 8}" font-size="12" font-weight="700" fill="var(--text)">Pesos per US$ <tspan font-weight="400" fill="var(--text-2)">(▲ stronger peso, axis inverted) · now ${lr[4].toFixed(2)}</tspan></text>
+      <path d="${line(3, G.f)}" fill="none" stroke="var(--yr-1)" stroke-width="2" stroke-linejoin="round"/>
+      <path d="${line(4, Pz.f)}" fill="none" stroke="var(--yr-2)" stroke-width="2" stroke-linejoin="round"/>
+      <line class="mx-y-x" y1="${P1[0]}" y2="${P2[1]}" stroke="var(--text-2)" stroke-width="1" visibility="hidden"/>
+      <circle class="mx-g-d1" r="4.5" fill="var(--yr-1)" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>
+      <circle class="mx-g-d2" r="4.5" fill="var(--yr-2)" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>
+      <rect x="${x0}" y="${P1[0]}" width="${x1 - x0}" height="${P2[1] - P1[0]}" fill="transparent"/></svg>
+    <div class="mx-cards mx-g-stats">
+      <div><strong>${sg(g.r12[0])}</strong><span class="muted">12-month changes, ${g.r12[1]} months: ${read(g.r12[0])}</span></div>
+      <div><strong>${sg(g.r1[0])}</strong><span class="muted">same-month changes: ${read(g.r1[0])}</span></div>
+      <div><strong>${sg(g.r1_lead[0])}</strong><span class="muted">gap change one month earlier vs the peso: does the gap move first?</span></div>
+    </div>
+    <p class="muted" style="font-size:12px;margin:8px 0 0">Correlations over ${esc(all[0][0])}–${esc(last)}, the peso as % change (+ = stronger). A negative value does not mean the carry trade doesn't matter: Banxico usually raises its rate <em>because</em> the peso is falling
+      (as in 2016–17), which widens the gap while the peso is weak, so cause and effect run both ways. Episodes like 2026, where the gap narrowed by choice and the peso then fell, are the clearer test.</p>
+  </section>`;
+  box.querySelector(".mx-s-btns").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-gr]"); if (!b) return;
+    mxs.grange = b.dataset.gr; mxRateGap();
+  });
+  const svg = box.querySelector("svg"), xl = svg.querySelector(".mx-y-x"), d1 = svg.querySelector(".mx-g-d1"), d2 = svg.querySelector(".mx-g-d2");
+  svg.addEventListener("mousemove", (ev) => {
+    const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    let best = R[0], bd = Infinity;
+    for (const r of R) { const d = Math.abs(x(r[0]) - p.x); if (d < bd) { bd = d; best = r; } }
+    const cx = x(best[0]);
+    xl.setAttribute("x1", cx); xl.setAttribute("x2", cx); xl.setAttribute("visibility", "visible");
+    d1.setAttribute("cx", cx); d1.setAttribute("cy", G.f(best[3])); d1.setAttribute("visibility", "visible");
+    d2.setAttribute("cx", cx); d2.setAttribute("cy", Pz.f(best[4])); d2.setAttribute("visibility", "visible");
+    const k = R.indexOf(best), prev = k >= 12 ? R[k - 12] : null;
+    const cr = (typeof MX_CRISES !== "undefined" ? MX_CRISES : []).find((c) => c.yrs.includes(best[0].slice(0, 4)));
+    mxTip(`<strong>${MX_MON[+best[0].slice(5, 7) - 1]} ${best[0].slice(0, 4)}</strong>${cr ? ` <span class="mx-cr-tag">${esc(cr.name)}</span>` : ""}<br>
+      Banxico ${best[1].toFixed(2)}% − Fed ${best[2].toFixed(2)}% = gap <strong>${best[3].toFixed(2)}</strong> pts${prev ? ` <span class="muted">(${sg(best[3] - prev[3])} in 12 months)</span>` : ""}<br>
+      Peso <strong>${best[4].toFixed(2)}</strong> per US$${prev ? ` <span class="muted">(${sg(100 * (prev[4] / best[4] - 1))}% in 12 months, + = stronger)</span>` : ""}`, ev);
+  });
+  svg.addEventListener("mouseleave", () => { [xl, d1, d2].forEach((e) => e.setAttribute("visibility", "hidden")); mxTipHide(); });
 }
