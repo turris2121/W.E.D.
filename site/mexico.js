@@ -381,6 +381,37 @@ function mxYChart() {
   });
 }
 
+/* crisis years for the peso: editorial summary of the cause (W.E.D.); the peso figures in the table are computed from the data */
+const MX_CRISES = [
+  { yrs: ["2002", "2003"], name: "US slowdown and war risk", cause: "The US slowed after the dot-com bust; Argentina had defaulted (Dec 2001); investors turned risk-averse before the Iraq war (2003)." },
+  { yrs: ["2008", "2009"], name: "Global financial crisis", cause: "Lehman Brothers' collapse (Sep 2008) froze dollar funding worldwide. Mexican companies with large FX-derivative bets (e.g. Comercial Mexicana) had to buy dollars, and Banxico sold reserves. Calm returned in 2009 with the Fed's swap line and the IMF's Flexible Credit Line." },
+  { yrs: ["2011"], name: "Euro debt crisis, US downgrade", cause: "The euro-area sovereign debt crisis spread to Italy and Spain, and S&P downgraded the US after the debt-ceiling fight (Aug 2011); money left emerging markets." },
+  { yrs: ["2013"], name: "Taper tantrum", cause: "The Fed signalled (May 2013) it would slow its bond buying; US yields jumped and emerging-market currencies sold off." },
+  { yrs: ["2014", "2015"], name: "Oil collapse and Fed lift-off", cause: "Oil prices fell by more than half from mid-2014, hitting Pemex and public revenue; the Fed prepared its first rate rise (Dec 2015); China devalued the yuan (Aug 2015)." },
+  { yrs: ["2016"], name: "US election", cause: "Oil and China fears early in the year, Brexit (Jun), then Donald Trump's election (Nov) with threats to end NAFTA, tax remittances and build a border wall." },
+  { yrs: ["2018"], name: "NAFTA talks and Mexican election", cause: "NAFTA renegotiation stalled under tariff threats (May), uncertainty before the July election, then the new government's cancellation of the Texcoco airport (Oct)." },
+  { yrs: ["2020"], name: "COVID-19", cause: "The pandemic and the Saudi-Russia oil price war (Mar 2020) caused a global dash for dollars; Pemex and Mexico's credit ratings were cut." },
+  { yrs: ["2024"], name: "Mexican election and judicial reform", cause: "Morena's landslide (Jun 2024) opened the way to a constitutional supermajority and the judicial reform; the unwinding of yen carry trades (Aug) and Trump's re-election with tariff threats (Nov) added to it." },
+];
+const MX_CRISIS_YRS = MX_CRISES.flatMap((c) => c.yrs);
+
+/* table of crises, below the peso chart: cause, the peso's worst month and its change over the year (from the data) */
+function mxCrisisTable(r) {
+  const yearChg = (y) => { const v = r.byyear[y] || []; let c = 1; v.forEach((x) => { if (x != null) c *= 1 + x / 100; }); return 100 * (c - 1); };
+  const worst = (y) => (r.byyear[y] || []).reduce((w, x, i) => (x != null && (w == null || x < w[0]) ? [x, i] : w), null);
+  const pc = (v) => `<span class="${v >= 0 ? "pos" : "neg"}">${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%</span>`;
+  const rows = MX_CRISES.map((c) => `<tr><td><strong>${esc(c.name)}</strong></td><td>${c.yrs.join("–")}</td><td class="mx-cause">${esc(c.cause)}</td>
+    <td>${c.yrs.map((y) => { const w = worst(y); return w ? `${MX_MON[w[1]]} ${y}: ${pc(w[0])}` : "–"; }).join("<br>")}</td>
+    <td>${c.yrs.map((y) => `${y}: ${pc(yearChg(y))}`).join("<br>")}</td>
+    <td><button class="mx-s-btn" data-pc="${c.yrs.join(",")}">Show on chart</button></td></tr>`).join("");
+  return `<section class="panel">
+    <div class="panel-head"><h2>Crisis years for the peso, and their cause</h2><span class="muted">peso figures: Banxico FIX, + = stronger · causes: W.E.D. summary</span></div>
+    <p class="muted intro">The years in which a shock hit the peso hardest since 2000. The two peso columns are calculated from the data on this page: the month with the steepest fall (change in the monthly average FIX rate) and the change over the whole year (December to December).
+      "Show on chart" puts just those years on the chart above; the "Crisis years" button shows them all at once.</p>
+    <div class="table-scroll"><table class="mx-crisis"><thead><tr><th>Crisis</th><th>Years</th><th>Cause</th><th>Worst month</th><th>Peso over the year</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+  </section>`;
+}
+
 /* peso, one line per year (2000-2025 by default). Every year keeps a fixed style: one of 3 colour-blind-safe hues or the
    ink colour, x one of 4 marker shapes, x solid or dashed, so 32 distinct combinations and colour is never the only cue */
 const MX_YC = ["var(--yr-1)", "var(--yr-2)", "var(--yr-3)", "var(--yr-4)"];
@@ -414,18 +445,29 @@ function mxPesoYears() {
       <button class="mx-s-btn${mxs.pmode === "month" ? " on" : ""}" data-pm="month" aria-pressed="${mxs.pmode === "month"}">Change that month</button>
       <button class="mx-s-btn${mxs.pmode === "ytd" ? " on" : ""}" data-pm="ytd" aria-pressed="${mxs.pmode === "ytd"}">Change since the start of the year</button>
       <button class="mx-s-btn" data-pa="all">Show ${esc(full[0])}–${esc(full[full.length - 1])}</button>
+      <button class="mx-s-btn" data-pa="crisis">Crisis years</button>
+      <button class="mx-s-btn" data-pa="calm">Years without a crisis</button>
       <button class="mx-s-btn" data-pa="none">Hide all</button></div>
     <div id="mx-py-chart"></div>
     <div class="mx-yr-chips" role="group" aria-label="Years (legend)">${yrs.map((y) => {
       const on = mxs.pyrs.has(y);
-      return `<button class="mx-yr-chip${on ? " on" : ""}" data-py="${y}" aria-pressed="${on}">${mxSwatch(sty[y], 28)}${y}</button>`;
-    }).join("")}</div></section>`;
+      return `<button class="mx-yr-chip${on ? " on" : ""}${MX_CRISIS_YRS.includes(y) ? " crisis" : ""}" data-py="${y}" aria-pressed="${on}"${
+        MX_CRISIS_YRS.includes(y) ? ` title="${esc(MX_CRISES.find((c) => c.yrs.includes(y)).name)}"` : ""}>${mxSwatch(sty[y], 28)}${y}${MX_CRISIS_YRS.includes(y) ? '<span class="mx-cr-tag">crisis</span>' : ""}</button>`;
+    }).join("")}</div></section>${mxCrisisTable(r)}`;
   box.querySelector(".mx-s-btns").addEventListener("click", (ev) => {
     const b = ev.target.closest("button"); if (!b) return;
     if (b.dataset.pm) mxs.pmode = b.dataset.pm;
     if (b.dataset.pa === "all") mxs.pyrs = new Set(full);
     if (b.dataset.pa === "none") mxs.pyrs = new Set();
+    if (b.dataset.pa === "crisis") mxs.pyrs = new Set(MX_CRISIS_YRS);
+    if (b.dataset.pa === "calm") mxs.pyrs = new Set(full.filter((y) => !MX_CRISIS_YRS.includes(y)));
     mxPesoYears();
+  });
+  box.querySelector(".mx-crisis").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-pc]"); if (!b) return;
+    mxs.pyrs = new Set(b.dataset.pc.split(","));
+    mxPesoYears();
+    document.getElementById("mx-py-chart").scrollIntoView({ behavior: "smooth", block: "center" });
   });
   box.querySelector(".mx-yr-chips").addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-py]"); if (!b) return;

@@ -1081,3 +1081,6 @@ table.mx-s-heat tr.on th { color: var(--text); font-weight: 700; }
 .mx-py-svg.many.hov .mx-pyl.hl .mx-pyl-lab { display: inline; }
 .mx-py-svg.hov .mx-avgs { opacity: .35; }
 .mx-out { pointer-events: none; }
+.mx-cr-tag { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--warn); border: 1px solid var(--warn); border-radius: 99px; padding: 0 4px; margin-left: 2px; }
+table.mx-crisis td { vertical-align: top; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.mx-crisis td.mx-cause { white-space: normal; min-width: 280px; max-width: 460px; font-size: 13px; color: var(--text-2); }
