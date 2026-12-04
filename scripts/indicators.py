@@ -164,12 +164,16 @@ MFLOWS = {
     # Statistics Canada table 36-10-0028: foreign net purchases of Canadian securities; Canadians' net flows into foreign
     # securities are negative when Canadians buy, so the sign is flipped to read as residents' purchases
     "CAN": {"portfolio_in": ("dbnomics", "STATCAN/36100028/1.1.1", "cad_m"), "res_abroad": ("dbnomics", "STATCAN/36100028/1.23.1", "cad_m", -1)},
+    # Korea: Bank of Korea balance of payments through the OECD data API (no key; ECOS needs one), US$ million;
+    # reserve assets are transactions
+    "KOR": {"portfolio_in": ("oecd", "KOR.WXD.FA_P_F.L.T.M.USD_EXC.N", "usd_m"), "fdi_in": ("oecd", "KOR.WXD.FA_D_F.L.T.M.USD_EXC.N", "usd_m"),
+            "reserves_chg": ("oecd", "KOR.WXD.FA_R_F_S121.A.T.M.USD_EXC.N", "usd_m")},
     # Turkey: CBRT EVDS (key TCMB_KEY), analytic balance of payments, US$ million; reserve assets are transactions
     "TUR": {"portfolio_in": ("evds", "TP.ODANA6.Q17", "usd_m"), "fdi_in": ("evds", "TP.ODANA6.Q15", "usd_m"), "reserves_chg": ("evds", "TP.ODANA6.Q34", "usd_m")},
     "IND": {"portfolio_in": ("nsdl", "FPI net investment", "inr_crore"), "cb_net_buy": ("rbi", "RBI net purchase of US$", "usd_m")},
     "BRA": {"portfolio_in": ("bcb", "22924", "usd_m"), "fdi_in": ("bcb", "22885", "usd_m"), "reserves_chg": ("bcb", "23043", "usd_m")},
 }
-MFLOW_SRC = {"evds": "Central Bank of Türkiye (EVDS)", "nsdl": "NSDL (FPI flows reported to SEBI)", "rbi": "RBI Handbook and Bulletin", "dbnomics": "Statistics Canada (via DBnomics)", "fred": "FRED (US Treasury TIC)", "ecb": "ECB", "boj": "Bank of Japan", "bcb": "Banco Central do Brasil", "imfx": "IMF", "reserves": "IMF via FRED"}
+MFLOW_SRC = {"oecd": "Bank of Korea via OECD", "evds": "Central Bank of Türkiye (EVDS)", "nsdl": "NSDL (FPI flows reported to SEBI)", "rbi": "RBI Handbook and Bulletin", "dbnomics": "Statistics Canada (via DBnomics)", "fred": "FRED (US Treasury TIC)", "ecb": "ECB", "boj": "Bank of Japan", "bcb": "Banco Central do Brasil", "imfx": "IMF", "reserves": "IMF via FRED"}
 
 
 def _ecb_series(session, key: str) -> dict:
@@ -355,6 +359,17 @@ def _evds_series(session, ids: list) -> dict:
     return out
 
 
+OECD_BOP = "https://sdmx.oecd.org/public/rest/data/OECD.SDD.TPS,DSD_BOP@DF_BOP,/{key}"
+
+
+def _oecd_series(session, key: str) -> dict:
+    import csv
+    import io
+    r = session.get(OECD_BOP.format(key=key), params={"format": "csvfile", "startPeriod": "1999-01"}, timeout=180)
+    r.raise_for_status()
+    return {x["TIME_PERIOD"]: float(x["OBS_VALUE"]) for x in csv.DictReader(io.StringIO(r.text)) if x.get("OBS_VALUE")}
+
+
 def _dbnomics_series(session, sid: str) -> dict:
     r = session.get(DBNOMICS.format(sid=sid), params={"observations": 1}, timeout=120)
     r.raise_for_status()
@@ -384,7 +399,7 @@ def fetch_monthly_flows(session) -> tuple[dict, dict]:
                     errors[f"{src}:{sid}"] = str(e)[:200]
                 continue
             try:
-                pts[f"{src}:{sid}"] = {"ecb": _ecb_series, "boj": _boj_series, "bcb": _bcb_series, "dbnomics": _dbnomics_series}[src](session, sid)
+                pts[f"{src}:{sid}"] = {"ecb": _ecb_series, "boj": _boj_series, "bcb": _bcb_series, "dbnomics": _dbnomics_series, "oecd": _oecd_series}[src](session, sid)
             except Exception as e:  # noqa: BLE001
                 errors[f"{src}:{sid}"] = str(e)[:200]
     return pts, errors
