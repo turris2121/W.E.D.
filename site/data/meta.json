@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04T21:11:53+00:00",
+  "generated_at": "2026-12-05T06:53:30+00:00",
   "count": 197,
   "sources": {
     "countries": {
@@ -14,8 +14,8 @@
     },
     "fx": {
       "url": "https://www.exchangerate-api.com (open.er-api.com)",
-      "status": "cached",
-      "fetched_at": "2026-12-04T16:27:18+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-05T06:53:30+00:00"
     },
     "politics": {
       "url": "https://www.wikidata.org",
@@ -114,8 +114,8 @@
     },
     "earnings": {
       "url": "https://finnhub.io",
-      "status": "cached",
-      "fetched_at": "2026-12-04T06:57:01+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-05T06:53:30+00:00"
     },
     "taxes": {
       "url": "https://data-explorer.oecd.org (Revenue Statistics, Taxing Wages)",
@@ -124,8 +124,8 @@
     },
     "crypto": {
       "url": "https://www.coingecko.com + https://alternative.me/crypto/fear-and-greed-index/",
-      "status": "cached",
-      "fetched_at": "2026-12-04T06:57:01+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-05T06:53:30+00:00"
     },
     "housing": {
       "url": "https://data.bis.org (property prices, household credit) + https://data-explorer.oecd.org + https://data.worldbank.org",
@@ -139,18 +139,18 @@
     },
     "stocks": {
       "url": "https://fred.stlouisfed.org + https://data-explorer.oecd.org",
-      "status": "cached",
-      "fetched_at": "2026-12-04T06:57:01+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-05T06:53:30+00:00"
     },
     "commodities": {
       "url": "https://www.worldbank.org/en/research/commodity-markets + https://fred.stlouisfed.org",
-      "status": "cached",
-      "fetched_at": "2026-12-04T06:57:01+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-05T06:53:30+00:00"
     },
     "currencies": {
       "url": "https://www.ecb.europa.eu/stats/eurofxref + https://data.bis.org + https://fred.stlouisfed.org",
-      "status": "cached",
-      "fetched_at": "2026-12-04T06:57:01+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-05T06:53:30+00:00"
     },
     "purchasing": {
       "url": "https://pip.worldbank.org + https://data-explorer.oecd.org (Taxing Wages, Income Distribution Database)",
@@ -169,13 +169,13 @@
     },
     "inflation": {
       "url": "https://data.bis.org + https://data-explorer.oecd.org + https://data.worldbank.org + https://www.imf.org/external/datamapper",
-      "status": "cached",
-      "fetched_at": "2026-12-04T06:57:01+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-05T06:53:30+00:00"
     },
     "bonds": {
       "url": "https://data-explorer.oecd.org + https://fred.stlouisfed.org + https://data.ecb.europa.eu + https://www.mof.go.jp + https://www.bankofengland.co.uk + https://www.bankofcanada.ca",
-      "status": "cached",
-      "fetched_at": "2026-12-04T06:57:01+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-05T06:53:30+00:00"
     },
     "elecfx": {
       "url": "https://query.wikidata.org + https://www.parlgov.org + https://data.bis.org + https://www.ecb.europa.eu",
