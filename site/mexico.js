@@ -69,6 +69,7 @@ function mxRender() {
   }
   if (d.seasonal) { mxSeason(); mxSeasonYears(); mxPesoYears(); }
   if (d.rategap) mxRateGap();
+  if (d.curves) mxCurve();
 }
 
 /* calendar pattern of each monthly flow: which months regularly run above / below their year's average */
@@ -627,4 +628,159 @@ function mxRateGap() {
       Peso <strong>${best[4].toFixed(2)}</strong> per US$${prev ? ` <span class="muted">(${sg(100 * (prev[4] / best[4] - 1))}% in 12 months, + = stronger)</span>` : ""}`, ev);
   });
   svg.addEventListener("mouseleave", () => { [xl, d1, d2].forEach((e) => e.setAttribute("visibility", "hidden")); mxTipHide(); });
+}
+
+/* yield curve (overnight to 30 years) at each Banxico target-rate change from 2008, and one per month 2000-2007;
+   a shape strip over all dates, a slider, the curve against the previous one, and the dates the shape changed.
+   Data: d.curves from scripts/mexico.py yield_curves() (Banxico SIE auction yields) */
+const MX_SHAPE = {
+  normal: { lab: "Normal", fill: "var(--dv-p2)", pat: "", desc: "slopes up: longer maturities pay more" },
+  flat: { lab: "Flat", fill: "var(--dv-z)", pat: "", desc: "long rates within 0.5 point of the overnight rate" },
+  inverted: { lab: "Inverted", fill: "var(--dv-m2)", pat: "url(#mx-pat-hatch)", desc: "long rates at least 0.5 point below the overnight rate" },
+  humped: { lab: "Humped", fill: "var(--dv-p1)", pat: "url(#mx-pat-dots)", desc: "the middle of the curve sits at least 0.5 point above both ends" },
+};
+const MX_CPATS = `<defs>
+  <pattern id="mx-pat-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="var(--dv-m2)"/><line x1="0" y1="0" x2="0" y2="5" stroke="var(--surface)" stroke-width="1.6"/></pattern>
+  <pattern id="mx-pat-dots" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="var(--dv-p1)"/><circle cx="2.5" cy="2.5" r="1.1" fill="var(--text)"/></pattern></defs>`;
+const mxShapeSw = (k, w = 14, h = 12) => `<svg width="${w}" height="${h}" aria-hidden="true" style="vertical-align:-2px">${MX_CPATS}<rect width="${w}" height="${h}" rx="2" fill="${MX_SHAPE[k].pat || MX_SHAPE[k].fill}" stroke="var(--border)"/></svg>`;
+const mxCDate = (c) => (c.kind === "monthly" ? `${MX_MON[+c.date.slice(5, 7) - 1]} ${c.date.slice(0, 4)}` : `${+c.date.slice(8, 10)} ${MX_MON[+c.date.slice(5, 7) - 1]} ${c.date.slice(0, 4)}`);
+const mxCWhat = (c) => (c.kind === "monthly" ? "monthly snapshot (month averages; no official rate target before 2008)"
+  : `Banxico ${c.bp > 0 ? "raised" : "cut"} ${Math.abs(c.bp)} bp to ${c.to.toFixed(2)}%`);
+const MX_TEN = { 1: "1d", 28: "28d", 91: "3m", 182: "6m", 364: "1y", 1095: "3y", 1825: "5y", 3650: "10y", 7300: "20y", 10950: "30y" };
+
+function mxCurve() {
+  const C = mxs.d.curves, cs = C.curves, box = document.getElementById("mx-curve");
+  if (!box || !cs?.length) return;
+  if (mxs.ci == null || mxs.ci >= cs.length) mxs.ci = cs.length - 1;
+  const nDec = cs.filter((c) => c.kind === "decision").length, nMon = cs.length - nDec;
+  const rows = C.changes.map((z) => {
+    const c = cs[z.i];
+    return `<tr data-ci="${z.i}"><td><button class="mx-name" data-ci="${z.i}">${esc(mxCDate(c))}</button></td>
+      <td>${mxShapeSw(z.from)} ${MX_SHAPE[z.from].lab} → ${mxShapeSw(z.to)} <strong>${MX_SHAPE[z.to].lab}</strong></td>
+      <td class="${z.spread >= 0 ? "pos" : "neg"}">${z.spread > 0 ? "+" : z.spread < 0 ? "−" : ""}${Math.abs(z.spread).toFixed(2)}</td>
+      <td class="muted">${esc(mxCWhat(c))}</td></tr>`;
+  }).join("");
+  const src = Object.entries(C.tenors).map(([k, t]) => `<span><strong>${esc(MX_TEN[t.days] || t.label)}</strong> <code>${esc(t.series)}</code></span>`).join(" · ");
+  box.innerHTML = `<section class="panel">
+    <div class="panel-head"><h2>Yield curve at each Banxico rate decision</h2><span class="muted">${nDec} rate changes since 2008 · ${nMon} monthly snapshots 2000–2007 · Banxico SIE</span></div>
+    <p class="muted intro">Each curve shows what the Mexican government pays to borrow for different lengths of time, from overnight to 30 years. Normally it slopes up: lending for longer pays more.
+      When it flattens or inverts (short rates above long ones), markets expect rates to fall, usually because Banxico is holding rates high to fight inflation or defend the peso.
+      Move the slider or click the strip to see the curve on each date; the faint dashed line is the curve on the date before.</p>
+    <div class="mx-legend">${Object.keys(MX_SHAPE).map((k) => `<span>${mxShapeSw(k)} <strong>${MX_SHAPE[k].lab}</strong>: ${MX_SHAPE[k].desc}</span>`).join("")}</div>
+    <div id="mx-c-strip"></div>
+    <div class="mx-c-ctl">
+      <button class="mx-s-btn" data-cs="-1" aria-label="Previous date">◀</button>
+      <input type="range" id="mx-c-range" min="0" max="${cs.length - 1}" step="1" value="${mxs.ci}" aria-label="Date">
+      <button class="mx-s-btn" data-cs="1" aria-label="Next date">▶</button>
+      <span id="mx-c-label" class="mx-c-label" aria-live="polite"></span></div>
+    <div id="mx-c-chart"></div>
+    <div id="mx-c-info" class="mx-cards mx-c-info"></div>
+    <h3 class="mx-s-title">When the curve changed shape (${C.changes.length} times)</h3>
+    <div class="table-scroll mx-c-tbl"><table><thead><tr><th>Date</th><th>Shape</th><th>Long rate − overnight (pts)</th><th>What happened</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="muted" style="font-size:12px;margin:8px 0 0"><strong>Sources (Banxico SIE):</strong> ${src}; overnight before 2008: bank funding rate <code>${esc(C.funding)}</code>.
+      <a href="https://www.banxico.org.mx/SieInternet/" target="_blank" rel="noopener">Banxico SIE</a>.
+      <strong>Method:</strong> from 2008 the overnight point is the new target rate; the other points are the first CETES / Bonos M auction on or after the decision (within 10 days), else the latest before it
+      (CETES up to 14–21 days old, bonds up to 45 days; older points are left out). 2000–2007: month averages of the same series, with the funding rate as overnight.
+      The shape compares the overnight rate with the 10-year bond (5- or 3-year before the 10-year existed, mid-2001).</p>
+  </section>`;
+  const rng = box.querySelector("#mx-c-range");
+  rng.addEventListener("input", () => mxCurveShow(+rng.value));
+  box.querySelector(".mx-c-ctl").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-cs]"); if (!b) return;
+    mxCurveShow(Math.max(0, Math.min(cs.length - 1, mxs.ci + +b.dataset.cs)));
+  });
+  box.querySelector(".mx-c-tbl").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-ci]"); if (!b) return;
+    mxCurveShow(+b.dataset.ci);
+    document.getElementById("mx-c-strip").scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+  mxCurveStrip();
+  mxCurveShow(mxs.ci);
+}
+
+function mxCurveStrip() {
+  const cs = mxs.d.curves.curves, box = document.getElementById("mx-c-strip");
+  const W = 860, L = 8, R = 8, top = 16, h = 26, cw = (W - L - R) / cs.length;
+  const firstDec = cs.findIndex((c) => c.kind === "decision");
+  const cells = cs.map((c, i) => `<rect x="${(L + i * cw).toFixed(2)}" y="${top}" width="${Math.max(1, cw - 1).toFixed(2)}" height="${c.kind === "monthly" ? h - 6 : h}"
+    ${c.kind === "monthly" ? 'transform="translate(0,3)"' : ""} fill="${MX_SHAPE[c.shape].pat || MX_SHAPE[c.shape].fill}"/>`).join("");
+  let lastY = null;
+  const ticks = cs.map((c, i) => {
+    const y = c.date.slice(0, 4);
+    if (y === lastY) return ""; lastY = y;
+    if (+y % 2 && i !== firstDec) return "";
+    return `<text x="${(L + i * cw).toFixed(1)}" y="${top + h + 14}" font-size="10" fill="var(--text-2)">${y}</text>`;
+  }).join("");
+  const div = firstDec > 0 ? `<line x1="${L + firstDec * cw - 0.5}" x2="${L + firstDec * cw - 0.5}" y1="2" y2="${top + h + 4}" stroke="var(--text)" stroke-width="1.5"/>
+    <text x="${L + firstDec * cw - 4}" y="11" text-anchor="end" font-size="10" fill="var(--text-2)">◀ monthly snapshots</text>
+    <text x="${L + firstDec * cw + 4}" y="11" font-size="10" fill="var(--text-2)">rate decisions ▶</text>` : "";
+  box.innerHTML = `<svg class="mx-s-svg mx-c-strip" viewBox="0 0 ${W} ${top + h + 20}" role="img" aria-label="Shape of the yield curve on each date">${MX_CPATS}${cells}${div}${ticks}
+    <rect class="mx-c-sel" y="${top - 3}" height="${h + 6}" width="${Math.max(4, cw + 2)}" fill="none" stroke="var(--text)" stroke-width="2" rx="2"/></svg>`;
+  const svg = box.querySelector("svg");
+  const at = (ev) => { const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const p = pt.matrixTransform(svg.getScreenCTM().inverse()); return Math.max(0, Math.min(cs.length - 1, Math.floor((p.x - L) / cw))); };
+  svg.addEventListener("mousemove", (ev) => {
+    const c = cs[at(ev)];
+    mxTip(`<strong>${esc(mxCDate(c))}</strong> ${mxShapeSw(c.shape)} ${MX_SHAPE[c.shape].lab}<br>${esc(mxCWhat(c))}<br>Long rate − overnight: ${c.spread > 0 ? "+" : ""}${c.spread.toFixed(2)} pts`, ev);
+  });
+  svg.addEventListener("mouseleave", mxTipHide);
+  svg.addEventListener("click", (ev) => mxCurveShow(at(ev)));
+  mxs.cstrip = { L, cw };
+}
+
+function mxCurveShow(i) {
+  const C = mxs.d.curves, cs = C.curves, c = cs[i], prev = i > 0 ? cs[i - 1] : null;
+  mxs.ci = i;
+  const rng = document.getElementById("mx-c-range"); if (rng && +rng.value !== i) rng.value = i;
+  const sel = document.querySelector("#mx-c-strip .mx-c-sel");
+  if (sel && mxs.cstrip) sel.setAttribute("x", (mxs.cstrip.L + i * mxs.cstrip.cw - 1).toFixed(2));
+  document.getElementById("mx-c-label").innerHTML = `<strong>${esc(mxCDate(c))}</strong> · ${esc(mxCWhat(c))} · ${mxShapeSw(c.shape)} <strong>${MX_SHAPE[c.shape].lab}</strong>`;
+  const W = 860, H = 340, L = 50, R = 70, T = 16, B = 34;
+  const lx = (d) => Math.log10(d), xa = lx(1), xb = lx(10950);
+  const x = (d) => L + (W - L - R) * (lx(d) - xa) / (xb - xa);
+  const ys = c.pts.map((p) => p.y).concat(prev ? prev.pts.map((p) => p.y) : []);
+  const lo = Math.max(0, Math.min(...ys) - 0.5), hi = Math.max(...ys) + 0.5;
+  const y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  const st = hi - lo > 8 ? 2 : hi - lo > 4 ? 1 : 0.5;
+  const tk = []; for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) tk.push(+v.toFixed(2));
+  const grid = tk.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border)" stroke-dasharray="2 3"/>
+    <text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--text-2)">${v.toFixed(st < 1 ? 1 : 0)}%</text>`).join("")
+    + Object.entries(MX_TEN).map(([d, l]) => `<line x1="${x(+d)}" x2="${x(+d)}" y1="${H - B}" y2="${H - B + 4}" stroke="var(--text-2)"/>
+    <text x="${x(+d)}" y="${H - B + 17}" text-anchor="middle" font-size="11" fill="var(--text-2)">${l}</text>`).join("")
+    + `<text x="${(L + W - R) / 2}" y="${H - 2}" text-anchor="middle" font-size="11" fill="var(--text-2)">maturity (log scale)</text>`;
+  const path = (pts) => pts.map((p, j) => `${j ? "L" : "M"}${x(p.d).toFixed(1)},${y(p.y).toFixed(1)}`).join("");
+  const pv = prev ? `<path d="${path(prev.pts)}" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="5 4"/>
+    ${prev.pts.map((p) => `<circle cx="${x(p.d)}" cy="${y(p.y)}" r="3" fill="var(--surface)" stroke="var(--muted)" stroke-width="1.5"/>`).join("")}` : "";
+  const cur = `<path d="${path(c.pts)}" fill="none" stroke="var(--surface)" stroke-width="6" stroke-linejoin="round"/>
+    <path d="${path(c.pts)}" fill="none" stroke="var(--text)" stroke-width="2.5" stroke-linejoin="round"/>
+    ${c.pts.map((p, j) => (p.k === "on" ? `<rect x="${x(p.d) - 5}" y="${y(p.y) - 5}" width="10" height="10" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>`
+      : `<circle cx="${x(p.d)}" cy="${y(p.y)}" r="4.5" fill="var(--text)" stroke="var(--surface)" stroke-width="2"/>`)).join("")}`;
+  const first = c.pts[0], lastP = c.pts[c.pts.length - 1];
+  const labs = `<text x="${x(first.d) + 9}" y="${y(first.y) + (first.y > (c.pts[1]?.y ?? first.y) ? -8 : 16)}" font-size="11" font-weight="700" fill="var(--text)">${first.y.toFixed(2)}% overnight</text>
+    <text x="${x(lastP.d) + 8}" y="${y(lastP.y) + 4}" font-size="11" font-weight="700" fill="var(--text)">${lastP.y.toFixed(2)}%</text>`;
+  const box = document.getElementById("mx-c-chart");
+  box.innerHTML = `<svg class="mx-s-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Yield curve on ${esc(mxCDate(c))}">${grid}${pv}${cur}${labs}
+    <rect x="${L - 10}" y="${T}" width="${W - L - R + 20}" height="${H - T - B}" fill="transparent"/></svg>
+    <div class="mx-legend"><span><svg width="30" height="12" aria-hidden="true"><line x1="1" x2="29" y1="6" y2="6" stroke="var(--text)" stroke-width="2.5"/><circle cx="15" cy="6" r="4" fill="var(--text)"/></svg> ${esc(mxCDate(c))}</span>
+      ${prev ? `<span><svg width="30" height="12" aria-hidden="true"><line x1="1" x2="29" y1="6" y2="6" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="5 4"/><circle cx="15" cy="6" r="3" fill="var(--surface)" stroke="var(--muted)" stroke-width="1.5"/></svg> date before: ${esc(mxCDate(prev))}</span>` : ""}
+      <span><svg width="12" height="12" aria-hidden="true"><rect x="1" y="1" width="10" height="10" fill="var(--accent)"/></svg> overnight rate (${c.kind === "monthly" ? "bank funding rate" : "Banxico target"})</span></div>`;
+  const svg = box.querySelector("svg");
+  svg.addEventListener("mousemove", (ev) => {
+    const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    const q = c.pts.reduce((b, z) => (Math.abs(x(z.d) - p.x) < Math.abs(x(b.d) - p.x) ? z : b), c.pts[0]);
+    const pq = prev?.pts.find((z) => z.k === q.k);
+    const ten = C.tenors[q.k];
+    mxTip(`<strong>${esc(ten.label)}</strong> · ${q.y.toFixed(2)}%${pq ? ` <span class="muted">(${q.y - pq.y >= 0 ? "+" : "−"}${Math.abs(q.y - pq.y).toFixed(2)} vs date before)</span>` : ""}<br>
+      <span class="muted">Banxico SIE <code>${esc(q.s)}</code> · ${c.kind === "monthly" ? `average of ${esc(q.t)}` : q.k === "on" ? `target from ${esc(q.t)}` : `auction of ${esc(q.t)}`}</span>`, ev);
+  });
+  svg.addEventListener("mouseleave", mxTipHide);
+  const by = Object.fromEntries(c.pts.map((p) => [p.k, p])), pby = prev ? Object.fromEntries(prev.pts.map((p) => [p.k, p])) : {};
+  const sg = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2);
+  const lk = c.long, lname = C.tenors[lk].label;
+  const chg = (k) => (by[k] && pby[k] ? sg(by[k].y - pby[k].y) : "–");
+  document.getElementById("mx-c-info").innerHTML = `
+    <div><span class="muted">Shape</span><strong>${mxShapeSw(c.shape)} ${MX_SHAPE[c.shape].lab}</strong><span class="muted">${MX_SHAPE[c.shape].desc}</span></div>
+    <div><span class="muted">${esc(lname)} − overnight</span><strong class="${c.spread >= 0 ? "pos" : "neg"}">${sg(c.spread)} pts</strong><span class="muted">${prev ? `date before: ${sg(prev.spread)}` : ""}</span></div>
+    <div><span class="muted">1 year − overnight</span><strong class="${(c.short_spread ?? 0) >= 0 ? "pos" : "neg"}">${c.short_spread == null ? "–" : sg(c.short_spread) + " pts"}</strong><span class="muted">short end of the curve</span></div>
+    <div><span class="muted">Change since the date before</span><strong>overnight ${chg("on")} · 1y ${chg("c364")} · 10y ${chg("m10")}</strong><span class="muted">points</span></div>`;
 }

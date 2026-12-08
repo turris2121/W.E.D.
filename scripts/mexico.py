@@ -62,6 +62,21 @@ VARS = {
     "stocks": ("Stock market (S&P/BMV IPC)", "Markets", "ts", "stocks", "avg", "pct", False, "index"),
 }
 FIRST_YEAR = 2000          # yearly changes from 2001
+
+# yield curve at each Banxico rate decision: maturity -> (label, days, Banxico SIE series, max age of the auction in days)
+CURVE = {
+    "on": ("Overnight", 1, "SF61745", 0),   # target rate from 2008; before, the bank funding rate SF43773
+    "c28": ("28 days", 28, "SF43936", 14),  # CETES, weekly auction yield
+    "c91": ("91 days", 91, "SF43939", 14),
+    "c182": ("182 days", 182, "SF43942", 14),
+    "c364": ("364 days", 364, "SF43945", 21),
+    "m3": ("3 years", 3 * 365, "SF43883", 45),  # Bonos M (fixed-rate bonds), auction yield, every few weeks
+    "m5": ("5 years", 5 * 365, "SF43886", 45),
+    "m10": ("10 years", 10 * 365, "SF44071", 45),
+    "m20": ("20 years", 20 * 365, "SF45384", 45),
+    "m30": ("30 years", 30 * 365, "SF60696", 45),
+}
+FUNDING = "SF43773"  # bank funding rate, volume-weighted median: the overnight point before the 2008 target
 IN_PESOS = ["debt", "base", "m2", "foreign_bonds"]  # mirror the peso partly by construction
 
 
@@ -91,7 +106,8 @@ def fetch_mexico(session) -> dict:
         raise RuntimeError("BANXICO_KEY / INEGI_KEY not set")
     out, errors = {}, {}
     ids = [v[3] for v in VARS.values() if v[2] == "banxico"]
-    end = dt.date.today().isoformat()
+    ids += [c[2] for c in CURVE.values() if c[2] not in ids] + [FUNDING]
+    end =dt.date.today().isoformat()
     for i in range(0, len(ids), 10):
         chunk = ",".join(ids[i:i + 10])
         try:
@@ -285,6 +301,88 @@ def seasonality(series: dict) -> dict:
     return out
 
 
+def _curve_shape(pts: list) -> dict | None:
+    """normal / flat / inverted / humped, from the overnight point to the longest of 10y, 5y, 3y available"""
+    by = {p["k"]: p for p in pts}
+    on = by.get("on")
+    long = next((by[k] for k in ("m10", "m5", "m3") if k in by), None)
+    if not on or not long:
+        return None
+    spread = long["y"] - on["y"]
+    mids = [p for p in pts if on["d"] < p["d"] < long["d"]]
+    top = max(mids, key=lambda p: p["y"]) if mids else None
+    if spread <= -0.5:
+        shape = "inverted"
+    elif top and top["y"] >= max(on["y"], long["y"]) + 0.5:
+        shape = "humped"
+    elif spread >= 0.5:
+        shape = "normal"
+    else:
+        shape = "flat"
+    c364 = by.get("c364")
+    return {"shape": shape, "spread": round(spread, 3), "long": long["k"],
+            "short_spread": round(c364["y"] - on["y"], 3) if c364 else None}
+
+
+def yield_curves(s: dict) -> dict | None:
+    """the government yield curve at each Banxico target-rate change (2008 on) and one per month before (2000-2007)"""
+    target = dict(sorted((s.get(CURVE["on"][2]) or {}).items()))
+    if not target:
+        return None
+    obs = {k: sorted((s.get(c[2]) or {}).items()) for k, c in CURVE.items() if k != "on"}
+    day = dt.date.fromisoformat
+
+    def point(k: str, d: dt.date):
+        """the first auction on or after the decision (within 10 days), else the latest before it if recent enough"""
+        rows, maxage = obs[k], CURVE[k][3]
+        after = next(((t, v) for t, v in rows if d <= day(t) <= d + dt.timedelta(days=10)), None)
+        if after:
+            return after
+        before = [(t, v) for t, v in rows if day(t) <= d]
+        if before and (d - day(before[-1][0])).days <= maxage:
+            return before[-1]
+        return None
+
+    def build(pts: list) -> list:
+        return sorted(pts, key=lambda p: p["d"])
+
+    out = []
+    # monthly snapshots before the official target (Jan 2000 - Dec 2007): month averages
+    fund_m = _monthly({k: v for k, v in (s.get(FUNDING) or {}).items() if k < "2008"}, "avg")
+    mavg = {k: _monthly(dict(rows), "avg") for k, rows in obs.items()}
+    for m in sorted(fund_m):
+        if m < "2000-01":
+            continue
+        pts = [{"k": "on", "d": 1, "y": round(fund_m[m], 3), "s": FUNDING, "t": m}]
+        for k in obs:
+            if m in mavg[k]:
+                pts.append({"k": k, "d": CURVE[k][1], "y": round(mavg[k][m], 3), "s": CURVE[k][2], "t": m})
+        pts = build(pts)
+        sh = _curve_shape(pts)
+        if sh:
+            out.append({"date": m, "kind": "monthly", "pts": pts, **sh})
+    # every change in the target rate
+    days = list(target.items())
+    for i in range(1, len(days)):
+        (t0, v0), (t1, v1) = days[i - 1], days[i]
+        if v1 == v0:
+            continue
+        d = day(t1)
+        pts = [{"k": "on", "d": 1, "y": v1, "s": CURVE["on"][2], "t": t1}]
+        for k in obs:
+            p = point(k, d)
+            if p:
+                pts.append({"k": k, "d": CURVE[k][1], "y": p[1], "s": CURVE[k][2], "t": p[0]})
+        pts = build(pts)
+        sh = _curve_shape(pts)
+        if sh:
+            out.append({"date": t1, "kind": "decision", "from": v0, "to": v1, "bp": round(100 * (v1 - v0)), "pts": pts, **sh})
+    changes = [{"i": i, "date": c["date"], "from": out[i - 1]["shape"], "to": c["shape"], "spread": c["spread"]}
+               for i, c in enumerate(out) if i and c["shape"] != out[i - 1]["shape"]]
+    return {"curves": out, "changes": changes,
+            "tenors": {k: {"label": c[0], "days": c[1], "series": c[2]} for k, c in CURVE.items()}, "funding": FUNDING}
+
+
 def rate_gap(levels: dict) -> dict | None:
     """Banxico target rate minus the US fed funds rate (monthly averages) next to the peso, for the rate-gap chart.
     The fed funds rate is read from the Indicators bundle's raw file (FRED FEDFUNDS), already fetched by fetch_all."""
@@ -372,6 +470,7 @@ def build_mexico(raw: dict | None, out: Path) -> dict:
         "monthly": mf,
         "seasonal": seasonal,
         "rategap": rate_gap(levels),
+        "curves": yield_curves(s),
         "errors": raw.get("errors") or {},
     }
     (out / "mexico.json").write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")))
