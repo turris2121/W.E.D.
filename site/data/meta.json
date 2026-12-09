@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08T22:29:07+00:00",
+  "generated_at": "2026-12-09T01:14:31+00:00",
   "count": 197,
   "sources": {
     "countries": {
@@ -9,22 +9,22 @@
     },
     "worldbank": {
       "url": "https://data.worldbank.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-08T22:29:07+00:00"
     },
     "fx": {
       "url": "https://www.exchangerate-api.com (open.er-api.com)",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-08T22:29:07+00:00"
     },
     "politics": {
       "url": "https://www.wikidata.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-08T22:29:07+00:00"
     },
     "elections": {
       "url": "https://www.wikidata.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-08T22:29:07+00:00"
     },
     "ipu": {
@@ -34,17 +34,17 @@
     },
     "bis": {
       "url": "https://data.bis.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-08T22:29:07+00:00"
     },
     "macro": {
       "url": "https://data-explorer.oecd.org + https://db.nomics.world (IMF WEO, EIA STEO) + https://data.worldbank.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-08T22:29:07+00:00"
     },
     "trade": {
       "url": "https://comtradeplus.un.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-08T22:29:07+00:00"
     },
     "tariffs": {
@@ -54,7 +54,7 @@
     },
     "us_customs": {
       "url": "https://fiscaldata.treasury.gov + https://comtradeplus.un.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-08T22:29:07+00:00"
     },
     "services": {
@@ -64,7 +64,7 @@
     },
     "census": {
       "url": "https://www.census.gov/foreign-trade",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-08T22:29:07+00:00"
     },
     "labour": {
@@ -79,7 +79,7 @@
     },
     "energy": {
       "url": "https://ember-energy.org + https://ourworldindata.org/energy + https://globalenergymonitor.org + https://www.worldbank.org/en/research/commodity-markets",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-08T22:29:07+00:00"
     },
     "health": {
@@ -94,7 +94,7 @@
     },
     "debt": {
       "url": "https://www.imf.org/external/datamapper + https://data-explorer.oecd.org + https://data.worldbank.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-08T22:29:07+00:00"
     },
     "society": {
@@ -154,7 +154,7 @@
     },
     "purchasing": {
       "url": "https://pip.worldbank.org + https://data-explorer.oecd.org (Taxing Wages, Income Distribution Database)",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-08T22:29:07+00:00"
     },
     "indicators": {
