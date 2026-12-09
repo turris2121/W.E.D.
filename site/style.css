@@ -1086,7 +1086,11 @@ table.mx-crisis td { vertical-align: top; font-variant-numeric: tabular-nums; wh
 table.mx-crisis td.mx-cause { white-space: normal; min-width: 280px; max-width: 460px; font-size: 13px; color: var(--text-2); }
 .mx-g-stats { margin-top: 8px; }
 .mx-g-stats strong { font-size: 18px; font-variant-numeric: tabular-nums; }
-/* Mexico: yield curve at each Banxico decision */
+/* Mexico: yield curve at each Banxico decision, inside a collapsed "Extra details" box */
+.mx-extra { padding-top: 6px; padding-bottom: 6px; }
+.mx-extra > details > summary { padding: 6px 0; }
+.mx-extra > details > summary .muted { font-weight: 400; font-size: 13px; }
+.mx-extra > details[open] > summary { border-bottom: 1px solid var(--border); margin-bottom: 12px; }
 .mx-c-strip { cursor: pointer; margin-top: 4px; }
 .mx-c-ctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0 4px; }
 .mx-c-ctl input[type="range"] { flex: 1 1 320px; accent-color: var(--text); }

@@ -661,7 +661,10 @@ function mxCurve() {
       <td class="muted">${esc(mxCWhat(c))}</td></tr>`;
   }).join("");
   const src = Object.entries(C.tenors).map(([k, t]) => `<span><strong>${esc(MX_TEN[t.days] || t.label)}</strong> <code>${esc(t.series)}</code></span>`).join(" · ");
-  box.innerHTML = `<section class="panel">
+  const now = cs[cs.length - 1];
+  box.innerHTML = `<section class="panel mx-extra"><details class="more"${mxs.copen ? " open" : ""}>
+    <summary>Extra details: yield curve at each Banxico rate decision
+      <span class="muted">· now ${mxShapeSw(now.shape)} ${MX_SHAPE[now.shape].lab}, ${esc(C.tenors[now.long].label)} − overnight ${now.spread > 0 ? "+" : ""}${now.spread.toFixed(2)} pts · ${C.changes.length} shape changes since 2000</span></summary>
     <div class="panel-head"><h2>Yield curve at each Banxico rate decision</h2><span class="muted">${nDec} rate changes since 2008 · ${nMon} monthly snapshots 2000–2007 · Banxico SIE</span></div>
     <p class="muted intro">Each curve shows what the Mexican government pays to borrow for different lengths of time, from overnight to 30 years. Normally it slopes up: lending for longer pays more.
       When it flattens or inverts (short rates above long ones), markets expect rates to fall, usually because Banxico is holding rates high to fight inflation or defend the peso.
@@ -682,7 +685,8 @@ function mxCurve() {
       <strong>Method:</strong> from 2008 the overnight point is the new target rate; the other points are the first CETES / Bonos M auction on or after the decision (within 10 days), else the latest before it
       (CETES up to 14–21 days old, bonds up to 45 days; older points are left out). 2000–2007: month averages of the same series, with the funding rate as overnight.
       The shape compares the overnight rate with the 10-year bond (5- or 3-year before the 10-year existed, mid-2001).</p>
-  </section>`;
+  </details></section>`;
+  box.querySelector("details").addEventListener("toggle", (ev) => { mxs.copen = ev.target.open; });
   const rng = box.querySelector("#mx-c-range");
   rng.addEventListener("input", () => mxCurveShow(+rng.value));
   box.querySelector(".mx-c-ctl").addEventListener("click", (ev) => {
