@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-13T18:49:20+00:00",
+  "generated_at": "2026-12-13T19:38:19+00:00",
   "count": 197,
   "sources": {
     "countries": {
@@ -169,8 +169,13 @@
     },
     "pesooptions": {
       "url": "https://pddata.dtcc.com/ppd/cftcdashboard",
-      "status": "ok",
-      "fetched_at": "2026-12-13T18:49:20+00:00"
+      "status": "cached",
+      "fetched_at": "2026-12-13T19:37:03+00:00"
+    },
+    "pesobanks": {
+      "url": "https://www.banxico.org.mx/SieAPIRest",
+      "status": "cached",
+      "fetched_at": "2026-12-13T19:37:03+00:00"
     },
     "inflation": {
       "url": "https://data.bis.org + https://data-explorer.oecd.org + https://data.worldbank.org + https://www.imf.org/external/datamapper",
