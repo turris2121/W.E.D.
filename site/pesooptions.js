@@ -4,7 +4,7 @@
    On localhost only, the 3D graph and trade list appear when local/pesooptions-trades.json exists
    (python3 scripts/pesooptions.py --local). That file is never published. */
 
-const po = { d: null, trades: null, cur: [], view: { a: -0.65, b: 0.42, z: 1 }, pts: [], hov: null, R: null, sort: { k: "t", d: -1 }, shown: 100 };
+const po = { d: null, trades: null, cur: [], view: { a: -0.65, b: 0.42, z: 1 }, pts: [], hov: null, R: null, sort: { k: "t", d: -1 }, shown: 100, soon: { days: 30, side: "" } };
 const PO_DAY = 864e5;
 const PO_NAME = { buy: "Right to buy pesos", sell: "Right to sell pesos", unclear: "Direction unclear" };
 const PO_COL = { buy: "var(--k-pres)", sell: "var(--k-leg)", unclear: "var(--k-ref)" };
@@ -28,8 +28,14 @@ async function initPesoOptions() {
   document.body.append(tip);
   for (const ev of ["pointerover", "focusin"]) pane.addEventListener(ev, (e) => { const h = e.target.closest("[data-po-tip]"); if (h) poTip(h.dataset.poTip.split("|"), h.getBoundingClientRect()); });
   for (const ev of ["pointerout", "focusout"]) pane.addEventListener(ev, (e) => { if (e.target.closest("[data-po-tip]")) tip.hidden = true; });
+  for (const [id, k] of [["po-soon-days", "days"], ["po-soon-side", "side"]]) poEl(id).addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    po.soon[k] = k === "days" ? +b.dataset.v : b.dataset.v;
+    poEl(id).querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    renderPoSoon();
+  });
   if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) await poLoadLocal();
-  const show = () => { renderPoTop(); renderPoRange(); renderPoExps(); renderPoBanks(); renderPoWeeks(); if (po.trades) poDraw(); };
+  const show = () => { renderPoTop(); renderPoRange(); renderPoExps(); renderPoBanks(); renderPoSoon(); renderPoWeeks(); if (po.trades) poDraw(); };
   if (tabState.active === "pesooptions") show();
   document.addEventListener("tabshow", (ev) => { tip.hidden = true; if (ev.detail.name === "pesooptions") show(); });
   let rz;
@@ -83,6 +89,29 @@ function renderPoRange() {
   });
   const n = X(po.d.ref);
   box.innerHTML = `<svg class="po-svg" viewBox="0 0 ${W} ${H + 24}" role="group" aria-label="Expected USD/MXN range">${s}<line x1="${n}" x2="${n}" y1="14" y2="${H}" stroke="var(--text)" stroke-width="2" pointer-events="none"/><text class="v" x="${n}" y="10" text-anchor="middle">Now ${po.d.ref.toFixed(2)}</text></svg>`;
+}
+
+/* Open trades from all earlier days that expire soon, by expiration and strike. */
+function renderPoSoon() {
+  const S = po.d.soon, { days, side } = po.soon, ref = po.d.ref;
+  poEl("po-soon").hidden = !S;
+  if (!S) return;
+  const today = new Date(), now = Math.max(poMs(S.after), Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+  const left = (x) => Math.round((poMs(x.e) - now) / PO_DAY), val = (x) => (side ? x[side] : poTot(x));
+  const rows = S.rows.filter((x) => left(x) >= 0 && poMs(x.e) - poMs(S.after) <= days * PO_DAY && val(x) > 0);
+  const t = S.totals[days], max = Math.max(1, ...rows.map(val)), tr = (n) => `${n.toLocaleString("en")} trade${n === 1 ? "" : "s"}`;
+  poEl("po-soon-note").innerHTML = `<strong>${poUsd(t.early)}</strong> in ${tr(t.early_n)} made on earlier days expire within ${days} days, compared with <strong>${poUsd(t.latest)}</strong> in ${tr(t.latest_n)} made on the latest day (${esc(poMd(poMs(po.d.day)))}).`;
+  const gap = (k) => { if (ref == null) return na; const d = k - ref; return Math.abs(d) < 0.125 ? "At the current rate" : `${Math.abs(d).toFixed(2)} ${d > 0 ? "above" : "below"}`; };
+  const bar = (x) => { // length = dollars, split by type
+    const parts = (side ? [side] : PO_SIDES).filter((k) => x[k] > 0);
+    return `<span class="po-bar">${parts.map((k) => `<i style="width:${Math.max(1, (x[k] / max) * 130).toFixed(1)}px;background:${PO_COL[k]}"></i>`).join("")}</span>`;
+  };
+  poEl("po-soon-table").innerHTML = rows.length ? `<table><thead><tr><th>Expires</th><th class="num">Strike near</th><th>From the rate${ref == null ? "" : " (" + ref.toFixed(2) + ")"}</th><th aria-label="Size"></th><th class="num">Right to buy</th><th class="num">Right to sell</th><th class="num">Unclear</th><th class="num">Trades</th><th>Made</th></tr></thead><tbody>${rows.map((x, i) => {
+    const first = !i || rows[i - 1].e !== x.e, d = left(x);
+    return `<tr class="${first ? "po-first" : ""}"><td>${first ? `<strong>${esc(poMd(poMs(x.e)))}</strong> <span class="muted">${d === 0 ? "today" : d === 1 ? "1 day left" : d + " days left"}</span>` : `<span class="po-same">${esc(poMd(poMs(x.e)))}</span>`}</td>
+      <td class="num"><strong>${x.k.toFixed(2)}</strong></td><td>${gap(x.k)}</td><td>${bar(x)}</td>${PO_SIDES.map((k) => `<td class="num">${x[k] ? poUsd(x[k]) : na}</td>`).join("")}<td class="num">${x.n}</td>
+      <td>${x.a === x.b ? esc(poDate(poMs(x.a))) : `${esc(poDate(poMs(x.a)))} to ${esc(poDate(poMs(x.b)))}`}</td></tr>`;
+  }).join("")}</tbody></table><p class="muted" style="margin-top:8px">The ${S.rows.length} largest groups over 30 days, in date order.</p>` : '<div class="empty">No groups of 3 or more trades match.</div>';
 }
 
 /* Option range at each year-end next to the surveys and named forecasts made for the same date. */
@@ -152,7 +181,7 @@ function renderPoWeeks() {
   const r = po.d.weeks, box = poEl("po-weeks");
   if (!r.length) return;
   const share = (x) => (x.buy + x.sell ? Math.round((100 * x.buy) / (x.buy + x.sell)) : 0);
-  const W = Math.max(44 + r.length * 46, box.clientWidth), H = 200, m = Math.max(...r.flatMap((x) => [x.buy, x.sell]));
+  const W = Math.max(44 + r.length * 42, box.clientWidth), H = 200, m = Math.max(...r.flatMap((x) => [x.buy, x.sell]));
   const st = [0.5, 1, 2, 5, 10, 20].map((v) => v * 1e9).find((v) => m / v <= 5) || 5e10, top = Math.ceil(m / st) * st || st, Y = (v) => 14 + (1 - v / top) * H;
   const bw = (W - 44) / r.length, w = Math.min(24, bw * 0.34), b = Y(0);
   let s = "";
@@ -189,10 +218,10 @@ async function poLoadLocal() {
   const sel = (id, label, opts) => `<label>${label}<select id="${id}">${opts.map(([v, l, on]) => `<option value="${v}"${on ? " selected" : ""}>${l}</option>`).join("")}</select></label>`;
   poEl("po-local").innerHTML = `<section class="panel">
     <div class="panel-head"><h2>Every trade, by trade date, expiration and strike</h2><span class="muted">Only on this computer · not published</span></div>
-    <p class="muted intro">Each dot is one trade and its area is the dollar size. Drag to rotate, scroll to zoom, hover for details. The filters apply to this graph and the list below it.</p>
+    <p class="muted intro">Opens on every open trade that expires in the next 30 days, whenever it was made. Each dot is one trade and its area is the dollar size. Drag to rotate, scroll to zoom, hover for details. The filters apply to this graph and the list below it.</p>
     <div class="po-filters" id="po-filters">
-      ${sel("po-fT", "Traded", [[1, "Latest day"], [7, "Last 7 days"], [30, "Last 30 days", 1], [9999, "All loaded days"]])}
-      ${sel("po-fE", "Expires", [[9999, "Any future date"], [30, "Within 30 days"], [90, "Within 90 days"], [365, "Within 1 year"], [-1, "Include expired"]])}
+      ${sel("po-fT", "Traded", [[9999, "Any day", 1], [1, "Latest day"], [7, "Last 7 days"], [30, "Last 30 days"], [90, "Last 90 days"]])}
+      ${sel("po-fE", "Expires", [[7, "Within 7 days"], [30, "Within 30 days", 1], [9999, "Any future date"], [90, "Within 90 days"], [365, "Within 1 year"], [-1, "Include expired"]])}
       ${sel("po-fS", "Type", [["", "All"], ...PO_SIDES.map((k) => [k, PO_NAME[k]])])}
       <label>Strike from<input type="number" id="po-fLo" step="0.1" placeholder="lowest"></label><label>Strike to<input type="number" id="po-fHi" step="0.1" placeholder="highest"></label>
       ${sel("po-fU", "Minimum size", [[0, "Any size"], [1e6, "$1M"], [1e7, "$10M"], [5e7, "$50M"]])}
@@ -214,8 +243,8 @@ const poPress = (n) => poEl("po-views").querySelectorAll("button").forEach((b) =
 
 function poFilter() {
   const v = (i) => poEl("po-f" + i).value, T = +v("T"), E = +v("E"), S = v("S"), lo = parseFloat(v("Lo")), hi = parseFloat(v("Hi")), U = +v("U"), M = poEl("po-fM").checked, X = poEl("po-fX").checked;
-  const day = poMs(po.d.day);
-  po.cur = po.trades.filter((t) => t.T >= day - (T - 1) * PO_DAY && (E < 0 || (t.E >= po.last && t.E <= po.last + E * PO_DAY)) && (!S || t.s === S) && !(t.k < lo) && !(t.k > hi) && (t.u || 0) >= U && !(M && t.m) && (X || t.st === "open"));
+  const day = poMs(po.d.day), n = new Date(), from = Math.max(po.last, Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()));
+  po.cur = po.trades.filter((t) => t.T >= day - (T - 1) * PO_DAY && (E < 0 || (t.E >= from && t.E <= from + E * PO_DAY)) && (!S || t.s === S) && !(t.k < lo) && !(t.k > hi) && (t.u || 0) >= U && !(M && t.m) && (X || t.st === "open"));
   po.hov = null; po.shown = 100;
   poScale(); poTable();
   if (tabState.active === "pesooptions") poDraw();
@@ -276,7 +305,8 @@ function poDraw() {
   const out = (p, s, bold, off) => { let dx = p[0] - ctr[0], dy = p[1] - ctr[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; put(s, p[0] + dx * off, p[1] + dy * off, bold, Math.abs(dx) < 0.35 ? "center" : dx > 0 ? "left" : "right"); };
   const ld = (t) => poDate(t, { month: "short", day: "numeric", year: "2-digit" });
   if (!flatY) {
-    for (const v of xt) { const p = pr(R.X(v), -by, -Z); flatX || top ? put(poMd(v), p[0], p[1] + 16, 0, "center") : out(p, poMd(v), 0, 14); }
+    const td = days > 300 ? ld : poMd; // show the year when trades span more than one
+    for (const v of xt) { const p = pr(R.X(v), -by, -Z); flatX || top ? put(td(v), p[0], p[1] + 16, 0, "center") : out(p, td(v), 0, 14); }
     const p = pr(0, -by, -Z); flatX || top ? put("Trade date", p[0], p[1] + 38, 1, "center") : out(p, "Trade date", 1, 52);
   }
   if (!flatX) {

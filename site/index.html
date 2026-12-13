@@ -982,7 +982,17 @@
       <div id="po-banks-note"></div>
       <div class="table-scroll" id="po-banks-table"></div>
     </section>
-    <section class="panel"><div class="panel-head"><h2>Unusual strikes on the latest day</h2></div><div id="po-alerts"></div></section>
+    <section class="panel" id="po-soon" hidden>
+      <div class="panel-head"><h2>Strikes coming up in the next 30 days</h2><span class="muted">Open trades from every earlier day, not only the latest</span></div>
+      <p class="muted intro">Options that were traded earlier and are about to reach their strike date (expiration), grouped by date and strike in steps of 0.25 pesos. Matched pairs are left out, and only groups of 3 or more trades are listed.</p>
+      <div class="po-ctl">
+        <div class="seg" id="po-soon-days" aria-label="Time until expiration"><button type="button" data-v="7">7 days</button><button type="button" data-v="14">14 days</button><button type="button" data-v="30" class="on">30 days</button></div>
+        <div class="seg" id="po-soon-side" aria-label="Type of option"><button type="button" data-v="" class="on">All</button><button type="button" data-v="buy">Right to buy pesos</button><button type="button" data-v="sell">Right to sell pesos</button></div>
+      </div>
+      <p id="po-soon-note"></p>
+      <div class="table-scroll" id="po-soon-table"></div>
+    </section>
+    <section class="panel"><div class="panel-head"><h2>New on the latest day: unusual strikes</h2></div><div id="po-alerts"></div></section>
     <section class="panel">
       <div class="panel-head"><h2>Weekly buy and sell trend</h2><span class="muted">One-way trades, US$ · percentage = share that were rights to buy pesos</span></div>
       <div class="legend"><span><i class="dot" style="background:var(--k-pres)"></i>Right to buy pesos</span><span><i class="dot" style="background:var(--k-leg)"></i>Right to sell pesos</span></div>

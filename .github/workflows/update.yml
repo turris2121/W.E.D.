@@ -35,7 +35,7 @@ jobs:
       - run: pip install -r requirements.txt
 
       # Peso options: keeps the DTCC trade history between runs, out of the repo and the site.
-      # If it is lost, scripts/pesooptions.py downloads the last 90 days again.
+      # If it is lost, scripts/pesooptions.py downloads the last year again (about 15 minutes).
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: data/cache

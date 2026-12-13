@@ -39,7 +39,7 @@ LOCAL = ROOT / "site" / "local" / "pesooptions-trades.json"
 LIST_URL = "https://pddata.dtcc.com/ppd/api/cumulative/CFTC/FX"
 FILE_PREFIX = "https://kgc0418-tdw-data-0.s3.amazonaws.com/cftc/eod/"  # the address DTCC's own list gives
 NAME = re.compile(r"CFTC_CUMULATIVE_FOREX_(\d{4})_(\d\d)_(\d\d)\.zip")
-HISTORY_DAYS = 90             # loaded when there is no history yet
+HISTORY_DAYS = 366            # DTCC lists one year of files; older trades that are still open matter too
 KEEP_DAYS = 400               # older files are dropped
 MAX_ZIP, MAX_CSV = 100_000_000, 600_000_000
 FIELDS = ["Dissemination Identifier", "Original Dissemination Identifier", "Action type", "Event type",
@@ -52,6 +52,8 @@ CLUSTER_USD = 50_000_000      # an unusual strike needs at least this much in on
 CLUSTER_TRADES = 3            # ... from at least this many trades ...
 CLUSTER_RATIO = 3             # ... and this many times the usual day at that strike
 BUCKET = 0.25                 # strikes are grouped in steps of this many pesos
+SOON_DAYS = 30                # "coming up": options expiring within this many days
+SOON_MIN, SOON_ROWS = 3, 40   # a group needs 3 trades to be published; the largest groups are kept
 
 
 # --------------------------------------------------------------------------- download
@@ -115,8 +117,6 @@ def update(session, db):
     have = {n for (n,) in db.execute("SELECT name FROM files")}
     today = dt.date.today()
     start = today - dt.timedelta(days=HISTORY_DAYS)
-    if have:  # catch up from the oldest file we hold, so gaps are filled too
-        start = min(dt.date(*map(int, NAME.fullmatch(n).groups())) for n in have)
     todo = []
     for item in json.loads(_get(session, LIST_URL, 5_000_000)):
         m = NAME.fullmatch(str(item.get("fileName")))
@@ -190,7 +190,7 @@ def resolve(recs):
             yield key, cur, status
 
 
-def clean(recs, first):
+def clean(recs, first, last):
     skipped = collections.Counter()
     merged = {}
     for key, r, status in resolve(recs):
@@ -208,7 +208,7 @@ def clean(recs, first):
         if not 5 <= strike <= 60 or len(expires) != 10 or not traded:
             skipped["unusable strike or date"] += 1
             continue
-        if traded[:10] < first:
+        if traded[:10] < first and not (status == "open" and expires > last):
             skipped["traded before the first file"] += 1
             continue
         usd, capped = num(legs["USD"]), "+" in legs["USD"]
@@ -257,7 +257,8 @@ def clean(recs, first):
 
 
 def forward_rates(recs):
-    """Daily USD/MXN level from forwards settling within two weeks, and the yearly forward premium."""
+    """Daily USD/MXN level from forwards settling within two weeks, and the yearly forward premium
+    (from the last 90 days only, because the interest-rate gap changes)."""
     short, longer = collections.defaultdict(list), []
     for _, _, _, r in recs:
         if r.get("Action type") != "NEWT" or "Fwd" not in r.get("UPI FISN", "") or r.get("Strike Price"):
@@ -274,6 +275,9 @@ def forward_rates(recs):
         elif 60 <= n <= 400:
             longer.append((d, n, x))
     daily = {d: statistics.median(v) for d, v in short.items() if len(v) >= 10}
+    newest = max(daily) if daily else "0001-04-01"
+    since = (dt.date.fromisoformat(newest) - dt.timedelta(days=90)).isoformat()
+    longer = [x for x in longer if x[0] >= since]
     gaps = [math.log(x / daily[d]) * 365 / n for d, n, x in longer if d in daily and abs(x / daily[d] - 1) < .1]
     carry = statistics.median(gaps) if len(gaps) >= 30 else 0.035
     return daily, carry, len(gaps)
@@ -364,11 +368,11 @@ def year_end_ranges(trades, daily, carry):
     return out
 
 
-def weekly(trades):
+def weekly(trades, first):
     """One-way (unmatched) dollar volume per trade week."""
     weeks = collections.defaultdict(lambda: dict(buy=0, sell=0, unclear=0, n=0))
     for t in trades:
-        if t["m"]:
+        if t["m"] or t["t"][:10] < first:  # before the first file only a few corrected trades are known
             continue
         d = dt.date.fromisoformat(t["t"][:10])
         w = weeks[(d - dt.timedelta(d.weekday())).isoformat()]
@@ -388,6 +392,30 @@ def expirations(trades, after):
             x["pair"] += (t["u"] or 0) * t["m"]
     top = sorted(dates.items(), key=lambda kv: -(kv[1]["buy"] + kv[1]["sell"] + kv[1]["unclear"]))[:10]
     return [dict(e=k, **v) for k, v in sorted(top)]
+
+
+def upcoming(trades, after, day):
+    """Open trades from every trade date that expire soon, grouped by expiration and strike."""
+    end = (dt.date.fromisoformat(after) + dt.timedelta(days=SOON_DAYS)).isoformat()
+    groups, totals = {}, {str(n): dict(early=0, early_n=0, latest=0, latest_n=0) for n in (7, 14, SOON_DAYS)}
+    for t in trades:
+        if t["st"] != "open" or t["m"] or not after < t["e"] <= end:
+            continue
+        usd, made = t["u"] or 0, t["t"][:10]
+        when = "early" if made < day else "latest"
+        left = (dt.date.fromisoformat(t["e"]) - dt.date.fromisoformat(after)).days
+        for n, x in totals.items():
+            if left <= int(n):
+                x[when] += usd
+                x[when + "_n"] += 1
+        key = (t["e"], round(t["k"] / BUCKET) * BUCKET)
+        g = groups.setdefault(key, dict(e=key[0], k=key[1], buy=0, sell=0, unclear=0, n=0, a=made, b=made, early=0))
+        g[t["s"]] += usd
+        g["n"] += 1
+        g["a"], g["b"] = min(g["a"], made), max(g["b"], made)
+        g["early"] += usd if when == "early" else 0
+    rows = sorted((g for g in groups.values() if g["n"] >= SOON_MIN), key=lambda g: -(g["buy"] + g["sell"] + g["unclear"]))
+    return dict(after=after, totals=totals, rows=sorted(rows[:SOON_ROWS], key=lambda g: (g["e"], g["k"])))
 
 
 def alerts(trades):
@@ -416,17 +444,18 @@ def alerts(trades):
 
 def summarise(db):
     recs, first, last = load(db)
-    trades, _ = clean(recs, first)
+    trades, _ = clean(recs, first, last)
     if len(trades) < 100:
         raise RuntimeError(f"only {len(trades)} peso option trades found")
     day, big, clusters = alerts(trades)
     daily, carry, _ = forward_rates(recs)
     ref_day = max(daily) if daily else None
+    after = max(last, dt.date.today().isoformat())
     out = dict(first=first, last=last, day=day, n=len(trades), nbig=len(big), clusters=clusters,
                ref=round(daily[ref_day], 2) if daily else None, refDay=ref_day, carry=round(100 * carry, 2),
                ranges=expected_ranges(trades, daily, carry),
-               targets=year_end_ranges(trades, daily, carry), weeks=weekly(trades),
-               exps=expirations(trades, max(last, dt.date.today().isoformat())))
+               targets=year_end_ranges(trades, daily, carry), weeks=weekly(trades, first),
+               exps=expirations(trades, after), soon=upcoming(trades, after, day))
     return out, trades
 
 
@@ -453,7 +482,9 @@ def main():
     if "--local" in sys.argv:
         LOCAL.parent.mkdir(parents=True, exist_ok=True)
         keep = ("t", "e", "k", "u", "c", "s", "y", "st", "p", "pc", "g", "n", "m")
-        LOCAL.write_text(json.dumps({"last": out["last"], "trades": [{k: t[k] for k in keep} for t in trades]},
+        since = (dt.date.fromisoformat(out["last"]) - dt.timedelta(days=90)).isoformat()
+        use = [t for t in trades if t["e"] >= out["last"] or t["t"][:10] >= since]  # keeps the file small
+        LOCAL.write_text(json.dumps({"last": out["last"], "trades": [{k: t[k] for k in keep} for t in use]},
                                     separators=(",", ":")))
         print("Wrote", LOCAL.relative_to(ROOT))
 

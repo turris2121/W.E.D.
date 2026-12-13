@@ -25,7 +25,7 @@ Every day at 06:00 UTC a GitHub Action runs `scripts/fetch_all.py`, commits the 
 | [Global Energy Monitor](https://globalenergymonitor.org/projects/global-integrated-power-tracker/) | power plants announced, in pre-construction and under construction, by country and technology | daily check |
 | [World Bank Pink Sheet](https://www.worldbank.org/en/research/commodity-markets) | monthly oil, gas and coal prices (also used as the actual oil price in the Central banks tab) | daily check |
 | [WHO Global Health Observatory](https://www.who.int/data/gho) + [Global Health Estimates](https://www.who.int/data/global-health-estimates) | life expectancy, child and maternal deaths, causes of death, doctors, nurses, beds, coverage, health spending, risk factors | weekly |
-| [DTCC Public Price Dissemination](https://pddata.dtcc.com/ppd/cftcdashboard) | USD/MXN option trades: expected range, weekly trend, largest expirations, unusual strikes (Peso options tab; summaries only) | daily |
+| [DTCC Public Price Dissemination](https://pddata.dtcc.com/ppd/cftcdashboard) | USD/MXN option trades from the last year: expected range, weekly trend, strikes about to expire, largest expirations, unusual strikes (Peso options tab; summaries only) | daily |
 | [Banco de México survey of private-sector specialists](https://www.banxico.org.mx/publicaciones-y-prensa/encuestas-sobre-las-expectativas-de-los-especialis/encuestas-expectativas-del-se.html) (key `BANXICO_KEY`) | peso forecasts for year-end: median, quartiles, lowest and highest (Peso options tab) | daily check; monthly data |
 
 If a source fails, the previous copy in `data/raw/` is used and the page shows a warning.

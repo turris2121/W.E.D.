@@ -1119,3 +1119,10 @@ table.mx-crisis td.mx-cause { white-space: normal; min-width: 280px; max-width: 
 #po-banks-note ul { margin: 0 0 12px; padding-left: 20px; }
 #po-banks-table td, #po-banks-table th { white-space: nowrap; }
 .po-old { color: var(--warn); font-size: 12px; }
+.po-ctl { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+#po-soon-note { margin: 0 0 10px; }
+#po-soon-table td, #po-soon-table th { white-space: nowrap; }
+#po-soon-table tr.po-first td { border-top: 1px solid var(--k-other); }
+#po-soon-table .po-same { color: var(--muted); }
+.po-bar { display: inline-flex; gap: 2px; vertical-align: middle; min-width: 134px; }
+.po-bar i { height: 10px; border-radius: 2px; }
