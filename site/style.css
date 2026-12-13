@@ -1116,3 +1116,6 @@ table.mx-crisis td.mx-cause { white-space: normal; min-width: 280px; max-width: 
 .po-wrap { height: 620px; }
 .po-wrap canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 .po-wrap canvas:active { cursor: grabbing; }
+#po-banks-note ul { margin: 0 0 12px; padding-left: 20px; }
+#po-banks-table td, #po-banks-table th { white-space: nowrap; }
+.po-old { color: var(--warn); font-size: 12px; }

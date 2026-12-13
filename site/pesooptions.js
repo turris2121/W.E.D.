@@ -29,7 +29,7 @@ async function initPesoOptions() {
   for (const ev of ["pointerover", "focusin"]) pane.addEventListener(ev, (e) => { const h = e.target.closest("[data-po-tip]"); if (h) poTip(h.dataset.poTip.split("|"), h.getBoundingClientRect()); });
   for (const ev of ["pointerout", "focusout"]) pane.addEventListener(ev, (e) => { if (e.target.closest("[data-po-tip]")) tip.hidden = true; });
   if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) await poLoadLocal();
-  const show = () => { renderPoTop(); renderPoRange(); renderPoExps(); renderPoWeeks(); if (po.trades) poDraw(); };
+  const show = () => { renderPoTop(); renderPoRange(); renderPoExps(); renderPoBanks(); renderPoWeeks(); if (po.trades) poDraw(); };
   if (tabState.active === "pesooptions") show();
   document.addEventListener("tabshow", (ev) => { tip.hidden = true; if (ev.detail.name === "pesooptions") show(); });
   let rz;
@@ -83,6 +83,57 @@ function renderPoRange() {
   });
   const n = X(po.d.ref);
   box.innerHTML = `<svg class="po-svg" viewBox="0 0 ${W} ${H + 24}" role="group" aria-label="Expected USD/MXN range">${s}<line x1="${n}" x2="${n}" y1="14" y2="${H}" stroke="var(--text)" stroke-width="2" pointer-events="none"/><text class="v" x="${n}" y="10" text-anchor="middle">Now ${po.d.ref.toFixed(2)}</text></svg>`;
+}
+
+/* Option range at each year-end next to the surveys and named forecasts made for the same date. */
+function renderPoBanks() {
+  const d = po.d, b = d.banks, T = d.targets || [], box = poEl("po-banks");
+  box.hidden = !(b && T.length);
+  if (box.hidden) return;
+  const rows = (y) => [...b.surveys.filter((s) => s.years[y]).map((s) => ({ name: s.name, ...s.years[y] })),
+    ...b.named.items.filter((n) => n.years[y]).map((n) => ({ name: n.name, med: n.years[y] }))];
+  const all = T.flatMap((t) => [t.lo, t.hi, d.ref, ...rows(t.y).flatMap((r) => [r.med, r.min ?? r.med, r.max ?? r.med])]);
+  const lo = Math.floor(Math.min(...all) - 0.15), hi = Math.ceil(Math.max(...all) + 0.15); // same scale for every year
+  poEl("po-banks-charts").innerHTML = T.map((t) => `<div><h3>End of ${t.y}</h3><div data-po-year="${t.y}"></div></div>`).join("");
+  for (const t of T) {
+    const el = box.querySelector(`[data-po-year="${t.y}"]`), R = rows(t.y), W = Math.max(300, el.clientWidth), x0 = 108, rh = 30, H = (R.length + 1) * rh + 20;
+    const X = (v) => x0 + ((v - lo) / (hi - lo)) * (W - x0 - 14);
+    let s = `<rect x="${X(t.lo)}" y="20" width="${X(t.hi) - X(t.lo)}" height="${H - 20}" fill="var(--k-other)" fill-opacity=".14"/>`;
+    for (let v = lo; v <= hi; v++) s += `<line class="po-grid" x1="${X(v)}" x2="${X(v)}" y1="20" y2="${H}"/><text x="${X(v)}" y="${H + 17}" text-anchor="middle">${v}</text>`;
+    s += `<line x1="${X(d.ref)}" x2="${X(d.ref)}" y1="20" y2="${H}" stroke="var(--text)" stroke-width="1.5"/><text class="v" x="${X(d.ref)}" y="12" text-anchor="middle">Now ${d.ref.toFixed(2)}</text>`;
+    s += `<text x="0" y="39">Option range</text><rect x="${X(t.lo)}" y="29" width="${X(t.hi) - X(t.lo)}" height="12" rx="4" fill="var(--k-other)"/>`
+      + poHit(0, 20, W, rh, [`${t.lo.toFixed(2)} to ${t.hi.toFixed(2)}`, `Option range, end of ${t.y}`, `Implied volatility ${t.v}% a year`, `Based on ${t.n} recent trades`]);
+    R.forEach((r, i) => {
+      const y = 20 + (i + 1) * rh + rh / 2;
+      s += `<text x="0" y="${y + 4}">${esc(r.name)}</text>`;
+      if (r.min != null) s += `<line x1="${X(r.min)}" x2="${X(r.max)}" y1="${y}" y2="${y}" stroke="var(--text-2)" stroke-width="1.5"/>`;
+      if (r.q1 != null) s += `<line x1="${X(r.q1)}" x2="${X(r.q3)}" y1="${y}" y2="${y}" stroke="var(--text-2)" stroke-width="6" stroke-linecap="round"/>`;
+      s += `<circle cx="${X(r.med)}" cy="${y}" r="5.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>`
+        + poHit(0, y - rh / 2, W, rh, [`${r.med.toFixed(2)}${r.min != null ? " median" : ""}`, `${r.name}, end of ${t.y}`, ...(r.q1 != null ? [`Middle half: ${r.q1.toFixed(2)} to ${r.q3.toFixed(2)}`] : []),
+          ...(r.min != null ? [`Lowest to highest: ${r.min.toFixed(2)} to ${r.max.toFixed(2)}`] : []), ...(r.prev != null ? [`Survey before: ${r.prev.toFixed(2)}`] : []), ...(r.n ? [`${r.n} answers`] : [])]);
+    });
+    el.innerHTML = `<svg class="po-svg" viewBox="0 0 ${W} ${H + 24}" role="group" aria-label="Peso forecasts for the end of ${t.y}">${s}</svg>`;
+  }
+  const where = (v, t) => (v < t.lo ? "below" : v > t.hi ? "above" : "inside");
+  // One plain sentence per year, built from the data so it stays true after each update.
+  poEl("po-banks-note").innerHTML = "<ul>" + T.map((t) => {
+    const S = b.surveys.filter((s) => s.years[t.y]);
+    if (!S.length) return "";
+    const w = S.map((s) => where(s.years[t.y].med, t)), same = w.every((x) => x === w[0]);
+    const text = same ? `${S.length > 1 ? "Both survey medians are" : "The survey median is"} <strong>${w[0]}</strong> the option range` : S.map((s, i) => `${esc(s.name)}: <strong>${w[i]}</strong> the option range`).join("; ");
+    const far = S.map((s) => ({ s, p: 100 * (d.ref / s.years[t.y].med - 1) })).sort((x, y) => Math.abs(y.p) - Math.abs(x.p))[0];
+    const move = Math.abs(far.p) < 0.5 ? "" : ` To reach the ${esc(far.s.name)} median (${far.s.years[t.y].med.toFixed(2)}), the peso would have to ${far.p > 0 ? "gain" : "lose"} about ${Math.abs(far.p).toFixed(1)}% from ${d.ref.toFixed(2)}.`;
+    return `<li><strong>End of ${t.y}:</strong> ${text} (${t.lo.toFixed(2)} to ${t.hi.toFixed(2)})${same && w[0] !== "inside" ? `, so they point to a ${w[0] === "below" ? "stronger" : "weaker"} peso than options do` : ""}.${move}</li>`;
+  }).join("") + "</ul>";
+  const when = (s) => (s.length === 7 ? poDate(poMs(s + "-01"), { month: "short", year: "numeric" }) : poDate(poMs(s)));
+  const age = (s) => (Date.now() - poMs(s.length === 7 ? s + "-28" : s)) / PO_DAY;
+  const old = (s) => (age(s) > (s.length === 7 ? 45 : 30) ? ' <span class="po-old">may be out of date</span>' : "");
+  const cell = (v, t) => (v == null ? `<td class="num">${na}</td><td>${na}</td>` : `<td class="num">${v.toFixed(2)}</td><td>${{ below: "Below", above: "Above", inside: "Inside" }[where(v, t)]}</td>`);
+  const src = (u, l) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a>`;
+  poEl("po-banks-table").innerHTML = `<table><thead><tr><th>Forecast</th>${T.map((t) => `<th class="num">End of ${t.y}</th><th>Option range</th>`).join("")}<th>Date</th><th>Source</th></tr></thead><tbody>
+    ${b.surveys.map((s) => `<tr><td><strong>${esc(s.name)}</strong> <span class="muted">median</span></td>${T.map((t) => cell(s.years[t.y]?.med, t)).join("")}<td>${when(s.date)}${old(s.date)}</td><td>${src(s.url, s.source)}</td></tr>`).join("")}
+    ${b.named.items.filter((n) => T.some((t) => n.years[t.y])).map((n) => `<tr><td>${esc(n.name)}</td>${T.map((t) => cell(n.years[t.y], t)).join("")}<td>${when(b.named.date)}${old(b.named.date)}</td><td>${src(b.named.url, b.named.source)}</td></tr>`).join("")}</tbody></table>`;
+  poEl("po-banks-asof").textContent = `Options through ${poDate(poMs(d.last))}`;
 }
 
 function renderPoExps() {

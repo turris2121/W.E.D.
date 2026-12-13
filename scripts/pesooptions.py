@@ -328,6 +328,42 @@ def expected_ranges(trades, daily, carry):
     return out
 
 
+def year_end_ranges(trades, daily, carry):
+    """Option ranges for the end of this year and next, to compare with forecasts made for those dates."""
+    if not daily:
+        return []
+    days, out = sorted(daily), []
+    now = dt.date.fromisoformat(days[-1])
+    for year in (now.year, now.year + 1):
+        target = dt.date(year, 12, 31)
+        left = (target - now).days
+        if left < 3:
+            continue
+        near = min(60, max(7, .15 * left))             # trades expiring this close to the target count
+        use = set(days[-20:] if left > 120 else days[-5:])  # far dates trade less, so look back longer
+        vols = []
+        for t in trades:
+            d = t["t"][:10]
+            if (d not in use or t["s"] == "unclear" or t["y"] != "Standard" or t["pc"] != "USD"
+                    or not t["p"] or not t["u"] or t["c"]):
+                continue
+            e = dt.date.fromisoformat(t["e"])
+            n = (e - dt.date.fromisoformat(d)).days
+            if n < 3 or abs((e - target).days) > near:
+                continue
+            fwd = daily[d] * math.exp(carry * n / 365)
+            if abs(math.log(t["k"] / fwd)) < .35 * .11 * math.sqrt(n / 365):
+                v = implied_vol(t["p"] / t["u"], t["k"], fwd, n / 365, t["s"])
+                if v:
+                    vols.append(v)
+        if len(vols) >= 5:
+            v, y = statistics.median(vols), left / 365
+            mid, sd = daily[days[-1]] * math.exp(carry * y), v * math.sqrt(y)
+            out.append(dict(y=year, lo=round(mid * math.exp(-sd), 2), hi=round(mid * math.exp(sd), 2),
+                            v=round(100 * v, 1), n=len(vols)))
+    return out
+
+
 def weekly(trades):
     """One-way (unmatched) dollar volume per trade week."""
     weeks = collections.defaultdict(lambda: dict(buy=0, sell=0, unclear=0, n=0))
@@ -388,7 +424,8 @@ def summarise(db):
     ref_day = max(daily) if daily else None
     out = dict(first=first, last=last, day=day, n=len(trades), nbig=len(big), clusters=clusters,
                ref=round(daily[ref_day], 2) if daily else None, refDay=ref_day, carry=round(100 * carry, 2),
-               ranges=expected_ranges(trades, daily, carry), weeks=weekly(trades),
+               ranges=expected_ranges(trades, daily, carry),
+               targets=year_end_ranges(trades, daily, carry), weeks=weekly(trades),
                exps=expirations(trades, max(last, dt.date.today().isoformat())))
     return out, trades
 

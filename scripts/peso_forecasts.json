@@ -1,0 +1,27 @@
+{
+  "_help": "Forecasts for the Peso options tab that have no automatic feed. Update after each Citi survey (about every two weeks). Rates are pesos per dollar at the end of each year. 'prev' is the median in the survey before. Remove an institution when its figure is no longer published.",
+  "surveys": [
+    {
+      "id": "citi",
+      "name": "Citi survey",
+      "date": "2026-12-07",
+      "url": "https://www.bloomberglinea.com/latinoamerica/mexico/precio-del-dolar-en-mexico-al-cierre-de-2026-encuesta-citi-eleva-su-pronostico-a-mxn1925/",
+      "source": "Bloomberg Línea",
+      "years": {
+        "2026": { "med": 19.25, "min": 17.15, "max": 20.20, "prev": 18.67 },
+        "2027": { "med": 19.50, "min": 18.00, "max": 21.00, "prev": 19.00 }
+      }
+    }
+  ],
+  "named": {
+    "date": "2026-12-07",
+    "url": "https://mx.investing.com/news/forex-news/peso-mexicano-se-debilita-en-cuanto-cerrara-2026-y-hasta-donde-llegara-en-2027-3874871",
+    "source": "Investing.com",
+    "items": [
+      { "name": "Citi", "years": { "2026": 19.79, "2027": 19.34 } },
+      { "name": "Morgan Stanley", "years": { "2026": 17.15 } },
+      { "name": "Masari", "years": { "2026": 20.20, "2027": 21.00 } },
+      { "name": "Bancrea", "years": { "2027": 18.00 } }
+    ]
+  }
+}
