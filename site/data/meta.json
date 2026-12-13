@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-13T19:38:19+00:00",
+  "generated_at": "2026-12-13T23:06:49+00:00",
   "count": 197,
   "sources": {
     "countries": {
@@ -14,8 +14,8 @@
     },
     "fx": {
       "url": "https://www.exchangerate-api.com (open.er-api.com)",
-      "status": "cached",
-      "fetched_at": "2026-12-13T07:41:35+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-13T23:06:49+00:00"
     },
     "politics": {
       "url": "https://www.wikidata.org",
@@ -170,12 +170,12 @@
     "pesooptions": {
       "url": "https://pddata.dtcc.com/ppd/cftcdashboard",
       "status": "cached",
-      "fetched_at": "2026-12-13T19:37:03+00:00"
+      "fetched_at": "2026-12-13T23:05:30+00:00"
     },
     "pesobanks": {
       "url": "https://www.banxico.org.mx/SieAPIRest",
       "status": "cached",
-      "fetched_at": "2026-12-13T19:37:03+00:00"
+      "fetched_at": "2026-12-13T23:05:30+00:00"
     },
     "inflation": {
       "url": "https://data.bis.org + https://data-explorer.oecd.org + https://data.worldbank.org + https://www.imf.org/external/datamapper",
