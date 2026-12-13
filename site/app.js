@@ -108,6 +108,7 @@ async function load() {
   if (typeof initPurchasing === "function") initPurchasing();
   if (typeof initElecfx === "function") initElecfx();
   if (typeof initBonds === "function") initBonds();
+  if (typeof initPesoOptions === "function") initPesoOptions();
   if (typeof initInflation === "function") initInflation();
   if (typeof initConnect === "function") initConnect();
   if (typeof initPower === "function") initPower();
@@ -355,7 +356,8 @@ function renderFooter() {
   const names = { countries: "Wikidata + World Bank (country list, capitals, currencies, regions)", worldbank: "World Bank (population, GDP)",
     fx: "ExchangeRate-API open access (USD rates)", politics: "Wikidata (government, leaders)",
     elections: "Wikidata (elections)", ipu: "IPU Parline (parliaments)", bis: "BIS (policy rates, CPI, FX)",
-    trade: "UN Comtrade (goods trade)", tariffs: "World Bank + OECD (tariffs, taxes)", us_customs: "US Treasury + UN Comtrade (US customs duties)" };
+    trade: "UN Comtrade (goods trade)", tariffs: "World Bank + OECD (tariffs, taxes)", us_customs: "US Treasury + UN Comtrade (US customs duties)",
+    pesooptions: "DTCC Public Price Dissemination (USD/MXN option trades, summaries)" };
   $("#foot").innerHTML = `<strong>Sources</strong><ul>${Object.entries(m.sources).map(([k, s]) =>
     `<li>${esc(names[k] || k)} · ${esc(s.status)}${s.fetched_at ? " · fetched " + esc(s.fetched_at.slice(0, 10)) : ""}</li>`).join("")}</ul>
     World Bank figures are the latest available year (usually 1–2 years behind). Election dates shown as a year only are not yet fixed.

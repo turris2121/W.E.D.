@@ -31,6 +31,7 @@
     <button role="tab" id="tab-health" aria-controls="pane-health" data-tab="health" aria-selected="false">Health</button>
     <button role="tab" id="tab-currencies" aria-controls="pane-currencies" data-tab="currencies" aria-selected="false">Exchange rates</button>
     <button role="tab" id="tab-mexico" aria-controls="pane-mexico" data-tab="mexico" aria-selected="false">Mexico</button>
+    <button role="tab" id="tab-pesooptions" aria-controls="pane-pesooptions" data-tab="pesooptions" aria-selected="false">Peso options</button>
     <button role="tab" id="tab-ix-usa" aria-controls="pane-ix-usa" data-tab="ix-usa" aria-selected="false">United States</button>
     <button role="tab" id="tab-ix-eur" aria-controls="pane-ix-eur" data-tab="ix-eur" aria-selected="false">Euro area</button>
     <button role="tab" id="tab-ix-chn" aria-controls="pane-ix-chn" data-tab="ix-chn" aria-selected="false">China</button>
@@ -963,6 +964,36 @@
     </section>
   </div>
 
+  <!-- ===================== Peso options ===================== -->
+  <div class="pane" id="pane-pesooptions" role="tabpanel" aria-labelledby="tab-pesooptions" hidden>
+    <section class="kpis" id="po-kpis" aria-label="Peso options summary"></section>
+    <section class="panel">
+      <div class="panel-head"><h2>What option trades say about the peso</h2><span class="muted" id="po-asof"></span></div>
+      <p class="muted intro">An option is the right to buy or sell pesos at a set rate (the strike) until a set date. Their prices show how far traders expect the rate to move, and where the money is concentrated. Rates are pesos per dollar.</p>
+      <div class="two">
+        <div><h3>Expected range</h3><p class="muted intro">Option prices imply roughly a 2-in-3 chance that the rate ends inside each bar.</p><div id="po-range"></div></div>
+        <div><h3>Largest upcoming expirations</h3><div class="legend"><span><i class="dot" style="background:var(--k-pres)"></i>Right to buy pesos</span><span><i class="dot" style="background:var(--k-leg)"></i>Right to sell pesos</span><span><i class="dot" style="background:var(--k-ref)"></i>Direction unclear</span></div><div id="po-exps"></div></div>
+      </div>
+    </section>
+    <section class="panel"><div class="panel-head"><h2>Unusual strikes on the latest day</h2></div><div id="po-alerts"></div></section>
+    <section class="panel">
+      <div class="panel-head"><h2>Weekly buy and sell trend</h2><span class="muted">One-way trades, US$ · percentage = share that were rights to buy pesos</span></div>
+      <div class="legend"><span><i class="dot" style="background:var(--k-pres)"></i>Right to buy pesos</span><span><i class="dot" style="background:var(--k-leg)"></i>Right to sell pesos</span></div>
+      <div class="table-scroll" id="po-weeks"></div>
+      <details class="small" style="margin-top:8px"><summary>Show the values</summary><div class="table-scroll" id="po-weeks-table"></div></details>
+    </section>
+    <div id="po-local"></div>
+    <section class="panel about">
+      <h2>How to read this tab</h2>
+      <div class="how-grid">
+        <div><h3>Activity, not a forecast</h3><p>Every trade has a buyer and a seller. The records name neither and don't say who started the trade, so a busy strike shows interest at that rate, not where the rate will go.</p></div>
+        <div><h3>Matched pairs</h3><p>A right to buy and a right to sell with the same day, strike, expiration and size bet on a large move either way. They are left out of the weekly trend and the unusual strikes.</p></div>
+        <div><h3>Expected range</h3><p>Estimated from the premiums of recent trades near the current rate, with a standard option-pricing formula. The rate can end outside it, by design about one time in three.</p></div>
+        <div><h3>Source and gaps</h3><p><strong>DTCC</strong> Public Price Dissemination: USD/MXN options reported under US (CFTC) rules. It leaves out CME options and trades reported elsewhere. Very large sizes are capped, about a fifth of trades have an unclear direction, and some trades counted as open may have ended. Not investment advice.</p></div>
+      </div>
+    </section>
+  </div>
+
   <!-- ===================== Mexico: what moves the peso ===================== -->
   <div class="pane" id="pane-mexico" role="tabpanel" aria-labelledby="tab-mexico" hidden>
     <section class="kpis" id="mx-kpis" aria-label="Mexico summary"></section>
@@ -1569,6 +1600,7 @@
 <script src="currencies.js"></script>
 <script src="fxdrivers.js"></script>
 <script src="mexico.js"></script>
+<script src="pesooptions.js"></script>
 <script src="indicators.js"></script>
 <script src="purchasing.js"></script>
 <script src="elecfx.js"></script>

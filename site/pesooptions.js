@@ -1,0 +1,268 @@
+"use strict";
+/* Peso options tab: expected USD/MXN range, unusual strikes, weekly trend and expirations from option trades
+   reported to DTCC. Data: data/pesooptions.json (scripts/pesooptions.py), summaries only.
+   On localhost only, the 3D graph and trade list appear when local/pesooptions-trades.json exists
+   (python3 scripts/pesooptions.py --local). That file is never published. */
+
+const po = { d: null, trades: null, cur: [], view: { a: -0.65, b: 0.42, z: 1 }, pts: [], hov: null, R: null, sort: { k: "t", d: -1 }, shown: 100 };
+const PO_DAY = 864e5;
+const PO_NAME = { buy: "Right to buy pesos", sell: "Right to sell pesos", unclear: "Direction unclear" };
+const PO_COL = { buy: "var(--k-pres)", sell: "var(--k-leg)", unclear: "var(--k-ref)" };
+const PO_SIDES = ["buy", "sell", "unclear"];
+const poMs = (s) => Date.parse(s.slice(0, 10) + "T00:00:00Z");
+const poDate = (t, o = { month: "short", day: "numeric", year: "numeric" }) => new Date(t).toLocaleDateString("en-US", { ...o, timeZone: "UTC" });
+const poMd = (t) => poDate(t, { month: "short", day: "numeric" });
+const poUsd = (u) => (u == null ? "not shown" : u === 0 ? "$0" : u >= 1e9 ? "$" + (u / 1e9).toFixed(2) + "B" : u >= 1e6 ? "$" + (u / 1e6).toFixed(1) + "M" : "$" + Math.round(u / 1e3) + "K");
+const poEl = (id) => document.getElementById(id);
+
+async function initPesoOptions() {
+  const pane = poEl("pane-pesooptions");
+  if (!pane) return;
+  try {
+    const r = await fetch("data/pesooptions.json", { cache: "no-cache" });
+    if (!r.ok) throw 0;
+    po.d = await r.json();
+  } catch { pane.insertAdjacentHTML("afterbegin", '<div class="panel empty">Peso options data not available yet.</div>'); return; }
+  const tip = document.createElement("div");
+  tip.className = "tip"; tip.id = "po-tip"; tip.hidden = true;
+  document.body.append(tip);
+  for (const ev of ["pointerover", "focusin"]) pane.addEventListener(ev, (e) => { const h = e.target.closest("[data-po-tip]"); if (h) poTip(h.dataset.poTip.split("|"), h.getBoundingClientRect()); });
+  for (const ev of ["pointerout", "focusout"]) pane.addEventListener(ev, (e) => { if (e.target.closest("[data-po-tip]")) tip.hidden = true; });
+  if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) await poLoadLocal();
+  const show = () => { renderPoTop(); renderPoRange(); renderPoExps(); renderPoWeeks(); if (po.trades) poDraw(); };
+  if (tabState.active === "pesooptions") show();
+  document.addEventListener("tabshow", (ev) => { tip.hidden = true; if (ev.detail.name === "pesooptions") show(); });
+  let rz;
+  addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (tabState.active === "pesooptions") show(); }, 150); });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (po.trades && tabState.active === "pesooptions") poDraw(); });
+}
+
+function poTip(rows, at) { // at: a DOMRect or {left, top, width, height}
+  const t = poEl("po-tip");
+  t.innerHTML = `<strong>${esc(rows[0])}</strong>` + rows.slice(1).map((r) => `<br>${esc(r)}`).join("");
+  t.hidden = false;
+  t.style.left = Math.max(4, Math.min(at.left + at.width / 2 + 12, innerWidth - t.offsetWidth - 8)) + "px";
+  t.style.top = Math.max(4, Math.min(at.top + Math.min(at.height / 2, 40) + 12, innerHeight - t.offsetHeight - 8)) + "px";
+}
+
+function renderPoTop() {
+  const d = po.d, w = d.weeks[d.weeks.length - 1], m = d.ranges.find((r) => r.h === "1 month"), top = d.exps.slice().sort((a, b) => poTot(b) - poTot(a))[0];
+  const share = w && w.buy + w.sell ? Math.round((100 * w.buy) / (w.buy + w.sell)) : null;
+  const tiles = [
+    [d.ref == null ? "—" : d.ref.toFixed(2), `Pesos per dollar${d.refDay ? " (" + poMd(poMs(d.refDay)) + ", estimated)" : ""}`],
+    [m ? `${m.lo.toFixed(2)}–${m.hi.toFixed(2)}` : "—", "Expected range in 1 month (about 2-in-3 chance)"],
+    [share == null ? "—" : share + "%", `Share of one-way trades that were rights to buy pesos${w ? ", week of " + poMd(poMs(w.w)) : ""}`],
+    [top ? poMd(poMs(top.e)) : "—", `Largest upcoming expiration${top ? " (" + poUsd(poTot(top)) + ")" : ""}`],
+  ];
+  poEl("po-kpis").innerHTML = tiles.map(([v, l]) => `<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join("");
+  const old = (Date.now() - poMs(d.last)) / PO_DAY > 6;
+  poEl("po-asof").innerHTML = `${old ? '<span class="warn-note-inline" style="display:inline-block">Older data: DTCC could not be read recently.</span> ' : ""}DTCC · data through ${esc(poDate(poMs(d.last)))} · updated daily`;
+  const c = d.clusters;
+  poEl("po-alerts").innerHTML = (c.length
+    ? `<ul>${c.map((x) => `<li>Strikes near <strong>${x.k.toFixed(2)}</strong>, ${PO_NAME[x.s].toLowerCase()}: <strong>${poUsd(x.u)}</strong> in ${x.n} trades${x.x ? `, ${x.x} times the usual day` : ", normally no activity"}</li>`).join("")}</ul>`
+    : "<p>No unusual strikes.</p>")
+    + `<p class="muted">${d.nbig} trades of $10M or more on ${esc(poDate(poMs(d.day)))}. A strike is listed at $50M or more, from at least 3 trades, and 3 times its usual day. Matched pairs are not counted.</p>`;
+}
+
+const poTot = (x) => x.buy + x.sell + x.unclear;
+const poHit = (x, y, w, h, rows) => `<rect class="po-hit" x="${x}" y="${y}" width="${w}" height="${h}" tabindex="0" role="img" aria-label="${esc(rows.join(", "))}" data-po-tip="${esc(rows.join("|"))}"/>`;
+
+function renderPoRange() {
+  const r = po.d.ranges, box = poEl("po-range");
+  if (!r.length || po.d.ref == null) { box.innerHTML = '<div class="empty">Not enough recent trades to estimate a range.</div>'; return; }
+  const W = Math.max(300, box.clientWidth), rh = 48, H = r.length * rh + 18;
+  const lo = Math.floor(Math.min(...r.map((x) => x.lo)) * 2 - 0.6) / 2, hi = Math.ceil(Math.max(...r.map((x) => x.hi)) * 2 + 0.6) / 2;
+  const X = (v) => 84 + ((v - lo) / (hi - lo)) * (W - 104), st = hi - lo > 3 ? 1 : 0.5;
+  let s = "";
+  for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) s += `<line class="po-grid" x1="${X(v)}" x2="${X(v)}" y1="14" y2="${H}"/><text x="${X(v)}" y="${H + 17}" text-anchor="middle">${v.toFixed(st < 1 ? 1 : 0)}</text>`;
+  r.forEach((x, i) => {
+    const y = 44 + i * rh, near = X(x.hi) - X(x.lo) < 46;
+    s += `<text x="0" y="${y + 4}">In ${esc(x.h)}</text><rect x="${X(x.lo)}" y="${y - 6}" width="${X(x.hi) - X(x.lo)}" height="12" rx="4" fill="var(--k-other)"/>
+      <text class="v" x="${X(x.lo)}" y="${y - 11}" text-anchor="${near ? "end" : "middle"}">${x.lo.toFixed(2)}</text><text class="v" x="${X(x.hi)}" y="${y - 11}" text-anchor="${near ? "start" : "middle"}">${x.hi.toFixed(2)}</text>`
+      + poHit(0, y - 24, W, rh - 4, [`${x.lo.toFixed(2)} to ${x.hi.toFixed(2)}`, "In " + x.h, `Implied volatility ${x.v}% a year`, `Based on ${x.n} recent trades`]);
+  });
+  const n = X(po.d.ref);
+  box.innerHTML = `<svg class="po-svg" viewBox="0 0 ${W} ${H + 24}" role="group" aria-label="Expected USD/MXN range">${s}<line x1="${n}" x2="${n}" y1="14" y2="${H}" stroke="var(--text)" stroke-width="2" pointer-events="none"/><text class="v" x="${n}" y="10" text-anchor="middle">Now ${po.d.ref.toFixed(2)}</text></svg>`;
+}
+
+function renderPoExps() {
+  const r = po.d.exps, box = poEl("po-exps");
+  if (!r.length) { box.innerHTML = '<div class="empty">No open trades with future dates.</div>'; return; }
+  const W = Math.max(300, box.clientWidth), m = Math.max(...r.map(poTot)), far = r.some((x) => poMs(x.e) - poMs(po.d.last) > 300 * PO_DAY), x0 = far ? 92 : 60;
+  box.innerHTML = `<svg class="po-svg" viewBox="0 0 ${W} ${r.length * 24}" role="group" aria-label="Open dollars by expiration date">${r.map((x, i) => {
+    let a = x0, s = `<text x="0" y="${i * 24 + 16}">${esc(far ? poDate(poMs(x.e)) : poMd(poMs(x.e)))}</text>`;
+    for (const k of PO_SIDES) { const w = (x[k] / m) * (W - x0 - 64); if (w > 2) s += `<rect x="${a}" y="${i * 24 + 5}" width="${w - 2}" height="14" rx="2" fill="${PO_COL[k]}"/>`; a += w; }
+    return s + `<text class="v" x="${a + 5}" y="${i * 24 + 16}">${poUsd(poTot(x))}</text>`
+      + poHit(0, i * 24, W, 24, [`${poUsd(poTot(x))} expiring ${poDate(poMs(x.e))}`, ...PO_SIDES.map((k) => `${PO_NAME[k]}: ${poUsd(x[k])}`), `${x.n} trades; ${poUsd(x.pair)} in matched pairs`]);
+  }).join("")}</svg>`;
+}
+
+function renderPoWeeks() {
+  const r = po.d.weeks, box = poEl("po-weeks");
+  if (!r.length) return;
+  const share = (x) => (x.buy + x.sell ? Math.round((100 * x.buy) / (x.buy + x.sell)) : 0);
+  const W = Math.max(44 + r.length * 46, box.clientWidth), H = 200, m = Math.max(...r.flatMap((x) => [x.buy, x.sell]));
+  const st = [0.5, 1, 2, 5, 10, 20].map((v) => v * 1e9).find((v) => m / v <= 5) || 5e10, top = Math.ceil(m / st) * st || st, Y = (v) => 14 + (1 - v / top) * H;
+  const bw = (W - 44) / r.length, w = Math.min(24, bw * 0.34), b = Y(0);
+  let s = "";
+  for (let v = 0; v <= top; v += st) s += `<line class="po-grid" x1="44" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/><text x="36" y="${Y(v) + 4}" text-anchor="end">$${v / 1e9}B</text>`;
+  r.forEach((x, i) => {
+    const c = 44 + (i + 0.5) * bw;
+    for (const [k, a] of [["buy", c - w - 1], ["sell", c + 1]]) {
+      const t = Y(x[k]), q = Math.min(4, b - t);
+      if (b - t > 0.5) s += `<path d="M${a},${b}V${t + q}Q${a},${t} ${a + q},${t}H${a + w - q}Q${a + w},${t} ${a + w},${t + q}V${b}Z" fill="${PO_COL[k]}"/>`;
+    }
+    s += `<text x="${c}" y="${b + 18}" text-anchor="middle">${poMd(poMs(x.w))}</text><text class="v" x="${c}" y="${b + 36}" text-anchor="middle">${share(x)}%</text>`
+      + poHit(c - bw / 2, 10, bw, H + 46, ["Week of " + poDate(poMs(x.w)), ...PO_SIDES.map((k) => `${PO_NAME[k]}: ${poUsd(x[k])}`), `Buy share ${share(x)}% (unclear trades left out)`, `${x.n} trades`]);
+  });
+  box.innerHTML = `<svg class="po-svg" style="width:${W}px" viewBox="0 0 ${W} ${H + 60}" role="group" aria-label="Weekly dollars in rights to buy and sell pesos">${s}</svg>`;
+  box.scrollLeft = box.scrollWidth; // on phones, start at the latest week
+  poEl("po-weeks-table").innerHTML = `<table><thead><tr><th>Week of</th><th class="num">Right to buy</th><th class="num">Right to sell</th><th class="num">Unclear</th><th class="num">Buy share</th><th class="num">Trades</th></tr></thead><tbody>${r.slice().reverse().map((x) =>
+    `<tr><td>${poDate(poMs(x.w))}</td><td class="num">${poUsd(x.buy)}</td><td class="num">${poUsd(x.sell)}</td><td class="num">${poUsd(x.unclear)}</td><td class="num">${share(x)}%</td><td class="num">${x.n}</td></tr>`).join("")}</tbody></table>`;
+}
+
+/* ------------------------------- local only: 3D graph and trade list ------------------------------- */
+const PO_VIEWS = { "3D": [-0.65, 0.42], "Strike by expiration": [-Math.PI / 2, 0], "Strike by trade date": [0, 0], "Expiration by trade date": [0, Math.PI / 2] };
+const PO_COLS = [["t", "Traded", (t) => poDate(t.T)], ["e", "Expires", (t) => poDate(t.E)], ["k", "Strike", (t) => t.k.toFixed(4), 1], ["u", "Size", (t) => poUsd(t.u) + (t.c ? "+" : ""), 1],
+  ["s", "Type", (t) => PO_NAME[t.s]], ["p", "Premium", (t) => (t.p ? t.p.toLocaleString("en") + " " + t.pc : "not shown"), 1],
+  ["y", "Style", (t) => t.y + (t.m ? ", matched pair" : t.g ? ", package" : "")], ["st", "Status", (t) => ({ open: "Open", ended: "Ended early", exercised: "Exercised" })[t.st] || t.st]];
+
+async function poLoadLocal() {
+  try {
+    const r = await fetch("local/pesooptions-trades.json", { cache: "no-cache" });
+    if (!r.ok) return;
+    const j = await r.json();
+    for (const t of j.trades) { t.T = Date.parse(t.t); t.E = poMs(t.e); }
+    po.trades = j.trades; po.last = poMs(j.last);
+  } catch { return; }
+  const sel = (id, label, opts) => `<label>${label}<select id="${id}">${opts.map(([v, l, on]) => `<option value="${v}"${on ? " selected" : ""}>${l}</option>`).join("")}</select></label>`;
+  poEl("po-local").innerHTML = `<section class="panel">
+    <div class="panel-head"><h2>Every trade, by trade date, expiration and strike</h2><span class="muted">Only on this computer · not published</span></div>
+    <p class="muted intro">Each dot is one trade and its area is the dollar size. Drag to rotate, scroll to zoom, hover for details. The filters apply to this graph and the list below it.</p>
+    <div class="po-filters" id="po-filters">
+      ${sel("po-fT", "Traded", [[1, "Latest day"], [7, "Last 7 days"], [30, "Last 30 days", 1], [9999, "All loaded days"]])}
+      ${sel("po-fE", "Expires", [[9999, "Any future date"], [30, "Within 30 days"], [90, "Within 90 days"], [365, "Within 1 year"], [-1, "Include expired"]])}
+      ${sel("po-fS", "Type", [["", "All"], ...PO_SIDES.map((k) => [k, PO_NAME[k]])])}
+      <label>Strike from<input type="number" id="po-fLo" step="0.1" placeholder="lowest"></label><label>Strike to<input type="number" id="po-fHi" step="0.1" placeholder="highest"></label>
+      ${sel("po-fU", "Minimum size", [[0, "Any size"], [1e6, "$1M"], [1e7, "$10M"], [5e7, "$50M"]])}
+      <label class="po-chk"><input type="checkbox" id="po-fM"> Hide matched pairs</label><label class="po-chk"><input type="checkbox" id="po-fX"> Include ended early</label>
+    </div>
+    <div class="seg" id="po-views">${Object.keys(PO_VIEWS).map((n, i) => `<button type="button" class="${i ? "" : "on"}" data-po-view="${n}">${n}</button>`).join("")}</div>
+    <div class="legend" style="margin-top:10px">${PO_SIDES.map((k) => `<span><i class="dot" style="background:${PO_COL[k]}"></i>${PO_NAME[k]}</span>`).join("")}${po.d.ref ? `<span>Gray line: rate near ${po.d.ref.toFixed(2)}</span>` : ""}</div>
+    <div class="po-wrap"><canvas id="po-canvas" role="img" aria-label="3D graph of peso option trades; the list below has the same data"></canvas></div>
+  </section>
+  <section class="panel"><div class="panel-head"><h2>Trades</h2><span class="muted" id="po-count"></span></div><div class="table-scroll" id="po-table"></div><p style="margin:10px 0 0"><button type="button" class="btn" id="po-more" style="background:none;cursor:pointer">Show 200 more</button></p></section>`;
+  poEl("po-filters").addEventListener("input", poFilter);
+  poEl("po-views").addEventListener("click", (e) => { const n = e.target.dataset.poView; if (n) { [po.view.a, po.view.b] = PO_VIEWS[n]; po.view.z = 1; poPress(n); poDraw(); } });
+  poEl("po-table").addEventListener("click", (e) => { const th = e.target.closest("th[data-k]"); if (th) { const k = th.dataset.k; po.sort = { k, d: po.sort.k === k ? -po.sort.d : -1 }; poTable(); } });
+  poEl("po-more").addEventListener("click", () => { po.shown += 200; poTable(); });
+  poCanvasEvents();
+  poFilter();
+}
+const poPress = (n) => poEl("po-views").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.poView === n));
+
+function poFilter() {
+  const v = (i) => poEl("po-f" + i).value, T = +v("T"), E = +v("E"), S = v("S"), lo = parseFloat(v("Lo")), hi = parseFloat(v("Hi")), U = +v("U"), M = poEl("po-fM").checked, X = poEl("po-fX").checked;
+  const day = poMs(po.d.day);
+  po.cur = po.trades.filter((t) => t.T >= day - (T - 1) * PO_DAY && (E < 0 || (t.E >= po.last && t.E <= po.last + E * PO_DAY)) && (!S || t.s === S) && !(t.k < lo) && !(t.k > hi) && (t.u || 0) >= U && !(M && t.m) && (X || t.st === "open"));
+  po.hov = null; po.shown = 100;
+  poScale(); poTable();
+  if (tabState.active === "pesooptions") poDraw();
+}
+
+function poTable() {
+  const { k, d } = po.sort, r = po.cur.slice().sort((a, b) => { const x = a[k] ?? -1, y = b[k] ?? -1; return (x < y ? -1 : x > y ? 1 : 0) * d; });
+  poEl("po-count").textContent = `Showing ${Math.min(po.shown, r.length).toLocaleString("en")} of ${r.length.toLocaleString("en")} · click a column to sort`;
+  poEl("po-table").innerHTML = `<table><thead><tr>${PO_COLS.map(([c, l, , n]) => `<th data-k="${c}" class="${n ? "num" : ""}${c === k ? " sorted" + (d > 0 ? " asc" : "") : ""}">${l}</th>`).join("")}</tr></thead><tbody>${r.slice(0, po.shown).map((t) =>
+    `<tr>${PO_COLS.map(([c, , f, n]) => `<td${n ? ' class="num"' : ""}>${c === "s" ? `<i class="dot" style="background:${PO_COL[t.s]}"></i>` : ""}${esc(f(t))}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  poEl("po-more").hidden = po.shown >= r.length;
+}
+
+function poScale() {
+  const mm = (f) => { let a = Infinity, b = -Infinity; for (const t of po.cur) { const v = f(t); if (v < a) a = v; if (v > b) b = v; } return a > b ? [0, 1] : [a, b]; };
+  let [x0, x1] = mm((t) => t.T), [y0, y1] = mm((t) => t.E), [k0, k1] = mm((t) => t.k);
+  x0 = Math.floor(x0 / PO_DAY) * PO_DAY; x1 = Math.ceil((x1 + 1) / PO_DAY) * PO_DAY;
+  if (y1 - y0 < PO_DAY) y1 = y0 + PO_DAY;
+  const st = k1 - k0 > 6 ? 1 : k1 - k0 > 2.5 ? 0.5 : k1 - k0 > 1 ? 0.25 : 0.1;
+  k0 = Math.floor(k0 / st - 0.01) * st; k1 = Math.ceil(k1 / st + 0.01) * st;
+  const sq = y1 - y0 > 400 * PO_DAY; // far dates are compressed so near ones stay readable
+  po.R = { x0, x1, y0, y1, k0, k1, st, sq, X: (v) => ((v - x0) / (x1 - x0)) * 2 - 1, Y: (v) => { const q = Math.max(0, (v - y0) / (y1 - y0)); return (sq ? Math.sqrt(q) : q) * 2 - 1; }, K: (v) => (((v - k0) / (k1 - k0)) * 2 - 1) * 0.8 };
+}
+
+function poDraw() {
+  const cv = poEl("po-canvas"), W = cv.clientWidth, H = cv.clientHeight, dpr = devicePixelRatio || 1, g = cv.getContext("2d"), { view, R, cur } = po, Z = 0.8;
+  if (!W) return;
+  cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const cs = getComputedStyle(document.documentElement), c = (n) => cs.getPropertyValue("--" + n).trim(), F = "12px system-ui, sans-serif";
+  const ink = c("text"), ink2 = c("text-2"), grid = c("border"), sf = c("surface"), col = { buy: c("k-pres"), sell: c("k-leg"), unclear: c("k-ref") };
+  g.clearRect(0, 0, W, H); po.pts = [];
+  if (!cur.length) { g.fillStyle = ink2; g.font = F; g.textAlign = "center"; g.fillText("No trades match these filters.", W / 2, H / 2); return; }
+  const ca = Math.cos(view.a), sa = Math.sin(view.a), cb = Math.cos(view.b), sb = Math.sin(view.b), square = Math.abs(Math.sin(2 * view.a)) < 1e-6;
+  const side = square && view.b === 0, top = square && view.b === Math.PI / 2, flatX = side && Math.abs(sa) < 0.05, flatY = side && !flatX, over = view.b > 1.4;
+  let sx = Math.min(W / 3.5, H / 2.95) * view.z, sy = sx;
+  if (side || top) { sx = (W / 2 - 100) * view.z; sy = (side ? (H / 2 - 60) / Z : H / 2 - 60) * view.z; }
+  const pr = (x, y, z) => { const w = x * sa + y * ca; return [W / 2 + (x * ca - y * sa) * sx, H / 2 - 12 - (z * cb + w * sb) * sy, w * cb - z * sb]; };
+  const line = (a, b, s, w = 1) => { const p = pr(...a), q = pr(...b); g.strokeStyle = s; g.lineWidth = w; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); };
+  const bx = sa >= 0 ? 1 : -1, by = ca >= 0 ? 1 : -1; // the walls farthest from the viewer
+  const days = Math.round((R.x1 - R.x0) / PO_DAY), step = Math.max(1, Math.ceil(days / 6)), xt = [], kt = [];
+  for (let i = 0; i <= days; i += step) xt.push(R.x0 + i * PO_DAY);
+  for (let i = 0; R.k0 + i * R.st <= R.k1 + 1e-9; i++) kt.push(R.k0 + i * R.st);
+  const yt = [0, 1, 2, 3, 4, 5, 6].map((i) => R.y0 + (R.sq ? (i / 6) ** 2 : i / 6) * (R.y1 - R.y0));
+  for (const v of xt) { const x = R.X(v); line([x, -1, -Z], [x, 1, -Z], grid); line([x, by, -Z], [x, by, Z], grid); }
+  for (const v of yt) { const y = R.Y(v); line([-1, y, -Z], [1, y, -Z], grid); line([bx, y, -Z], [bx, y, Z], grid); }
+  for (const v of kt) { const z = R.K(v); line([-1, by, z], [1, by, z], grid); line([bx, -1, z], [bx, 1, z], grid); }
+  const ref = po.d.ref;
+  if (ref && ref >= R.k0 && ref <= R.k1 && !over) { const z = R.K(ref); line([-1, by, z], [1, by, z], ink2, 2); line([bx, -1, z], [bx, 1, z], ink2, 2); }
+  const rad = (t) => Math.max(2, Math.sqrt(Math.min(t.u || 0, 1e8) / 1e8) * 13);
+  for (const t of cur) { const p = pr(R.X(t.T), R.Y(t.E), R.K(t.k)); po.pts.push({ t, x: p[0], y: p[1], d: p[2], r: rad(t) }); }
+  po.pts.sort((a, b) => b.d - a.d);
+  for (const p of po.pts) {
+    g.globalAlpha = cur.length > 1500 ? 0.6 : 0.78; g.fillStyle = col[p.t.s]; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill();
+    if (p.r > 4) { g.globalAlpha = 1; g.strokeStyle = sf; g.lineWidth = 1; g.stroke(); }
+  }
+  g.globalAlpha = 1; g.textBaseline = "middle";
+  const ctr = pr(0, 0, -Z), put = (s, x, y, bold, al) => { g.font = (bold ? "600 " : "") + F; g.textAlign = al; g.lineWidth = 3; g.strokeStyle = sf; g.strokeText(s, x, y); g.fillStyle = bold ? ink : ink2; g.fillText(s, x, y); };
+  const out = (p, s, bold, off) => { let dx = p[0] - ctr[0], dy = p[1] - ctr[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; put(s, p[0] + dx * off, p[1] + dy * off, bold, Math.abs(dx) < 0.35 ? "center" : dx > 0 ? "left" : "right"); };
+  const ld = (t) => poDate(t, { month: "short", day: "numeric", year: "2-digit" });
+  if (!flatY) {
+    for (const v of xt) { const p = pr(R.X(v), -by, -Z); flatX || top ? put(poMd(v), p[0], p[1] + 16, 0, "center") : out(p, poMd(v), 0, 14); }
+    const p = pr(0, -by, -Z); flatX || top ? put("Trade date", p[0], p[1] + 38, 1, "center") : out(p, "Trade date", 1, 52);
+  }
+  if (!flatX) {
+    const n = "Expiration date" + (R.sq ? " (later dates compressed)" : "");
+    for (const v of side || top ? yt : yt.slice(1)) { const p = pr(-bx, R.Y(v), -Z); flatY ? put(ld(v), p[0], p[1] + 16, 0, "center") : top ? put(ld(v), p[0] - 10, p[1], 0, "right") : out(p, ld(v), 0, 14); }
+    const p = pr(-bx, 0, -Z); flatY ? put(n, p[0], p[1] + 38, 1, "center") : top ? put(n, 8, pr(-1, 1, -Z)[1] - 18, 1, "left") : out(p, n, 1, 70);
+  }
+  if (!over) { // strike labels go on the leftmost upright edge
+    const e = [[bx, -by], [-bx, by]].sort((a, b) => pr(a[0], a[1], 0)[0] - pr(b[0], b[1], 0)[0])[0];
+    for (const v of side ? kt : kt.slice(1)) { const p = pr(e[0], e[1], R.K(v)); put(v.toFixed(R.st < 0.5 ? 2 : R.st < 1 ? 1 : 0), p[0] - 8, p[1], 0, "right"); }
+    const p = pr(e[0], e[1], Z); put("Strike (pesos per dollar)", Math.max(p[0], 80), p[1] - 18, 1, "center");
+  }
+  if (po.hov) {
+    const t = po.hov, x = R.X(t.T), y = R.Y(t.E), z = R.K(t.k), p = pr(x, y, z);
+    line([x, y, z], [x, y, -Z], ink); line([x, y, z], [x, by, z], ink); line([x, y, z], [bx, y, z], ink);
+    g.fillStyle = col[t.s]; g.strokeStyle = ink; g.lineWidth = 2; g.beginPath(); g.arc(p[0], p[1], Math.max(6, rad(t)), 0, 7); g.fill(); g.stroke();
+  }
+}
+
+function poCanvasEvents() {
+  const cv = poEl("po-canvas"), tip = poEl("po-tip"), v = po.view;
+  let drag = null;
+  cv.addEventListener("pointerdown", (e) => { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); });
+  for (const n of ["pointerup", "pointercancel"]) cv.addEventListener(n, () => { drag = null; });
+  cv.addEventListener("pointermove", (e) => {
+    if (drag) {
+      v.a += (e.clientX - drag[0]) * 0.008; v.b = Math.max(0, Math.min(Math.PI / 2, v.b + (e.clientY - drag[1]) * 0.006));
+      drag = [e.clientX, e.clientY]; po.hov = null; tip.hidden = true; poPress(""); poDraw(); return;
+    }
+    const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+    let m = null, best = Infinity;
+    for (const p of po.pts) { const d = Math.max(0, Math.hypot(p.x - x, p.y - y) - p.r); if (d < 12 && d <= best) { best = d; m = p.t; } }
+    if (m !== po.hov) { po.hov = m; poDraw(); }
+    if (!m) { tip.hidden = true; return; }
+    poTip([`${poUsd(m.u)}${m.c ? "+" : ""} at ${m.k.toFixed(4).replace(/0{1,2}$/, "")}`, PO_NAME[m.s], `Traded ${poDate(m.T)}, ${m.t.slice(11, 16)} UTC`, `Expires ${poDate(m.E)}`, `Premium ${PO_COLS[5][2](m)}`, PO_COLS[6][2](m),
+      ...(m.n > 1 ? [`Reported ${m.n} times`] : []), ...(m.st !== "open" ? [PO_COLS[7][2](m)] : [])], { left: e.clientX, top: e.clientY, width: 0, height: 0 });
+  });
+  cv.addEventListener("pointerleave", () => { tip.hidden = true; if (po.hov) { po.hov = null; poDraw(); } });
+  cv.addEventListener("wheel", (e) => { e.preventDefault(); v.z = Math.max(0.6, Math.min(5, v.z * Math.exp(-e.deltaY * 0.0015))); poDraw(); }, { passive: false });
+}

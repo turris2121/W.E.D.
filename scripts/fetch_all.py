@@ -43,6 +43,7 @@ import mexico  # scripts/mexico.py (Mexico tab: Banxico + INEGI indicators vs th
 import model  # scripts/model.py (BVAR forecasts, scenarios, recession risk, track record)
 import model_data  # scripts/model_data.py (long quarterly history for the Econometric model bundle)
 import monetary  # scripts/monetary.py (central banks, IS-LM rules)
+import pesooptions  # scripts/pesooptions.py (USD/MXN option trades: expected range, weekly trend, expirations)
 import production  # scripts/production.py (value added by sector, GDP by spending, industrial output)
 import purchasing  # scripts/purchasing.py (income by class: World Bank PIP; before/after tax: OECD)
 import requests
@@ -100,6 +101,7 @@ MAX_AGE_HOURS = {
     "currencies": 20,      # ECB daily reference rates, BIS monthly rates, FRED broad dollar index
     "indicators": 24 * 3,  # FRED (key FRED_KEY), IMF WEO, World Bank; yearly analysis, so every 3 days is enough
     "mexico": 20,          # Banxico SIE + INEGI BIE (keys BANXICO_KEY, INEGI_KEY), monthly series
+    "pesooptions": 20,     # daily: DTCC public FX trade files; only summaries are stored and published
     "inflation": 20,       # BIS monthly CPI, OECD breakdown, World Bank annual, IMF forecasts
     "bonds": 20,           # daily: OECD monthly yields, FRED/ECB/MOF/BoE/BoC curves
     "elecfx": 24 * 7,      # Wikidata office holders and elections, ParlGov, BIS monthly FX, ECB daily
@@ -143,6 +145,7 @@ SOURCE_URLS = {
     "currencies": "https://www.ecb.europa.eu/stats/eurofxref + https://data.bis.org + https://fred.stlouisfed.org",
     "indicators": "https://fred.stlouisfed.org + https://www.imf.org/external/datamapper + https://data.worldbank.org",
     "mexico": "https://www.banxico.org.mx/SieAPIRest + https://www.inegi.org.mx/app/api/indicadores",
+    "pesooptions": "https://pddata.dtcc.com/ppd/cftcdashboard",
     "inflation": "https://data.bis.org + https://data-explorer.oecd.org + https://data.worldbank.org + https://www.imf.org/external/datamapper",
     "bonds": "https://data-explorer.oecd.org + https://fred.stlouisfed.org + https://data.ecb.europa.eu + https://www.mof.go.jp + https://www.bankofengland.co.uk + https://www.bankofcanada.ca",
     "elecfx": "https://query.wikidata.org + https://www.parlgov.org + https://data.bis.org + https://www.ecb.europa.eu",
@@ -461,6 +464,7 @@ FETCHERS = {
     "purchasing": lambda: purchasing.fetch_purchasing(SESSION, dt.date.today().year),
     "indicators": lambda: indicators.fetch_indicators(SESSION),
     "mexico": lambda: mexico.fetch_mexico(SESSION),
+    "pesooptions": lambda: pesooptions.fetch_pesooptions(SESSION),
     "inflation": lambda: inflation.fetch_inflation(SESSION),
     "bonds": lambda: bonds.fetch_bonds(SESSION, json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else []),
     "elecfx": lambda: elecfx.fetch_elecfx(SESSION, sparql, json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [],
@@ -1168,6 +1172,9 @@ def main() -> int:
             log(f"Wrote Mexico ({mx['vars']} variables, {mx['years']} years)")
         except Exception as e:  # noqa: BLE001
             log(f"Mexico failed: {type(e).__name__}: {e}")
+    if src.get("pesooptions"):  # summaries only; single trades are never written to the site here
+        (OUT / "pesooptions.json").write_text(json.dumps(src["pesooptions"], separators=(",", ":")))
+        log(f"Wrote peso options (data through {src['pesooptions']['last']})")
     if src.get("indicators"):  # Indicators bundle (needs the time-series bundles)
         try:
             ix = indicators.build_indicators(src["indicators"], OUT)

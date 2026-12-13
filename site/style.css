@@ -1099,3 +1099,20 @@ table.mx-crisis td.mx-cause { white-space: normal; min-width: 280px; max-width: 
 .mx-c-info > div strong { font-size: 15px; font-variant-numeric: tabular-nums; }
 .mx-c-tbl { max-height: 320px; overflow-y: auto; }
 .mx-c-tbl td { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Peso options tab */
+.po-svg { display: block; width: 100%; height: auto; }
+.po-svg text { font-size: 12px; fill: var(--text-2); }
+.po-svg text.v { fill: var(--text); font-weight: 600; }
+.po-grid { stroke: var(--border); }
+.po-hit { fill: transparent; }
+.po-hit:hover, .po-hit:focus { fill: var(--text); fill-opacity: .06; outline: none; }
+#po-alerts ul { margin: 0 0 8px; padding-left: 20px; }
+.po-filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; margin-bottom: 14px; }
+.po-filters label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-2); }
+.po-filters label.po-chk { flex-direction: row; align-items: center; padding-bottom: 7px; }
+.po-filters select, .po-filters input[type="number"] { font: inherit; font-size: 13px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+.po-filters input[type="number"] { width: 88px; }
+.po-wrap { height: 620px; }
+.po-wrap canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.po-wrap canvas:active { cursor: grabbing; }
