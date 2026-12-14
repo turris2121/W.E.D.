@@ -28,6 +28,7 @@ Every day at 06:00 UTC a GitHub Action runs `scripts/fetch_all.py`, commits the 
 | [DTCC Public Price Dissemination](https://pddata.dtcc.com/ppd/cftcdashboard) | USD/MXN option trades from the last year: expected range, weekly trend, strikes about to expire, largest expirations, unusual strikes (Peso options tab; summaries only) | daily |
 | [Banco de México survey of private-sector specialists](https://www.banxico.org.mx/publicaciones-y-prensa/encuestas-sobre-las-expectativas-de-los-especialis/encuestas-expectativas-del-se.html) (key `BANXICO_KEY`) | peso forecasts for year-end: median, quartiles, lowest and highest (Peso options tab) | daily check; monthly data |
 | Banco de México (FIX and target rate), [FRED](https://fred.stlouisfed.org) (Fed target, dollar index, VIX), [CFTC Commitments of Traders](https://publicreporting.cftc.gov/resource/gpe5-46if.json) (peso futures) | what drives the peso, and whether it has predicted the peso in the past (Peso options tab) | daily check; futures weekly |
+| [US Census Bureau](https://www.census.gov/foreign-trade) (key `CENSUS_KEY`) | US imports from Mexico by ship: monthly value and weight by product, in `site/data/ussea.json`. Read by the [boats page of IE.T.](https://turris2121.github.io/IE.T./barcos.html), not by a tab here | daily check (data is monthly) |
 
 If a source fails, the previous copy in `data/raw/` is used and the page shows a warning.
 

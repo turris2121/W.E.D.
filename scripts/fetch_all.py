@@ -49,6 +49,7 @@ import pesooptions  # scripts/pesooptions.py (USD/MXN option trades: expected ra
 import production  # scripts/production.py (value added by sector, GDP by spending, industrial output)
 import purchasing  # scripts/purchasing.py (income by class: World Bank PIP; before/after tax: OECD)
 import requests
+import seaimports  # scripts/seaimports.py (US imports from Mexico by ship, for the IE.T. boats page)
 import society  # scripts/society.py (costs of life, mood vs reality, education, happiness, unhappiness)
 import stocks  # scripts/stocks.py (daily indices from FRED, monthly national indices from the OECD)
 import supply  # scripts/supply.py (supply-chain pressure, chokepoints, import dependence)
@@ -80,6 +81,7 @@ MAX_AGE_HOURS = {
     "us_customs": 24,
     "services": 24 * 7,
     "census": 24,
+    "ussea": 24,           # US Census (key CENSUS_KEY): monthly; two requests a day
     "labour": 24 * 7,      # ILOSTAT updates monthly at most; weekly is plenty
     "food": 24 * 7,        # FAOSTAT bulk files; re-downloaded only when FAO publishes a new version
     "energy": 24,          # World Bank prices monthly, Ember/OWID/GEM a few times a year; ~25 MB, daily is fine
@@ -126,6 +128,7 @@ SOURCE_URLS = {
     "us_customs": "https://fiscaldata.treasury.gov + https://comtradeplus.un.org",
     "services": "https://data-explorer.oecd.org (OECD-WTO BaTIS)",
     "census": "https://www.census.gov/foreign-trade",
+    "ussea": "https://www.census.gov/foreign-trade",
     "labour": "https://ilostat.ilo.org (SDMX API)",
     "food": "https://www.fao.org/faostat/ (bulk downloads)",
     "energy": "https://ember-energy.org + https://ourworldindata.org/energy + https://globalenergymonitor.org + https://www.worldbank.org/en/research/commodity-markets",
@@ -447,6 +450,7 @@ FETCHERS = {
     "us_customs": lambda: trade.fetch_us_customs(SESSION, (load_cache("us_customs") or {}).get("data")),
     "services": lambda: trade.fetch_services(SESSION),
     "census": lambda: trade.fetch_census(SESSION),
+    "ussea": lambda: seaimports.fetch_ussea(SESSION),
     "labour": lambda: labour.fetch_labour(SESSION),
     "food": lambda: food.fetch_food(SESSION, (load_cache("food") or {}).get("data")),
     "energy": lambda: energy.fetch_energy(SESSION),
@@ -1025,6 +1029,11 @@ def main() -> int:
                               src.get("services"), src.get("census"))
         (OUT / "trade.json").write_text(json.dumps(t, ensure_ascii=False, separators=(",", ":")))
         log(f"Wrote trade for {len(t['economies'])} economies, {len(t['pairs'])} pairs, {len(t['insights'])} insights")
+
+    if src.get("ussea"):  # read by the boats page of the IE.T. repository, not by a tab here
+        sea = seaimports.build_ussea(src["ussea"], status["ussea"]["fetched_at"])
+        (OUT / "ussea.json").write_text(json.dumps(sea, ensure_ascii=False, separators=(",", ":")))
+        log(f"Wrote US sea imports from Mexico up to {sea['months'][-1]}")
 
     if src.get("labour"):
         lab = labour.build_labour(src["labour"], countries)
