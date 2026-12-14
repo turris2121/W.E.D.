@@ -1126,3 +1126,11 @@ table.mx-crisis td.mx-cause { white-space: normal; min-width: 280px; max-width: 
 #po-soon-table .po-same { color: var(--muted); }
 .po-bar { display: inline-flex; gap: 2px; vertical-align: middle; min-width: 134px; }
 .po-bar i { height: 10px; border-radius: 2px; }
+#po-outlook-note ul, #po-events-undated ul { margin: 0 0 12px; padding-left: 20px; }
+#po-outlook-note li { margin-bottom: 4px; }
+#po-drivers td { vertical-align: top; }
+#po-drivers .num, #po-events-table td:not(:nth-child(3)), #po-drivers td:nth-child(5) { white-space: nowrap; }
+#po-drivers td:first-child { min-width: 170px; max-width: 250px; }
+#po-events-undated h3 { margin-top: 14px; }
+@media (max-width: 600px) { #po-events-table td, #po-events-table th { padding-left: 4px; padding-right: 6px; white-space: normal !important; } }
+#po-track h3 + .table-scroll { margin-top: 6px; }

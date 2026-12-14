@@ -1,0 +1,42 @@
+{
+  "_note": "Entered by hand from official calendars. Past dates drop off the page by themselves. Add Banxico's 2027 decisions when its calendar is published, and the second half of 2027 for INEGI. Fed dates are the second day of each meeting and are tentative until confirmed at the meeting before.",
+  "checked": "2026-12-13",
+  "sources": {
+    "banxico": ["Banco de México", "https://www.banxico.org.mx/publicaciones-y-prensa/anuncios-de-las-decisiones-de-politica-monetaria/anuncios-politica-monetaria-t.html"],
+    "fed": ["Federal Reserve", "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"],
+    "bls": ["US Bureau of Labor Statistics", "https://www.bls.gov/schedule/news_release/cpi.htm"],
+    "inegi": ["INEGI", "https://www.inegi.org.mx/contenidos/saladeprensa/doc/cal_2027.pdf"],
+    "mayo": ["Mayo Law summary", "https://mayo.law/articles/updates/usmca-joint-review/"],
+    "ustr": ["USTR", "https://ustr.gov/about/policy-offices/press-office/press-releases/2026/december/ustr-makes-determinations-section-301-investigation-mexico-relating-structural-excess-capacity-and"]
+  },
+  "events": [
+    {"d": "2026-12-17", "n": "Banxico interest-rate decision", "s": "banxico", "big": 1},
+    {"d": "2027-01-07", "n": "Mexico inflation, December", "s": "inegi"},
+    {"d": "2027-01-07", "n": "Minutes of Banxico's December decision", "s": "banxico"},
+    {"d": "2027-01-12", "n": "USMCA 2027 review: deadline for public comments", "s": "mayo"},
+    {"d": "2027-01-13", "n": "US inflation, December", "s": "bls"},
+    {"d": "2027-01-22", "n": "Mexico inflation, first half of January", "s": "inegi"},
+    {"d": "2027-01-27", "n": "Fed interest-rate decision", "s": "fed", "big": 1},
+    {"d": "2027-02-09", "n": "Mexico inflation, January", "s": "inegi"},
+    {"d": "2027-02-11", "n": "US inflation, January", "s": "bls"},
+    {"d": "2027-02-24", "n": "Mexico inflation, first half of February", "s": "inegi"},
+    {"d": "2027-03-09", "n": "Mexico inflation, February", "s": "inegi"},
+    {"d": "2027-03-10", "n": "US inflation, February", "s": "bls"},
+    {"d": "2027-03-17", "n": "Fed interest-rate decision", "s": "fed", "big": 1},
+    {"d": "2027-03-23", "n": "Mexico inflation, first half of March", "s": "inegi"},
+    {"d": "2027-04-08", "n": "Mexico inflation, March", "s": "inegi"},
+    {"d": "2027-04-13", "n": "US inflation, March", "s": "bls"},
+    {"d": "2027-04-22", "n": "Mexico inflation, first half of April", "s": "inegi"},
+    {"d": "2027-04-28", "n": "Fed interest-rate decision", "s": "fed", "big": 1},
+    {"d": "2027-05-07", "n": "Mexico inflation, April", "s": "inegi"},
+    {"d": "2027-05-12", "n": "US inflation, April", "s": "bls"},
+    {"d": "2027-05-24", "n": "Mexico inflation, first half of May", "s": "inegi"},
+    {"d": "2027-06-09", "n": "Fed interest-rate decision", "s": "fed", "big": 1},
+    {"d": "2027-06-09", "n": "Mexico inflation, May", "s": "inegi"},
+    {"d": "2027-06-10", "n": "US inflation, May", "s": "bls"},
+    {"d": "2027-06-24", "n": "Mexico inflation, first half of June", "s": "inegi"}
+  ],
+  "undated": [
+    {"n": "Possible US tariffs on Mexican manufacturing. On December 11, 2026, USTR found Mexico's policies actionable under Section 301 and said it will propose a response at a future date.", "s": "ustr"}
+  ]
+}

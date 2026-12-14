@@ -975,6 +975,31 @@
         <div><h3>Largest upcoming expirations</h3><div class="legend"><span><i class="dot" style="background:var(--k-pres)"></i>Right to buy pesos</span><span><i class="dot" style="background:var(--k-leg)"></i>Right to sell pesos</span><span><i class="dot" style="background:var(--k-ref)"></i>Direction unclear</span></div><div id="po-exps"></div></div>
       </div>
     </section>
+    <section class="panel" id="po-outlook" hidden>
+      <div class="panel-head"><h2>Outlook: which way do the risks lean?</h2><span class="muted" id="po-outlook-asof"></span></div>
+      <div id="po-outlook-note"></div>
+      <div class="table-scroll" id="po-drivers"></div>
+      <p class="muted" id="po-drivers-note" style="margin-top:8px"></p>
+    </section>
+    <section class="panel" id="po-events" hidden>
+      <div class="panel-head"><h2>Dates that could move the peso</h2><span class="muted" id="po-events-asof"></span></div>
+      <div class="table-scroll" id="po-events-table"></div>
+      <div id="po-events-undated"></div>
+    </section>
+    <section class="panel" id="po-track" hidden>
+      <div class="panel-head"><h2>How good have these ranges been?</h2><span class="muted">Past ranges rebuilt using only what was known on each day</span></div>
+      <div class="two">
+        <div><h3>Range and result</h3>
+          <div class="po-ctl"><div class="seg" id="po-track-h" aria-label="Length of the range"></div></div>
+          <div class="legend"><span><i class="dot" style="background:var(--k-other)"></i>Expected range</span><span><i class="dot" style="background:var(--k-pres)"></i>Ended inside</span><span><i class="dot" style="background:var(--k-leg)"></i>Ended outside</span></div>
+          <div id="po-track-chart"></div><div id="po-track-note"></div></div>
+        <div><h3>Cost of protection against a weaker peso</h3>
+          <p class="muted intro">How much more 1-month options cost when they pay if the peso weakens than when they pay if it strengthens (option skew, in volatility points). Higher means traders are more worried about a weaker peso.</p>
+          <div id="po-skew"></div><div id="po-skew-note"></div></div>
+      </div>
+      <h3>Surveys compared with “the rate stays the same”</h3>
+      <div class="table-scroll" id="po-survey"></div>
+    </section>
     <section class="panel" id="po-banks" hidden>
       <div class="panel-head"><h2>Option ranges compared with bank forecasts</h2><span class="muted" id="po-banks-asof"></span></div>
       <p class="muted intro">Pesos per dollar at the end of each year. The gray bar is the option range (about a 2-in-3 chance). Forecasts are single expected numbers: a dot is a survey's median or one bank's forecast, the thick line holds the middle half of the answers, and the thin line runs from the lowest to the highest.</p>
@@ -1007,6 +1032,7 @@
         <div><h3>Matched pairs</h3><p>A right to buy and a right to sell with the same day, strike, expiration and size bet on a large move either way. They are left out of the weekly trend and the unusual strikes.</p></div>
         <div><h3>Expected range</h3><p>Estimated from the premiums of recent trades near the current rate, with a standard option-pricing formula. The rate can end outside it, by design about one time in three.</p></div>
         <div><h3>Ranges and forecasts</h3><p>They answer different questions. A range says how far the rate could move; a forecast says where one analyst expects it to end. The middle of a range mostly reflects the gap between Mexican and US interest rates, so it is not the market's forecast. Surveys also take days or weeks to catch up when the rate moves quickly. Sources: <strong>Banco de México</strong> (monthly, anonymous) and the <strong>Citi survey</strong> and named forecasts as reported by the press.</p></div>
+        <div><h3>The outlook and its test</h3><p>Four rules were fixed before testing and compare each driver with its own last 3 years. They were scored every 4 weeks since 2011, using only what was public at the time. A combined forecast appears only if it beats “no change” by more than luck would explain. Sources: <strong>Banco de México</strong>, <strong>FRED</strong> and <strong>CFTC</strong> futures positions.</p></div>
         <div><h3>Source and gaps</h3><p><strong>DTCC</strong> Public Price Dissemination: USD/MXN options reported under US (CFTC) rules. It leaves out CME options and trades reported elsewhere. Very large sizes are capped, about a fifth of trades have an unclear direction, and some trades counted as open may have ended. Not investment advice.</p></div>
       </div>
     </section>

@@ -44,6 +44,7 @@ import model  # scripts/model.py (BVAR forecasts, scenarios, recession risk, tra
 import model_data  # scripts/model_data.py (long quarterly history for the Econometric model bundle)
 import monetary  # scripts/monetary.py (central banks, IS-LM rules)
 import pesobanks  # scripts/pesobanks.py (bank and analyst forecasts for the peso, next to the option ranges)
+import pesooutlook  # scripts/pesooutlook.py (what drives the peso, tested on the past, and upcoming dates)
 import pesooptions  # scripts/pesooptions.py (USD/MXN option trades: expected range, weekly trend, expirations)
 import production  # scripts/production.py (value added by sector, GDP by spending, industrial output)
 import purchasing  # scripts/purchasing.py (income by class: World Bank PIP; before/after tax: OECD)
@@ -103,6 +104,7 @@ MAX_AGE_HOURS = {
     "indicators": 24 * 3,  # FRED (key FRED_KEY), IMF WEO, World Bank; yearly analysis, so every 3 days is enough
     "mexico": 20,          # Banxico SIE + INEGI BIE (keys BANXICO_KEY, INEGI_KEY), monthly series
     "pesooptions": 20,     # daily: DTCC public FX trade files; only summaries are stored and published
+    "pesooutlook": 20,     # Banxico FIX and rates, FRED dollar and VIX, CFTC futures positions (weekly): drivers and tests
     "pesobanks": 20,       # Banxico survey of private-sector specialists: USD/MXN at year-end (key BANXICO_KEY)
     "inflation": 20,       # BIS monthly CPI, OECD breakdown, World Bank annual, IMF forecasts
     "bonds": 20,           # daily: OECD monthly yields, FRED/ECB/MOF/BoE/BoC curves
@@ -149,6 +151,7 @@ SOURCE_URLS = {
     "mexico": "https://www.banxico.org.mx/SieAPIRest + https://www.inegi.org.mx/app/api/indicadores",
     "pesooptions": "https://pddata.dtcc.com/ppd/cftcdashboard",
     "pesobanks": "https://www.banxico.org.mx/SieAPIRest",
+    "pesooutlook": "https://www.banxico.org.mx/SieAPIRest + https://fred.stlouisfed.org + https://publicreporting.cftc.gov",
     "inflation": "https://data.bis.org + https://data-explorer.oecd.org + https://data.worldbank.org + https://www.imf.org/external/datamapper",
     "bonds": "https://data-explorer.oecd.org + https://fred.stlouisfed.org + https://data.ecb.europa.eu + https://www.mof.go.jp + https://www.bankofengland.co.uk + https://www.bankofcanada.ca",
     "elecfx": "https://query.wikidata.org + https://www.parlgov.org + https://data.bis.org + https://www.ecb.europa.eu",
@@ -469,6 +472,7 @@ FETCHERS = {
     "mexico": lambda: mexico.fetch_mexico(SESSION),
     "pesooptions": lambda: pesooptions.fetch_pesooptions(SESSION),
     "pesobanks": lambda: pesobanks.fetch_pesobanks(SESSION, NOW.date()),
+    "pesooutlook": lambda: pesooutlook.fetch_pesooutlook(SESSION, NOW.date()),
     "inflation": lambda: inflation.fetch_inflation(SESSION),
     "bonds": lambda: bonds.fetch_bonds(SESSION, json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else []),
     "elecfx": lambda: elecfx.fetch_elecfx(SESSION, sparql, json.loads((OUT / "countries.json").read_text()) if (OUT / "countries.json").exists() else [],
@@ -1182,6 +1186,11 @@ def main() -> int:
             po["banks"] = pesobanks.build_pesobanks(src.get("pesobanks"))
         except Exception as e:  # noqa: BLE001 - e.g. a typing mistake in peso_forecasts.json
             log(f"Peso forecasts skipped: {type(e).__name__}: {e}")
+        po["outlook"] = src.get("pesooutlook")
+        try:
+            po["events"] = pesooutlook.build_events(NOW.date())
+        except Exception as e:  # noqa: BLE001 - e.g. a typing mistake in peso_events.json
+            log(f"Peso events skipped: {type(e).__name__}: {e}")
         (OUT / "pesooptions.json").write_text(json.dumps(po, ensure_ascii=False, separators=(",", ":")))
         log(f"Wrote peso options (data through {src['pesooptions']['last']})")
     if src.get("indicators"):  # Indicators bundle (needs the time-series bundles)

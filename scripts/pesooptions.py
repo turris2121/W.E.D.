@@ -258,7 +258,7 @@ def clean(recs, first, last):
 
 def forward_rates(recs):
     """Daily USD/MXN level from forwards settling within two weeks, and the yearly forward premium
-    (from the last 90 days only, because the interest-rate gap changes)."""
+    (from the last 90 days only, because the interest-rate gap changes). Also the dated premiums behind it."""
     short, longer = collections.defaultdict(list), []
     for _, _, _, r in recs:
         if r.get("Action type") != "NEWT" or "Fwd" not in r.get("UPI FISN", "") or r.get("Strike Price"):
@@ -275,12 +275,15 @@ def forward_rates(recs):
         elif 60 <= n <= 400:
             longer.append((d, n, x))
     daily = {d: statistics.median(v) for d, v in short.items() if len(v) >= 10}
-    newest = max(daily) if daily else "0001-04-01"
-    since = (dt.date.fromisoformat(newest) - dt.timedelta(days=90)).isoformat()
-    longer = [x for x in longer if x[0] >= since]
-    gaps = [math.log(x / daily[d]) * 365 / n for d, n, x in longer if d in daily and abs(x / daily[d] - 1) < .1]
-    carry = statistics.median(gaps) if len(gaps) >= 30 else 0.035
-    return daily, carry, len(gaps)
+    gaps = [(d, math.log(x / daily[d]) * 365 / n) for d, n, x in longer if d in daily and abs(x / daily[d] - 1) < .1]
+    return daily, carry_on(gaps, max(daily)) if daily else 0.035, gaps
+
+
+def carry_on(gaps, day):
+    """Yearly forward premium as it was measured on a given day: the 90 days before it."""
+    since = (dt.date.fromisoformat(day) - dt.timedelta(days=90)).isoformat()
+    use = [g for d, g in gaps if since <= d <= day]
+    return statistics.median(use) if len(use) >= 30 else 0.035
 
 
 def implied_vol(price, strike, fwd, years, side):
@@ -368,6 +371,70 @@ def year_end_ranges(trades, daily, carry):
     return out
 
 
+def track_record(trades, daily, gaps):
+    """Rebuild the 1-week, 1-month and 3-month range for every past day from what was known that day,
+    and check where the rate really was at the end of each one. (Trades carry any corrections published later.)"""
+    days, by = sorted(daily), collections.defaultdict(list)
+    for t in trades:
+        by[t["t"][:10]].append(t)
+    length, rows, hist = {"1 week": 7, "1 month": 30, "3 months": 91}, collections.defaultdict(list), []
+    for i in range(5, len(days)):
+        d, last5 = days[i], days[i - 4:i + 1]
+        carry, known = carry_on(gaps, d), {x: daily[x] for x in last5}
+        recent = [t for x in last5 for t in by[x]]
+        ranges = {r["h"]: r for r in expected_ranges(recent, known, carry)}
+        if "1 month" in ranges:
+            hist.append((d, ranges["1 month"], skew(recent, known, carry, ranges["1 month"]["v"] / 100)))
+        for h, n in length.items():
+            end = (dt.date.fromisoformat(d) + dt.timedelta(days=n)).isoformat()
+            if h in ranges and end <= days[-1]:
+                real = round(daily[max(x for x in days if x <= end)], 2)
+                rows[h].append((d, daily[d], ranges[h]["lo"], ranges[h]["hi"], real))
+    out = []
+    for h, n in length.items():
+        L, apart, last = rows[h], [], None
+        for r in L:  # periods that do not overlap
+            if last is None or (dt.date.fromisoformat(r[0]) - last).days >= n:
+                apart.append(r)
+                last = dt.date.fromisoformat(r[0])
+        if not L:
+            continue
+        mid = lambda r: math.sqrt(r[2] * r[3])
+        out.append(dict(h=h, days=len(L), inside=round(100 * sum(r[2] <= r[4] <= r[3] for r in L) / len(L)),
+                        n=len(apart), hit=sum(r[2] <= r[4] <= r[3] for r in apart),
+                        above=sum(r[4] > r[3] for r in apart), below=sum(r[4] < r[2] for r in apart),
+                        miss=round(statistics.fmean(abs(r[4] / mid(r) - 1) for r in L) * 100, 2),
+                        miss0=round(statistics.fmean(abs(r[4] / r[1] - 1) for r in L) * 100, 2),
+                        rows=[dict(d=r[0], lo=r[2], hi=r[3], x=r[4]) for r in apart]))
+    weeks = {}
+    for d, r, s in hist:
+        x = dt.date.fromisoformat(d)
+        weeks[(x - dt.timedelta(x.weekday())).isoformat()] = dict(d=d, v=r["v"], s=s)  # the week's last value
+    return out, list(weeks.values())
+
+
+def skew(trades, daily, carry, atm):
+    """Extra cost of 1-month options that pay if the peso weakens over ones that pay if it strengthens, in
+    volatility points, at strikes equally far from the forward."""
+    up, down = [], []
+    for t in trades:
+        d = t["t"][:10]
+        if t["s"] == "unclear" or t["y"] != "Standard" or t["pc"] != "USD" or not t["p"] or not t["u"] or t["c"]:
+            continue
+        n = (dt.date.fromisoformat(t["e"]) - dt.date.fromisoformat(d)).days
+        if d not in daily or not 20 <= n <= 45:
+            continue
+        fwd = daily[d] * math.exp(carry * n / 365)
+        x = math.log(t["k"] / fwd) / (atm * math.sqrt(n / 365))
+        if t["s"] == "sell" and .4 <= x <= 1.1 or t["s"] == "buy" and -1.1 <= x <= -.4:
+            v = implied_vol(t["p"] / t["u"], t["k"], fwd, n / 365, t["s"])
+            if v:
+                (up if x > 0 else down).append(v)
+    if min(len(up), len(down)) < 5:
+        return None
+    return round(100 * (statistics.median(up) - statistics.median(down)), 2)
+
+
 def weekly(trades, first):
     """One-way (unmatched) dollar volume per trade week."""
     weeks = collections.defaultdict(lambda: dict(buy=0, sell=0, unclear=0, n=0))
@@ -448,13 +515,14 @@ def summarise(db):
     if len(trades) < 100:
         raise RuntimeError(f"only {len(trades)} peso option trades found")
     day, big, clusters = alerts(trades)
-    daily, carry, _ = forward_rates(recs)
+    daily, carry, gaps = forward_rates(recs)
+    track, vols = track_record(trades, daily, gaps)
     ref_day = max(daily) if daily else None
     after = max(last, dt.date.today().isoformat())
     out = dict(first=first, last=last, day=day, n=len(trades), nbig=len(big), clusters=clusters,
                ref=round(daily[ref_day], 2) if daily else None, refDay=ref_day, carry=round(100 * carry, 2),
                ranges=expected_ranges(trades, daily, carry),
-               targets=year_end_ranges(trades, daily, carry), weeks=weekly(trades, first),
+               targets=year_end_ranges(trades, daily, carry), weeks=weekly(trades, first), track=track, vols=vols,
                exps=expirations(trades, after), soon=upcoming(trades, after, day))
     return out, trades
 

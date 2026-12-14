@@ -358,7 +358,8 @@ function renderFooter() {
     elections: "Wikidata (elections)", ipu: "IPU Parline (parliaments)", bis: "BIS (policy rates, CPI, FX)",
     trade: "UN Comtrade (goods trade)", tariffs: "World Bank + OECD (tariffs, taxes)", us_customs: "US Treasury + UN Comtrade (US customs duties)",
     pesooptions: "DTCC Public Price Dissemination (USD/MXN option trades, summaries)",
-    pesobanks: "Banco de México (survey of private-sector specialists, peso forecasts)" };
+    pesobanks: "Banco de México (survey of private-sector specialists, peso forecasts)",
+    pesooutlook: "Banco de México, FRED and CFTC (what drives the peso)" };
   $("#foot").innerHTML = `<strong>Sources</strong><ul>${Object.entries(m.sources).map(([k, s]) =>
     `<li>${esc(names[k] || k)} · ${esc(s.status)}${s.fetched_at ? " · fetched " + esc(s.fetched_at.slice(0, 10)) : ""}</li>`).join("")}</ul>
     World Bank figures are the latest available year (usually 1–2 years behind). Election dates shown as a year only are not yet fixed.

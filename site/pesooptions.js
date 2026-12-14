@@ -4,7 +4,7 @@
    On localhost only, the 3D graph and trade list appear when local/pesooptions-trades.json exists
    (python3 scripts/pesooptions.py --local). That file is never published. */
 
-const po = { d: null, trades: null, cur: [], view: { a: -0.65, b: 0.42, z: 1 }, pts: [], hov: null, R: null, sort: { k: "t", d: -1 }, shown: 100, soon: { days: 30, side: "" } };
+const po = { d: null, trades: null, cur: [], view: { a: -0.65, b: 0.42, z: 1 }, pts: [], hov: null, R: null, sort: { k: "t", d: -1 }, shown: 100, soon: { days: 30, side: "" }, track: "1 month" };
 const PO_DAY = 864e5;
 const PO_NAME = { buy: "Right to buy pesos", sell: "Right to sell pesos", unclear: "Direction unclear" };
 const PO_COL = { buy: "var(--k-pres)", sell: "var(--k-leg)", unclear: "var(--k-ref)" };
@@ -34,8 +34,9 @@ async function initPesoOptions() {
     poEl(id).querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
     renderPoSoon();
   });
+  poEl("po-track-h").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { po.track = b.dataset.v; renderPoTrack(); } });
   if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) await poLoadLocal();
-  const show = () => { renderPoTop(); renderPoRange(); renderPoExps(); renderPoBanks(); renderPoSoon(); renderPoWeeks(); if (po.trades) poDraw(); };
+  const show = () => { renderPoTop(); renderPoRange(); renderPoExps(); renderPoOutlook(); renderPoEvents(); renderPoTrack(); renderPoBanks(); renderPoSoon(); renderPoWeeks(); if (po.trades) poDraw(); };
   if (tabState.active === "pesooptions") show();
   document.addEventListener("tabshow", (ev) => { tip.hidden = true; if (ev.detail.name === "pesooptions") show(); });
   let rz;
@@ -89,6 +90,84 @@ function renderPoRange() {
   });
   const n = X(po.d.ref);
   box.innerHTML = `<svg class="po-svg" viewBox="0 0 ${W} ${H + 24}" role="group" aria-label="Expected USD/MXN range">${s}<line x1="${n}" x2="${n}" y1="14" y2="${H}" stroke="var(--text)" stroke-width="2" pointer-events="none"/><text class="v" x="${n}" y="10" text-anchor="middle">Now ${po.d.ref.toFixed(2)}</text></svg>`;
+}
+
+/* Drivers of the peso, how they lean now and how often that has been right. */
+const PO_DRV = {
+  gap: ["Interest-rate gap", "Banxico minus Fed", (v) => v.toFixed(2) + " pts"],
+  pos: ["Futures positioning", "Funds' net bets on the peso, share of open contracts", (v) => (v > 0 ? "+" : "") + v.toFixed(0) + "%"],
+  usd: ["US dollar", "3-month change against other advanced economies", (v) => (v > 0 ? "+" : "") + v.toFixed(1) + "%"],
+  vix: ["Market fear", "VIX: expected swings in US stocks", (v) => v.toFixed(1)],
+};
+function renderPoOutlook() {
+  const O = po.d.outlook, m1 = po.d.ranges.find((r) => r.h === "1 month");
+  poEl("po-outlook").hidden = !O;
+  if (!O) return;
+  const D = O.drivers, M = O.model, weak = D.filter((x) => x.lean < 0).length, strong = D.filter((x) => x.lean > 0).length, sh = D.map((x) => x.test.share).filter((x) => x != null);
+  const sig = D.filter((x) => x.test.p != null && x.test.p < 0.05 && x.test.share > 50);
+  const names = (s) => D.filter((x) => x.lean === s).map((x) => PO_DRV[x.id][0].replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())).join(", ");
+  const lean = weak > strong ? `<strong>Risks lean towards a weaker peso:</strong> ${weak} of ${D.length} drivers point that way (${esc(names(-1))})` : strong > weak ? `<strong>Risks lean towards a stronger peso:</strong> ${strong} of ${D.length} drivers point that way (${esc(names(1))})` : "<strong>Risks look balanced:</strong> the drivers do not point clearly one way";
+  poEl("po-outlook-note").innerHTML = `<ul>
+    ${m1 ? `<li><strong>Range for the next month:</strong> ${m1.lo.toFixed(2)} to ${m1.hi.toFixed(2)}, with roughly a 2-in-3 chance according to options.</li>` : ""}
+    <li>${lean}.</li>
+    <li><strong>Treat that lean as background, not as a forecast.</strong> ${sig.length ? `In past tests, only ${esc(sig.map((x) => PO_DRV[x.id][0]).join(", "))} called the next 4 weeks better than chance.` : `In past tests, these drivers called the next 4 weeks correctly ${Math.min(...sh)}% to ${Math.max(...sh)}% of the time, no better than a coin flip.`}</li>
+    <li>${M.use ? `<strong>Combined forecast for 4 weeks:</strong> the peso ${M.next > 0 ? "gains" : "loses"} about ${Math.abs(M.next).toFixed(1)}%. On past data its typical miss was ${M.rmse.toFixed(2)}%, compared with ${M.rmse0.toFixed(2)}% for assuming no change.` : `<strong>No combined forecast is shown</strong>, because it did not pass the test: its typical miss was ${M.rmse.toFixed(2)}%, compared with ${M.rmse0.toFixed(2)}% for simply assuming no change.`}</li></ul>`;
+  const say = { "-1": ["var(--k-leg)", "Weaker peso"], 0: ["var(--k-other)", "Neither"], 1: ["var(--k-pres)", "Stronger peso"] };
+  const hist = (z) => (z == null ? na : Math.abs(z) < 0.5 ? "Near its average" : `${Math.abs(z) >= 1.5 ? "Far " : ""}${z > 0 ? "above" : "below"} average`.replace(/^./, (c) => c.toUpperCase()));
+  const link = (r) => (Math.abs(r) < 0.2 ? "Little link" : `Peso tends to ${r < 0 ? "weaken" : "strengthen"}`);
+  poEl("po-drivers").innerHTML = `<table><thead><tr><th>Driver</th><th class="num">Now</th><th class="num">3 months ago</th><th>Against its last 3 years</th><th>Points to</th><th class="num">Right about the next 4 weeks</th><th>In the same weeks, when it rises</th></tr></thead><tbody>${D.map((x) => {
+    const [n, sub, f] = PO_DRV[x.id], [c, l] = say[x.lean];
+    return `<tr><td><strong>${n}</strong><br><span class="muted">${esc(sub)}, ${esc(poMd(poMs(x.date)))}</span></td><td class="num">${x.v == null ? na : f(x.v)}</td><td class="num">${x.before == null ? na : f(x.before)}</td><td>${hist(x.z)}</td><td><i class="dot" style="background:${c}"></i> ${l}</td><td class="num">${x.test.share == null ? na : `${x.test.share}% <span class="muted">(${x.test.right} of ${x.test.n})</span>`}</td><td>${link(x.test.r)}</td></tr>`;
+  }).join("")}</tbody></table>`;
+  poEl("po-drivers-note").textContent = `Tested every 4 weeks since ${poDate(poMs(O.base.since), { year: "numeric" })}. 50% is a coin flip. The last column shows what moves together with the peso. That helps explain it afterwards, but does not predict it. When funds' bets are unusually one-sided, the rule expects a reversal.`;
+  poEl("po-outlook-asof").textContent = `Official FIX rate ${O.fix.toFixed(2)} on ${poMd(poMs(O.fixDay))}`;
+}
+
+function renderPoEvents() {
+  const E = po.d.events, t = new Date(), now = Date.UTC(t.getFullYear(), t.getMonth(), t.getDate());
+  const rows = E ? E.rows.filter((x) => poMs(x.d) >= now) : [];
+  poEl("po-events").hidden = !rows.length && !E?.undated.length;
+  if (!E) return;
+  const src = (x) => `<a href="${esc(x.src[1])}" target="_blank" rel="noopener">${esc(x.src[0])}</a>`;
+  poEl("po-events-table").innerHTML = rows.length ? `<table><thead><tr><th>Date</th><th>In</th><th>Event</th><th>Source</th></tr></thead><tbody>${rows.map((x) => {
+    const n = Math.round((poMs(x.d) - now) / PO_DAY);
+    return `<tr><td>${esc(poDate(poMs(x.d)))}</td><td>${n === 0 ? "Today" : n === 1 ? "1 day" : n + " days"}</td><td>${x.big ? `<strong>${esc(x.n)}</strong>` : esc(x.n)}</td><td>${src(x)}</td></tr>`;
+  }).join("")}</tbody></table>` : "";
+  poEl("po-events-undated").innerHTML = E.undated.length ? `<h3>No date yet</h3><ul>${E.undated.map((x) => `<li>${esc(x.n)} ${src(x)}</li>`).join("")}</ul>` : "";
+  poEl("po-events-asof").textContent = `Checked ${poDate(poMs(E.checked))}`;
+}
+
+/* Past ranges against what happened, the skew, and the surveys' record. */
+function renderPoTrack() {
+  const T = po.d.track, V = (po.d.vols || []).filter((x) => x.s != null), S = po.d.outlook?.survey || [];
+  poEl("po-track").hidden = !T?.length;
+  if (!T?.length) return;
+  const t = T.find((x) => x.h === po.track) || T[0], R = t.rows;
+  poEl("po-track-h").innerHTML = T.map((x) => `<button type="button" data-v="${esc(x.h)}" class="${x === t ? "on" : ""}">${esc(x.h)}</button>`).join("");
+  const frame = (box, vals, step, fmt) => { // shared axes: value up, time across
+    const W = Math.max(300, box.clientWidth), H = 210, lo = Math.floor(Math.min(...vals) / step) * step, hi = Math.ceil(Math.max(...vals) / step) * step, Y = (v) => 12 + ((hi - v) / (hi - lo || 1)) * (H - 12);
+    let g = "";
+    for (let v = lo; v <= hi + 1e-9; v += step) g += `<line class="po-grid" x1="38" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/><text x="32" y="${Y(v) + 4}" text-anchor="end">${fmt(v)}</text>`;
+    return { W, H, Y, g };
+  };
+  const marks = (L, X, W, H) => { const k = Math.max(1, Math.ceil(L.length / Math.max(3, Math.floor((W - 38) / 62)))); return L.map((x, i) => (i % k ? "" : `<text x="${Math.min(W - 18, X(i))}" y="${H + 18}" text-anchor="middle">${esc(poMd(poMs(x.d)))}</text>`)).join(""); };
+  let box = poEl("po-track-chart"), f = frame(box, R.flatMap((x) => [x.lo, x.hi, x.x]), 0.5, (v) => v.toFixed(1)), bw = (f.W - 38) / R.length;
+  const X = (i) => 38 + (i + 0.5) * bw, w = Math.min(14, bw * 0.6), r = Math.min(5, Math.max(3, bw * 0.3));
+  box.innerHTML = `<svg class="po-svg" viewBox="0 0 ${f.W} ${f.H + 24}" role="group" aria-label="Past ranges and where the rate ended">${f.g}${R.map((x, i) => {
+    const ok = x.lo <= x.x && x.x <= x.hi;
+    return `<rect x="${X(i) - w / 2}" y="${f.Y(x.hi)}" width="${w}" height="${f.Y(x.lo) - f.Y(x.hi)}" rx="${Math.min(4, w / 2)}" fill="var(--k-other)" fill-opacity=".45"/><circle cx="${X(i)}" cy="${f.Y(x.x)}" r="${r}" fill="${ok ? PO_COL.buy : PO_COL.sell}" stroke="var(--surface)" stroke-width="1.5"/>`
+      + poHit(X(i) - bw / 2, 0, bw, f.H, [`Ended at ${x.x.toFixed(2)}, ${ok ? "inside" : x.x > x.hi ? "above the range" : "below the range"}`, `Range set ${poDate(poMs(x.d))}: ${x.lo.toFixed(2)} to ${x.hi.toFixed(2)}`, `${t.h} later`]);
+  }).join("")}${marks(R, X, f.W, f.H)}</svg>`;
+  poEl("po-track-note").innerHTML = `<p><strong>${t.hit} of ${t.n}</strong> separate ${esc(t.h.replace(/ (\w+?)s?$/, "-$1"))} periods ended inside the range${t.n < 8 ? ", too few to judge" : ""}. Counting a range started on every day, it was <strong>${t.inside}%</strong>; about 68% would be ideal. ${t.above} ended above (weaker peso) and ${t.below} below.</p><p class="muted">Dates show when each range was set. One year of data is a small sample, especially for longer ranges.</p>`;
+  box = poEl("po-skew");
+  if (V.length > 5) {
+    f = frame(box, [0, ...V.map((x) => x.s)], 1, (v) => v.toFixed(0)); bw = (f.W - 38) / V.length;
+    const last = V[V.length - 1], mid = V.map((x) => x.s).sort((a, b) => a - b)[Math.floor(V.length / 2)], higher = V.filter((x) => x.s < last.s).length;
+    const Z = (i) => 38 + (i + 0.5) * bw;
+    box.innerHTML = `<svg class="po-svg" viewBox="0 0 ${f.W} ${f.H + 24}" role="group" aria-label="Weekly option skew">${f.g}<line x1="38" x2="${f.W}" y1="${f.Y(0)}" y2="${f.Y(0)}" stroke="var(--text-2)"/><path d="${V.map((x, i) => `${i ? "L" : "M"}${Z(i).toFixed(1)},${f.Y(x.s).toFixed(1)}`).join("")}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/><circle cx="${Z(V.length - 1)}" cy="${f.Y(last.s)}" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>${V.map((x, i) => poHit(Z(i) - bw / 2, 0, bw, f.H, [`${x.s.toFixed(1)} points`, `Week ending ${poDate(poMs(x.d))}`, `1-month volatility ${x.v}%`])).join("")}${marks(V, Z, f.W, f.H)}</svg>`;
+    poEl("po-skew-note").innerHTML = `<p>Now <strong>${last.s.toFixed(1)}</strong>, compared with a typical <strong>${mid.toFixed(1)}</strong> over the past year and higher than in ${Math.round((100 * higher) / (V.length - 1))}% of the other weeks${last.s > mid + 0.3 ? ", so traders are paying more than usual to guard against a weaker peso" : last.s < mid - 0.3 ? ", so traders are less worried than usual about a weaker peso" : ", so worry about a weaker peso is about normal"}.</p><p class="muted">It is nearly always above zero for the peso. One year is too short to test whether it predicts the rate.</p>`;
+  } else box.innerHTML = '<div class="empty">Not enough trades to estimate it.</div>';
+  poEl("po-survey").innerHTML = S.length ? `<table><thead><tr><th>Banxico survey median for year-end</th><th class="num">Average miss</th><th class="num">Miss if the rate had stayed the same</th><th class="num">Years the survey was closer</th></tr></thead><tbody>${S.map((x) => `<tr><td>${esc(x.h)} <span class="muted">(${x.a} to ${x.b})</span></td><td class="num">${x.survey.toFixed(1)}%</td><td class="num">${x.same.toFixed(1)}%</td><td class="num">${x.wins} of ${x.n}</td></tr>`).join("")}</tbody></table>` : "";
 }
 
 /* Open trades from all earlier days that expire soon, by expiration and strike. */

@@ -27,6 +27,7 @@ Every day at 06:00 UTC a GitHub Action runs `scripts/fetch_all.py`, commits the 
 | [WHO Global Health Observatory](https://www.who.int/data/gho) + [Global Health Estimates](https://www.who.int/data/global-health-estimates) | life expectancy, child and maternal deaths, causes of death, doctors, nurses, beds, coverage, health spending, risk factors | weekly |
 | [DTCC Public Price Dissemination](https://pddata.dtcc.com/ppd/cftcdashboard) | USD/MXN option trades from the last year: expected range, weekly trend, strikes about to expire, largest expirations, unusual strikes (Peso options tab; summaries only) | daily |
 | [Banco de México survey of private-sector specialists](https://www.banxico.org.mx/publicaciones-y-prensa/encuestas-sobre-las-expectativas-de-los-especialis/encuestas-expectativas-del-se.html) (key `BANXICO_KEY`) | peso forecasts for year-end: median, quartiles, lowest and highest (Peso options tab) | daily check; monthly data |
+| Banco de México (FIX and target rate), [FRED](https://fred.stlouisfed.org) (Fed target, dollar index, VIX), [CFTC Commitments of Traders](https://publicreporting.cftc.gov/resource/gpe5-46if.json) (peso futures) | what drives the peso, and whether it has predicted the peso in the past (Peso options tab) | daily check; futures weekly |
 
 If a source fails, the previous copy in `data/raw/` is used and the page shows a warning.
 
@@ -52,6 +53,10 @@ python3 -m http.server -d site 8000     # then open http://localhost:8000
 ```
 
 At the end the script prints a coverage report: the percentage of countries that have each field.
+
+### Peso options: upcoming dates
+
+`scripts/peso_events.json` is edited by hand from the official calendars linked in it. Past dates drop off by themselves. Add Banxico's decisions for 2027 when it publishes them, and refresh the list about twice a year.
 
 ### Peso options: Citi survey and named bank forecasts
 
