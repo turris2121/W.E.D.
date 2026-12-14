@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14T04:53:18+00:00",
+  "generated_at": "2026-12-14T05:50:12+00:00",
   "count": 197,
   "sources": {
     "countries": {
@@ -114,7 +114,7 @@
     },
     "earnings": {
       "url": "https://finnhub.io",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-14T04:53:18+00:00"
     },
     "taxes": {
@@ -124,7 +124,7 @@
     },
     "crypto": {
       "url": "https://www.coingecko.com + https://alternative.me/crypto/fear-and-greed-index/",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-14T04:53:18+00:00"
     },
     "housing": {
@@ -139,17 +139,17 @@
     },
     "stocks": {
       "url": "https://fred.stlouisfed.org + https://data-explorer.oecd.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-14T04:53:18+00:00"
     },
     "commodities": {
       "url": "https://www.worldbank.org/en/research/commodity-markets + https://fred.stlouisfed.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-14T04:53:18+00:00"
     },
     "currencies": {
       "url": "https://www.ecb.europa.eu/stats/eurofxref + https://data.bis.org + https://fred.stlouisfed.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-14T04:53:18+00:00"
     },
     "purchasing": {
@@ -164,32 +164,32 @@
     },
     "mexico": {
       "url": "https://www.banxico.org.mx/SieAPIRest + https://www.inegi.org.mx/app/api/indicadores",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-14T04:53:18+00:00"
     },
     "pesooptions": {
       "url": "https://pddata.dtcc.com/ppd/cftcdashboard",
       "status": "cached",
-      "fetched_at": "2026-12-14T04:51:57+00:00"
+      "fetched_at": "2026-12-14T05:43:58+00:00"
     },
     "pesobanks": {
       "url": "https://www.banxico.org.mx/SieAPIRest",
       "status": "cached",
-      "fetched_at": "2026-12-14T04:51:57+00:00"
+      "fetched_at": "2026-12-14T05:43:58+00:00"
     },
     "pesooutlook": {
       "url": "https://www.banxico.org.mx/SieAPIRest + https://fred.stlouisfed.org + https://publicreporting.cftc.gov",
       "status": "cached",
-      "fetched_at": "2026-12-14T04:51:57+00:00"
+      "fetched_at": "2026-12-14T05:43:58+00:00"
     },
     "inflation": {
       "url": "https://data.bis.org + https://data-explorer.oecd.org + https://data.worldbank.org + https://www.imf.org/external/datamapper",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-14T04:53:18+00:00"
     },
     "bonds": {
       "url": "https://data-explorer.oecd.org + https://fred.stlouisfed.org + https://data.ecb.europa.eu + https://www.mof.go.jp + https://www.bankofengland.co.uk + https://www.bankofcanada.ca",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-14T04:53:18+00:00"
     },
     "elecfx": {
