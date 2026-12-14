@@ -4,12 +4,13 @@
 Source (free, no key): DTCC Public Price Dissemination, CFTC real-time FX swap data, one file per day.
     https://pddata.dtcc.com/ppd/cftcdashboard
 
-IMPORTANT, what gets published: only SUMMARIES (expected range, weekly totals, expirations, unusual strikes)
+IMPORTANT, what gets published: only SUMMARIES (expected range, weekly totals, expirations, unusual strikes,
+and for the public 3D graph, groups of at least 3 trades, see grouped())
 are returned to fetch_all.py, so only summaries reach data/raw, site/data and the public site. DTCC's terms
 do not say whether single trade records may be republished. The trade history therefore lives in
 data/cache/ (ignored by git; kept between GitHub runs by the workflow cache).
 
-To also see the 3D graph and the trade list on your own computer:
+To see the 3D graph with every single trade, and the trade list, on your own computer:
     python3 scripts/pesooptions.py --local      # updates, then writes site/local/ (ignored by git)
     python3 -m http.server -d site 8000         # open http://localhost:8000/#pesooptions
 Never run --local in the GitHub workflow: everything inside site/ is published, even ignored files.
@@ -53,6 +54,8 @@ CLUSTER_TRADES = 3            # ... from at least this many trades ...
 CLUSTER_RATIO = 3             # ... and this many times the usual day at that strike
 BUCKET = 0.25                 # strikes are grouped in steps of this many pesos
 SOON_DAYS = 30                # "coming up": options expiring within this many days
+GROUP_MIN = 3                 # public 3D graph: a dot needs this many trades ...
+GROUP_TOP = .8                # ... and no single trade above this share of its dollars
 SOON_MIN, SOON_ROWS = 3, 40   # a group needs 3 trades to be published; the largest groups are kept
 
 
@@ -485,6 +488,32 @@ def upcoming(trades, after, day):
     return dict(after=after, totals=totals, rows=sorted(rows[:SOON_ROWS], key=lambda g: (g["e"], g["k"])))
 
 
+def grouped(trades, after):
+    """Open trades for the public 3D graph, combined so that no single trade is published: same trade month,
+    expiration (exact day up to 45 days out, then by week, after 180 days by month), strike step and type."""
+    now, groups, total = dt.date.fromisoformat(after), collections.defaultdict(list), [0, 0]
+    for t in trades:
+        if t["st"] != "open" or t["e"] <= after or not t["u"]:
+            continue
+        e = dt.date.fromisoformat(t["e"])
+        left = (e - now).days
+        when = (("d", t["e"]) if left <= 45 else ("w", (e - dt.timedelta(e.weekday())).isoformat()) if left <= 180
+                else ("m", t["e"][:7]))
+        groups[(t["t"][:7], *when, round(t["k"] / BUCKET) * BUCKET, t["s"])].append(t)
+        total[0] += 1
+        total[1] += t["u"]
+    mean = lambda g, k: dt.date.fromordinal(round(statistics.fmean(dt.date.fromisoformat(t[k][:10]).toordinal() for t in g)))
+    rows = []
+    for (month, kind, when, k, side), g in sorted(groups.items()):
+        usd = sum(t["u"] for t in g)
+        if len(g) < GROUP_MIN or max(t["u"] for t in g) > GROUP_TOP * usd:
+            continue
+        # trade month, average trade day, expiration kind and label, average expiration, strike, type, $M, trades, $M in pairs
+        rows.append([month, mean(g, "t").isoformat(), kind, when, mean(g, "e").isoformat(), k, side, round(usd / 1e6),
+                     len(g), round(sum(t["u"] for t in g if t["m"]) / 1e6)])
+    return dict(after=after, n=total[0], usd=round(total[1] / 1e6), min=GROUP_MIN, rows=rows)
+
+
 def alerts(trades):
     """Large trades and unusual clusters on the latest trade date."""
     if not trades:
@@ -523,7 +552,8 @@ def summarise(db):
                ref=round(daily[ref_day], 2) if daily else None, refDay=ref_day, carry=round(100 * carry, 2),
                ranges=expected_ranges(trades, daily, carry),
                targets=year_end_ranges(trades, daily, carry), weeks=weekly(trades, first), track=track, vols=vols,
-               exps=expirations(trades, after), soon=upcoming(trades, after, day))
+               exps=expirations(trades, after), soon=upcoming(trades, after, day),
+               groups=grouped(trades, after))
     return out, trades
 
 

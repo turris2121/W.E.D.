@@ -1,8 +1,8 @@
 "use strict";
 /* Peso options tab: expected USD/MXN range, unusual strikes, weekly trend and expirations from option trades
    reported to DTCC. Data: data/pesooptions.json (scripts/pesooptions.py), summaries only.
-   On localhost only, the 3D graph and trade list appear when local/pesooptions-trades.json exists
-   (python3 scripts/pesooptions.py --local). That file is never published. */
+   The public 3D graph shows groups of at least 3 trades. On localhost only, it can also show every single trade,
+   when local/pesooptions-trades.json exists (python3 scripts/pesooptions.py --local). That file is never published. */
 
 const po = { d: null, trades: null, cur: [], view: { a: -0.65, b: 0.42, z: 1 }, pts: [], hov: null, R: null, sort: { k: "t", d: -1 }, shown: 100, soon: { days: 30, side: "" }, track: "1 month" };
 const PO_DAY = 864e5;
@@ -36,6 +36,7 @@ async function initPesoOptions() {
   });
   poEl("po-track-h").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { po.track = b.dataset.v; renderPoTrack(); } });
   if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) await poLoadLocal();
+  if (po.single || po.d.groups?.rows.length) poGraph(po.single ? "single" : "groups");
   const show = () => { renderPoTop(); renderPoRange(); renderPoExps(); renderPoOutlook(); renderPoEvents(); renderPoTrack(); renderPoBanks(); renderPoSoon(); renderPoWeeks(); if (po.trades) poDraw(); };
   if (tabState.active === "pesooptions") show();
   document.addEventListener("tabshow", (ev) => { tip.hidden = true; if (ev.detail.name === "pesooptions") show(); });
@@ -280,8 +281,12 @@ function renderPoWeeks() {
     `<tr><td>${poDate(poMs(x.w))}</td><td class="num">${poUsd(x.buy)}</td><td class="num">${poUsd(x.sell)}</td><td class="num">${poUsd(x.unclear)}</td><td class="num">${share(x)}%</td><td class="num">${x.n}</td></tr>`).join("")}</tbody></table>`;
 }
 
-/* ------------------------------- local only: 3D graph and trade list ------------------------------- */
+/* ------------------------------- 3D graph and list: groups (public) or single trades (local only) ------------------------------- */
 const PO_VIEWS = { "3D": [-0.65, 0.42], "Strike by expiration": [-Math.PI / 2, 0], "Strike by trade date": [0, 0], "Expiration by trade date": [0, Math.PI / 2] };
+const poMonth = (s) => poDate(poMs(s + "-01"), { month: "short", year: "numeric" });
+const poExp = (g) => (g.ek === "d" ? poDate(poMs(g.ev)) : g.ek === "w" ? "Week of " + poDate(poMs(g.ev)) : poMonth(g.ev));
+const PO_GCOLS = [["t", "Traded in", (g) => poMonth(g.mo)], ["e", "Expires", poExp], ["k", "Strike near", (g) => g.k.toFixed(2), 1], ["u", "Total size", (g) => poUsd(g.u), 1],
+  ["s", "Type", (g) => PO_NAME[g.s]], ["n", "Trades combined", (g) => g.n, 1], ["pair", "In matched pairs", (g) => (g.pair ? poUsd(g.pair) : "None"), 1]];
 const PO_COLS = [["t", "Traded", (t) => poDate(t.T)], ["e", "Expires", (t) => poDate(t.E)], ["k", "Strike", (t) => t.k.toFixed(4), 1], ["u", "Size", (t) => poUsd(t.u) + (t.c ? "+" : ""), 1],
   ["s", "Type", (t) => PO_NAME[t.s]], ["p", "Premium", (t) => (t.p ? t.p.toLocaleString("en") + " " + t.pc : "not shown"), 1],
   ["y", "Style", (t) => t.y + (t.m ? ", matched pair" : t.g ? ", package" : "")], ["st", "Status", (t) => ({ open: "Open", ended: "Ended early", exercised: "Exercised" })[t.st] || t.st]];
@@ -292,26 +297,42 @@ async function poLoadLocal() {
     if (!r.ok) return;
     const j = await r.json();
     for (const t of j.trades) { t.T = Date.parse(t.t); t.E = poMs(t.e); }
-    po.trades = j.trades; po.last = poMs(j.last);
-  } catch { return; }
-  const sel = (id, label, opts) => `<label>${label}<select id="${id}">${opts.map(([v, l, on]) => `<option value="${v}"${on ? " selected" : ""}>${l}</option>`).join("")}</select></label>`;
+    po.single = j;
+  } catch { /* no local file: show the groups */ }
+}
+
+/* mode "single": every trade, this computer only. mode "groups": what the public page shows. */
+function poGraph(mode) {
+  const G = mode === "groups", g = po.d.groups;
+  po.mode = mode;
+  po.trades = G ? g.rows.map(([mo, t, ek, ev, e, k, s, u, n, pair]) => ({ mo, t, ek, ev, e, k, s, u: u * 1e6, n, pair: pair * 1e6, m: 0, st: "open", T: poMs(t), E: poMs(e) })) : po.single.trades;
+  po.last = poMs(G ? g.after : po.single.last);
+  po.sort = { k: "t", d: -1 };
+  const sum = (f) => po.trades.reduce((a, t) => a + f(t), 0), hide = G ? " hidden" : "";
+  const note = G
+    ? `<strong>Grouped trades, not single ones.</strong> Each dot adds up at least ${g.min} trades made in the same month, with the same type, about the same strike (steps of 0.25 pesos) and the same expiration (the exact day for the next 45 days, then by week or month). A large dot can be many small trades, not one large buyer. It covers ${Math.round((100 * sum((t) => t.u)) / (g.usd * 1e6))}% of the open dollars (${sum((t) => t.n).toLocaleString("en")} of ${g.n.toLocaleString("en")} trades); the rest are left out because their group is too small or is mostly one trade.`
+    : `<strong>Single trades, only on this computer.</strong> Each dot is one reported trade. This version is never published: the public page shows groups of at least ${g?.min ?? 3} trades instead, so the two graphs will not look the same. Data through ${poDate(po.last)}.`;
+  const sel = (id, label, opts, off = "") => `<label${off}>${label}<select id="${id}">${opts.map(([v, l, on]) => `<option value="${v}"${on ? " selected" : ""}>${l}</option>`).join("")}</select></label>`;
   poEl("po-local").innerHTML = `<section class="panel">
-    <div class="panel-head"><h2>Every trade, by trade date, expiration and strike</h2><span class="muted">Only on this computer · not published</span></div>
-    <p class="muted intro">Opens on every open trade that expires in the next 30 days, whenever it was made. Each dot is one trade and its area is the dollar size. Drag to rotate, scroll to zoom, hover for details. The filters apply to this graph and the list below it.</p>
+    <div class="panel-head"><h2>${G ? "Trades in 3D, in groups" : "Every trade in 3D"}: trade date, expiration and strike</h2><span class="muted">${G ? "Public version" : "Only on this computer · not published"}</span></div>
+    ${po.single && g ? `<div class="po-ctl"><div class="seg" id="po-mode" aria-label="Version of the graph"><button type="button" data-v="single" class="${G ? "" : "on"}">Every trade (this computer)</button><button type="button" data-v="groups" class="${G ? "on" : ""}">Groups (public page)</button></div></div>` : ""}
+    <p class="po-notice" role="note">${note}</p>
+    <p class="muted intro">Opens on open trades that expire in the next 30 days, whenever they were made. The area of a dot is its dollar size. Drag to rotate, scroll to zoom, hover or tap for details. The filters apply to this graph and the list below it.</p>
     <div class="po-filters" id="po-filters">
-      ${sel("po-fT", "Traded", [[9999, "Any day", 1], [1, "Latest day"], [7, "Last 7 days"], [30, "Last 30 days"], [90, "Last 90 days"]])}
-      ${sel("po-fE", "Expires", [[7, "Within 7 days"], [30, "Within 30 days", 1], [9999, "Any future date"], [90, "Within 90 days"], [365, "Within 1 year"], [-1, "Include expired"]])}
+      ${sel("po-fT", "Traded", [[9999, "Any day", 1], [1, "Latest day"], [7, "Last 7 days"], [30, "Last 30 days"], [90, "Last 90 days"]], hide)}
+      ${sel("po-fE", "Expires", [[7, "Within 7 days"], [30, "Within 30 days", 1], [9999, "Any future date"], [90, "Within 90 days"], [365, "Within 1 year"], ...(G ? [] : [[-1, "Include expired"]])])}
       ${sel("po-fS", "Type", [["", "All"], ...PO_SIDES.map((k) => [k, PO_NAME[k]])])}
       <label>Strike from<input type="number" id="po-fLo" step="0.1" placeholder="lowest"></label><label>Strike to<input type="number" id="po-fHi" step="0.1" placeholder="highest"></label>
-      ${sel("po-fU", "Minimum size", [[0, "Any size"], [1e6, "$1M"], [1e7, "$10M"], [5e7, "$50M"]])}
-      <label class="po-chk"><input type="checkbox" id="po-fM"> Hide matched pairs</label><label class="po-chk"><input type="checkbox" id="po-fX"> Include ended early</label>
+      ${sel("po-fU", "Minimum size", G ? [[0, "Any size"], [1e7, "$10M"], [1e8, "$100M"], [5e8, "$500M"]] : [[0, "Any size"], [1e6, "$1M"], [1e7, "$10M"], [5e7, "$50M"]])}
+      <label class="po-chk"${hide}><input type="checkbox" id="po-fM"> Hide matched pairs</label><label class="po-chk"${hide}><input type="checkbox" id="po-fX"> Include ended early</label>
     </div>
     <div class="seg" id="po-views">${Object.keys(PO_VIEWS).map((n, i) => `<button type="button" class="${i ? "" : "on"}" data-po-view="${n}">${n}</button>`).join("")}</div>
     <div class="legend" style="margin-top:10px">${PO_SIDES.map((k) => `<span><i class="dot" style="background:${PO_COL[k]}"></i>${PO_NAME[k]}</span>`).join("")}${po.d.ref ? `<span>Gray line: rate near ${po.d.ref.toFixed(2)}</span>` : ""}</div>
     <div class="po-wrap"><canvas id="po-canvas" role="img" aria-label="3D graph of peso option trades; the list below has the same data"></canvas></div>
   </section>
-  <section class="panel"><div class="panel-head"><h2>Trades</h2><span class="muted" id="po-count"></span></div><div class="table-scroll" id="po-table"></div><p style="margin:10px 0 0"><button type="button" class="btn" id="po-more" style="background:none;cursor:pointer">Show 200 more</button></p></section>`;
+  <section class="panel"><div class="panel-head"><h2>${G ? "Groups of trades" : "Trades"}</h2><span class="muted" id="po-count"></span></div><div class="table-scroll" id="po-table"></div><p style="margin:10px 0 0"><button type="button" class="btn" id="po-more" style="background:none;cursor:pointer">Show 200 more</button></p></section>`;
   poEl("po-filters").addEventListener("input", poFilter);
+  poEl("po-mode")?.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && b.dataset.v !== po.mode) poGraph(b.dataset.v); });
   poEl("po-views").addEventListener("click", (e) => { const n = e.target.dataset.poView; if (n) { [po.view.a, po.view.b] = PO_VIEWS[n]; po.view.z = 1; poPress(n); poDraw(); } });
   poEl("po-table").addEventListener("click", (e) => { const th = e.target.closest("th[data-k]"); if (th) { const k = th.dataset.k; po.sort = { k, d: po.sort.k === k ? -po.sort.d : -1 }; poTable(); } });
   poEl("po-more").addEventListener("click", () => { po.shown += 200; poTable(); });
@@ -330,10 +351,10 @@ function poFilter() {
 }
 
 function poTable() {
-  const { k, d } = po.sort, r = po.cur.slice().sort((a, b) => { const x = a[k] ?? -1, y = b[k] ?? -1; return (x < y ? -1 : x > y ? 1 : 0) * d; });
+  const { k, d } = po.sort, cols = po.mode === "groups" ? PO_GCOLS : PO_COLS, r = po.cur.slice().sort((a, b) => { const x = a[k] ?? -1, y = b[k] ?? -1; return (x < y ? -1 : x > y ? 1 : 0) * d; });
   poEl("po-count").textContent = `Showing ${Math.min(po.shown, r.length).toLocaleString("en")} of ${r.length.toLocaleString("en")} · click a column to sort`;
-  poEl("po-table").innerHTML = `<table><thead><tr>${PO_COLS.map(([c, l, , n]) => `<th data-k="${c}" class="${n ? "num" : ""}${c === k ? " sorted" + (d > 0 ? " asc" : "") : ""}">${l}</th>`).join("")}</tr></thead><tbody>${r.slice(0, po.shown).map((t) =>
-    `<tr>${PO_COLS.map(([c, , f, n]) => `<td${n ? ' class="num"' : ""}>${c === "s" ? `<i class="dot" style="background:${PO_COL[t.s]}"></i>` : ""}${esc(f(t))}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  poEl("po-table").innerHTML = `<table><thead><tr>${cols.map(([c, l, , n]) => `<th data-k="${c}" class="${n ? "num" : ""}${c === k ? " sorted" + (d > 0 ? " asc" : "") : ""}">${l}</th>`).join("")}</tr></thead><tbody>${r.slice(0, po.shown).map((t) =>
+    `<tr>${cols.map(([c, , f, n]) => `<td${n ? ' class="num"' : ""}>${c === "s" ? `<i class="dot" style="background:${PO_COL[t.s]}"></i>` : ""}${esc(f(t))}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   poEl("po-more").hidden = po.shown >= r.length;
 }
 
@@ -358,21 +379,23 @@ function poDraw() {
   if (!cur.length) { g.fillStyle = ink2; g.font = F; g.textAlign = "center"; g.fillText("No trades match these filters.", W / 2, H / 2); return; }
   const ca = Math.cos(view.a), sa = Math.sin(view.a), cb = Math.cos(view.b), sb = Math.sin(view.b), square = Math.abs(Math.sin(2 * view.a)) < 1e-6;
   const side = square && view.b === 0, top = square && view.b === Math.PI / 2, flatX = side && Math.abs(sa) < 0.05, flatY = side && !flatX, over = view.b > 1.4;
-  let sx = Math.min(W / 3.5, H / 2.95) * view.z, sy = sx;
-  if (side || top) { sx = (W / 2 - 100) * view.z; sy = (side ? (H / 2 - 60) / Z : H / 2 - 60) * view.z; }
+  const small = W < 560; // phones: fewer, shorter labels
+  let sx = Math.min(W / (small ? 4.1 : 3.5), H / 2.95) * view.z, sy = sx;
+  if (side || top) { sx = (W / 2 - (small ? 62 : 100)) * view.z; sy = (side ? (H / 2 - 60) / Z : H / 2 - 60) * view.z; }
   const pr = (x, y, z) => { const w = x * sa + y * ca; return [W / 2 + (x * ca - y * sa) * sx, H / 2 - 12 - (z * cb + w * sb) * sy, w * cb - z * sb]; };
   const line = (a, b, s, w = 1) => { const p = pr(...a), q = pr(...b); g.strokeStyle = s; g.lineWidth = w; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); };
   const bx = sa >= 0 ? 1 : -1, by = ca >= 0 ? 1 : -1; // the walls farthest from the viewer
-  const days = Math.round((R.x1 - R.x0) / PO_DAY), step = Math.max(1, Math.ceil(days / 6)), xt = [], kt = [];
+  const days = Math.round((R.x1 - R.x0) / PO_DAY), step = Math.max(1, Math.ceil(days / (small ? 3 : 6))), xt = [], kt = [];
   for (let i = 0; i <= days; i += step) xt.push(R.x0 + i * PO_DAY);
   for (let i = 0; R.k0 + i * R.st <= R.k1 + 1e-9; i++) kt.push(R.k0 + i * R.st);
-  const yt = [0, 1, 2, 3, 4, 5, 6].map((i) => R.y0 + (R.sq ? (i / 6) ** 2 : i / 6) * (R.y1 - R.y0));
+  if (small) while (kt.length > 6) for (let i = kt.length - 1 - ((kt.length - 1) % 2 ? 0 : 1); i > 0; i -= 2) kt.splice(i, 1);
+  const yt = (small ? [0, 2, 4, 6] : [0, 1, 2, 3, 4, 5, 6]).map((i) => R.y0 + (R.sq ? (i / 6) ** 2 : i / 6) * (R.y1 - R.y0));
   for (const v of xt) { const x = R.X(v); line([x, -1, -Z], [x, 1, -Z], grid); line([x, by, -Z], [x, by, Z], grid); }
   for (const v of yt) { const y = R.Y(v); line([-1, y, -Z], [1, y, -Z], grid); line([bx, y, -Z], [bx, y, Z], grid); }
   for (const v of kt) { const z = R.K(v); line([-1, by, z], [1, by, z], grid); line([bx, -1, z], [bx, 1, z], grid); }
   const ref = po.d.ref;
   if (ref && ref >= R.k0 && ref <= R.k1 && !over) { const z = R.K(ref); line([-1, by, z], [1, by, z], ink2, 2); line([bx, -1, z], [bx, 1, z], ink2, 2); }
-  const rad = (t) => Math.max(2, Math.sqrt(Math.min(t.u || 0, 1e8) / 1e8) * 13);
+  const rad = (t) => (po.mode === "groups" ? Math.max(2.5, Math.sqrt(Math.min(t.u, 1e9) / 1e9) * 24) : Math.max(2, Math.sqrt(Math.min(t.u || 0, 1e8) / 1e8) * 13));
   for (const t of cur) { const p = pr(R.X(t.T), R.Y(t.E), R.K(t.k)); po.pts.push({ t, x: p[0], y: p[1], d: p[2], r: rad(t) }); }
   po.pts.sort((a, b) => b.d - a.d);
   for (const p of po.pts) {
@@ -380,18 +403,18 @@ function poDraw() {
     if (p.r > 4) { g.globalAlpha = 1; g.strokeStyle = sf; g.lineWidth = 1; g.stroke(); }
   }
   g.globalAlpha = 1; g.textBaseline = "middle";
-  const ctr = pr(0, 0, -Z), put = (s, x, y, bold, al) => { g.font = (bold ? "600 " : "") + F; g.textAlign = al; g.lineWidth = 3; g.strokeStyle = sf; g.strokeText(s, x, y); g.fillStyle = bold ? ink : ink2; g.fillText(s, x, y); };
+  const ctr = pr(0, 0, -Z), base = Math.min(H - 10, Math.max(...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map((q) => pr(q[0], q[1], -Z)[1])) + 34), put = (s, x, y, bold, al) => { g.font = (bold ? "600 " : "") + F; const w = g.measureText(s).width, l = al === "center" ? x - w / 2 : al === "right" ? x - w : x; x += Math.max(0, 2 - l) - Math.max(0, l + w - W + 2); g.textAlign = al; g.lineWidth = 3; g.strokeStyle = sf; g.strokeText(s, x, y); g.fillStyle = bold ? ink : ink2; g.fillText(s, x, y); };
   const out = (p, s, bold, off) => { let dx = p[0] - ctr[0], dy = p[1] - ctr[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; put(s, p[0] + dx * off, p[1] + dy * off, bold, Math.abs(dx) < 0.35 ? "center" : dx > 0 ? "left" : "right"); };
-  const ld = (t) => poDate(t, { month: "short", day: "numeric", year: "2-digit" });
+  const ld = (t, span = (R.y1 - R.y0) / PO_DAY) => (!small ? poDate(t, { month: "short", day: "numeric", year: "2-digit" }) : span > 300 ? poDate(t, { month: "short" }) + " ’" + poDate(t, { year: "2-digit" }) : poMd(t));
   if (!flatY) {
-    const td = days > 300 ? ld : poMd; // show the year when trades span more than one
+    const td = days > 300 ? (v) => ld(v, days) : poMd; // show the year when trades span more than one
     for (const v of xt) { const p = pr(R.X(v), -by, -Z); flatX || top ? put(td(v), p[0], p[1] + 16, 0, "center") : out(p, td(v), 0, 14); }
-    const p = pr(0, -by, -Z); flatX || top ? put("Trade date", p[0], p[1] + 38, 1, "center") : out(p, "Trade date", 1, 52);
+    const p = pr(0, -by, -Z); flatX || top ? put("Trade date", p[0], p[1] + 38, 1, "center") : small ? put("← Trade date", 2, base, 1, "left") : out(p, "Trade date", 1, 52);
   }
   if (!flatX) {
     const n = "Expiration date" + (R.sq ? " (later dates compressed)" : "");
     for (const v of side || top ? yt : yt.slice(1)) { const p = pr(-bx, R.Y(v), -Z); flatY ? put(ld(v), p[0], p[1] + 16, 0, "center") : top ? put(ld(v), p[0] - 10, p[1], 0, "right") : out(p, ld(v), 0, 14); }
-    const p = pr(-bx, 0, -Z); flatY ? put(n, p[0], p[1] + 38, 1, "center") : top ? put(n, 8, pr(-1, 1, -Z)[1] - 18, 1, "left") : out(p, n, 1, 70);
+    const p = pr(-bx, 0, -Z); flatY ? put(n, p[0], p[1] + 38, 1, "center") : top ? put(n, 8, pr(-1, 1, -Z)[1] - 18, 1, "left") : small ? put("Expiration date →", W - 2, base, 1, "right") : out(p, n, 1, 70);
   }
   if (!over) { // strike labels go on the leftmost upright edge
     const e = [[bx, -by], [-bx, by]].sort((a, b) => pr(a[0], a[1], 0)[0] - pr(b[0], b[1], 0)[0])[0];
@@ -407,22 +430,30 @@ function poDraw() {
 
 function poCanvasEvents() {
   const cv = poEl("po-canvas"), tip = poEl("po-tip"), v = po.view;
-  let drag = null;
-  cv.addEventListener("pointerdown", (e) => { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); });
-  for (const n of ["pointerup", "pointercancel"]) cv.addEventListener(n, () => { drag = null; });
+  let drag = null, moved = 0;
+  cv.addEventListener("pointerdown", (e) => { drag = [e.clientX, e.clientY]; moved = 0; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener("pointercancel", () => { drag = null; });
+  cv.addEventListener("pointerup", (e) => { drag = null; if (moved < 6) look(e); }); // a tap shows the details
   cv.addEventListener("pointermove", (e) => {
     if (drag) {
+      moved += Math.abs(e.clientX - drag[0]) + Math.abs(e.clientY - drag[1]);
+      if (moved < 6) return;
       v.a += (e.clientX - drag[0]) * 0.008; v.b = Math.max(0, Math.min(Math.PI / 2, v.b + (e.clientY - drag[1]) * 0.006));
       drag = [e.clientX, e.clientY]; po.hov = null; tip.hidden = true; poPress(""); poDraw(); return;
     }
+    look(e);
+  });
+  function look(e) {
     const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
     let m = null, best = Infinity;
     for (const p of po.pts) { const d = Math.max(0, Math.hypot(p.x - x, p.y - y) - p.r); if (d < 12 && d <= best) { best = d; m = p.t; } }
     if (m !== po.hov) { po.hov = m; poDraw(); }
     if (!m) { tip.hidden = true; return; }
+    const at = { left: e.clientX, top: e.clientY, width: 0, height: 0 };
+    if (po.mode === "groups") { poTip([`${poUsd(m.u)} near ${m.k.toFixed(2)}`, `${m.n} trades combined`, PO_NAME[m.s], `Traded in ${poMonth(m.mo)}`, `Expires: ${poExp(m)}`, ...(m.pair ? [`${poUsd(m.pair)} in matched pairs`] : [])], at); return; }
     poTip([`${poUsd(m.u)}${m.c ? "+" : ""} at ${m.k.toFixed(4).replace(/0{1,2}$/, "")}`, PO_NAME[m.s], `Traded ${poDate(m.T)}, ${m.t.slice(11, 16)} UTC`, `Expires ${poDate(m.E)}`, `Premium ${PO_COLS[5][2](m)}`, PO_COLS[6][2](m),
-      ...(m.n > 1 ? [`Reported ${m.n} times`] : []), ...(m.st !== "open" ? [PO_COLS[7][2](m)] : [])], { left: e.clientX, top: e.clientY, width: 0, height: 0 });
-  });
-  cv.addEventListener("pointerleave", () => { tip.hidden = true; if (po.hov) { po.hov = null; poDraw(); } });
+      ...(m.n > 1 ? [`Reported ${m.n} times`] : []), ...(m.st !== "open" ? [PO_COLS[7][2](m)] : [])], at);
+  }
+  cv.addEventListener("pointerleave", (e) => { if (e.pointerType === "touch") return; tip.hidden = true; if (po.hov) { po.hov = null; poDraw(); } });
   cv.addEventListener("wheel", (e) => { e.preventDefault(); v.z = Math.max(0.6, Math.min(5, v.z * Math.exp(-e.deltaY * 0.0015))); poDraw(); }, { passive: false });
 }

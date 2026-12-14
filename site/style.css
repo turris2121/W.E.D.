@@ -1134,3 +1134,7 @@ table.mx-crisis td.mx-cause { white-space: normal; min-width: 280px; max-width: 
 #po-events-undated h3 { margin-top: 14px; }
 @media (max-width: 600px) { #po-events-table td, #po-events-table th { padding-left: 4px; padding-right: 6px; white-space: normal !important; } }
 #po-track h3 + .table-scroll { margin-top: 6px; }
+.po-notice { margin: 0 0 12px; padding: 10px 12px; border-left: 4px solid var(--warn); border-radius: 6px; background: var(--surface-2); font-size: 13px; }
+.po-filters label[hidden] { display: none; }
+@media (max-width: 600px) { .po-wrap { height: 400px; } }
+@media (pointer: coarse) { .po-wrap canvas { touch-action: pan-y; } } /* swipe up or down scrolls the page, sideways rotates */

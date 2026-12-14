@@ -64,7 +64,7 @@ These have no free automatic feed. After each Citi survey (about every two weeks
 
 ### Peso options: 3D graph on your computer
 
-The public site shows summaries only. To see every trade in a 3D graph and a list, run this and open `http://localhost:8000/#pesooptions`:
+The public page has a 3D graph of groups: every dot combines at least 3 trades. To see every single trade, with a list, run this and open `http://localhost:8000/#pesooptions`:
 
 ```sh
 python3 scripts/pesooptions.py --local
