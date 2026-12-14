@@ -106,7 +106,9 @@ def get(session, url, host, limit, **kw) -> bytes:
             if urlparse(r.url).hostname != host:
                 raise RuntimeError(f"{host}: redirected to another host")
             if r.status_code != 200:
-                raise RuntimeError(f"{host}: HTTP {r.status_code}")
+                why = re.search(r'"error_message":\s*"([^"]*)"', r.raw.read(2000, decode_content=True).decode("utf-8", "replace"))
+                key = os.environ.get("FRED_KEY", "").strip() or "\0"
+                raise RuntimeError(f"{host}: HTTP {r.status_code} {why.group(1).replace(key, '***') if why else ''}".strip())
             body = b""
             for part in r.iter_content(65536):
                 body += part
@@ -365,16 +367,23 @@ def main() -> None:
 
     s = requests.Session()
     s.headers["User-Agent"] = "Mozilla/5.0 (monthly data script)"
-    errors, abroad = {}, {}
+    errors, abroad, us, missing = {}, {}, {}, []
     for k, f in (("guatemala", guatemala), ("salvador", salvador)):
         try:
             abroad[k] = f(s, today)
         except Exception as e:  # noqa: BLE001 - keep the last good copy and say so
             errors[k] = f"{type(e).__name__}: {e}"[:200]
             if k not in old.get("inputs", {}):
-                raise SystemExit(f"{k}: {errors[k]}") from None
+                missing.append(f"{k}: {errors[k]}")
+                continue
             abroad[k] = {ym(m): v for m, v in old["inputs"][k].items()}
-    us = {"jobs": [fred(s, JOBS)], "wages": [fred(s, WAGES)], "states": [fred(s, x) for x in STATES]}
+    for k, ids in (("jobs", (JOBS,)), ("wages", (WAGES,)), ("states", STATES)):
+        try:
+            us[k] = [fred(s, x) for x in ids]
+        except Exception as e:  # noqa: BLE001 - report every broken source at once
+            missing.append(f"{k}: {type(e).__name__}: {e}"[:300])
+    if missing:
+        raise SystemExit("Sources failed: " + " | ".join(missing))
     base = {"last": {t + 1: v for t, v in g.items()}, "peso": growth(fx, 1),
             **{k: growth(v) for k, v in abroad.items()}}
 
@@ -431,4 +440,11 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        main()
+    except (Exception, SystemExit) as e:  # noqa: BLE001 - shown on the run's public page; messages never hold the key
+        line = e.__traceback__
+        while line.tb_next:
+            line = line.tb_next
+        print(f"::error::{type(e).__name__}: {e} (line {line.tb_lineno})")
+        sys.exit(1)
