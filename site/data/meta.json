@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14T05:50:12+00:00",
+  "generated_at": "2026-12-14T06:59:07+00:00",
   "count": 197,
   "sources": {
     "countries": {
@@ -66,6 +66,11 @@
       "url": "https://www.census.gov/foreign-trade",
       "status": "cached",
       "fetched_at": "2026-12-13T07:41:35+00:00"
+    },
+    "ussea": {
+      "url": "https://www.census.gov/foreign-trade",
+      "status": "ok",
+      "fetched_at": "2026-12-14T06:59:07+00:00"
     },
     "labour": {
       "url": "https://ilostat.ilo.org (SDMX API)",
