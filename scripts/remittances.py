@@ -7,7 +7,9 @@ the new signals was tested. Do not tune it to the results: add a dated note inst
 
 Sources: Banxico SE27803 and SF17908 (from data/raw/mexico.json), FRED/ALFRED (FRED_KEY; first-published values),
 Banco de Guatemala (xlsx) and Banco Central de Reserva de El Salvador (extra test only). Honduras was dropped on
-2026-12-14, before testing: its central bank's site does not pass the security certificate check.
+2026-12-14, before testing: its central bank's site does not pass the security certificate check. El Salvador's site
+refuses GitHub's servers, so its test uses a dated copy, data/raw/remittances_salvador.json, which is refreshed by hand
+from a normal computer with: python scripts/remittances.py --salvador
 
 Writes data/raw/remittances.json. Rows in "estimates" are never edited; their scores go in "scores".
 Run: python scripts/remittances.py  (GitHub workflow: .github/workflows/remittances.yml)
@@ -33,6 +35,7 @@ import requests
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
 OUT = RAW / "remittances.json"
+SV = RAW / "remittances_salvador.json"
 JOBS, WAGES, STATES = "LNU02000009", "CES2000000030", ("CANA", "TXNA")
 SPEC = {
     "fixed_on": "2026-12-14",
@@ -269,25 +272,28 @@ def predict(t, x, g, cols):
 def run_tests(g, base, us):
     months = [t for t in range(START + FIRST_TEST, max(g) + 1)]
     pred, real = {m: {} for m in MODELS}, 0
-    need = sorted({c for cols in MODELS.values() for c in cols})
+    need = sorted({c for cols in MODELS.values() for c in cols} - {"salvador"})
     for t in months:
         x, ok = signals_at(t, (release(t) - timedelta(days=1)).isoformat(), base, us)
         if any(t not in x[c] for c in need):
             raise RuntimeError(f"{name(t)}: a signal is missing")
         real += ok
         for m, cols in MODELS.items():
+            if "salvador" in cols and t not in x["salvador"]:
+                continue  # after the last month of the saved copy
             pred[m][t] = predict(t, x, g, cols)[0]
     pred["same growth"] = {t: g[t - 1] for t in months}
-    err = {m: {t: g[t] - p[t] for t in months} for m, p in pred.items()}
+    err = {m: {t: g[t] - p[t] for t in p} for m, p in pred.items()}
     rmse = lambda e, s: math.sqrt(np.mean([v * v for t, v in e.items() if t >= s]))
     table = []
     for m, e in err.items():
         row = {"model": m, "full": round(rmse(e, 0), 2), "since_2022": round(rmse(e, RECENT), 2)}
         if m != "last":
+            ref = {t: err["last"][t] for t in e}
             for tag, s in (("full", 0), ("since_2022", RECENT)):
-                d = [err["last"][t] ** 2 - e[t] ** 2 for t in months if t >= s]
+                d = [ref[t] ** 2 - e[t] ** 2 for t in e if t >= s]
                 row[f"dm_t_{tag}"] = round(float(np.mean(d) / math.sqrt(nw_var(d, 3))), 2)
-            row["beats"] = bool(rmse(e, 0) < rmse(err["last"], 0) and rmse(e, RECENT) < rmse(err["last"], RECENT)
+            row["beats"] = bool(rmse(e, 0) < rmse(ref, 0) and rmse(e, RECENT) < rmse(ref, RECENT)
                                 and row["dm_t_full"] > 1.645)
         table.append(row)
     a, b = err["formula without Guatemala"], err["formula"]
@@ -368,15 +374,16 @@ def main() -> None:
     s = requests.Session()
     s.headers["User-Agent"] = "Mozilla/5.0 (monthly data script)"
     errors, abroad, us, missing = {}, {}, {}, []
-    for k, f in (("guatemala", guatemala), ("salvador", salvador)):
-        try:
-            abroad[k] = f(s, today)
-        except Exception as e:  # noqa: BLE001 - keep the last good copy and say so
-            errors[k] = f"{type(e).__name__}: {e}"[:200]
-            if k not in old.get("inputs", {}):
-                missing.append(f"{k}: {errors[k]}")
-                continue
-            abroad[k] = {ym(m): v for m, v in old["inputs"][k].items()}
+    sv = json.loads(SV.read_text())
+    abroad["salvador"] = {ym(m): v for m, v in sv["series"].items()}
+    try:
+        abroad["guatemala"] = guatemala(s, today)
+    except Exception as e:  # noqa: BLE001 - keep the last good copy and say so
+        errors["guatemala"] = f"{type(e).__name__}: {e}"[:200]
+        if "guatemala" in old.get("inputs", {}):
+            abroad["guatemala"] = {ym(m): v for m, v in old["inputs"]["guatemala"].items()}
+        else:
+            missing.append(f"guatemala: {errors['guatemala']}")
     for k, ids in (("jobs", (JOBS,)), ("wages", (WAGES,)), ("states", STATES)):
         try:
             us[k] = [fred(s, x) for x in ids]
@@ -388,7 +395,9 @@ def main() -> None:
             **{k: growth(v) for k, v in abroad.items()}}
 
     last = max(g)
-    tested = {k: ({**v, last: v[last - 1]} if last not in v else v) for k, v in base.items()}
+    tested = dict(base)
+    if last not in tested["guatemala"]:
+        tested["guatemala"] = {**tested["guatemala"], last: tested["guatemala"][last - 1]}
     tests, err = run_tests(g, tested, us)
     verdict = next(r for r in tests["table"] if r["model"] == "formula")["beats"]
 
@@ -421,8 +430,8 @@ def main() -> None:
 
     out = {"spec": SPEC, "reproduced": repro, "formula_beats_last_month": verdict, "tests": tests,
            "who_moves_first": who_moves_first(g, base["peso"]), "notes": notes(err), "estimates": estimates,
-           "scores": scores, "inputs": {k: {name(m): v for m, v in d.items()} for k, d in abroad.items()},
-           "errors": errors}
+           "scores": scores, "inputs": {k: {name(m): v for m, v in d.items()} for k, d in abroad.items() if k != "salvador"},
+           "salvador_copy": {"saved_on": sv["saved_on"], "to": max(sv["series"])}, "errors": errors}
     if {k: v for k, v in old.items() if k != "updated"} != json.loads(json.dumps(out)):
         OUT.write_text(json.dumps({"updated": now.isoformat(timespec="seconds"), **out}, ensure_ascii=False, indent=1))
         print("Saved", OUT.relative_to(ROOT))
@@ -441,8 +450,19 @@ def main() -> None:
 
 if __name__ == "__main__":
     try:
+        if "--salvador" in sys.argv:
+            s = requests.Session()
+            s.headers["User-Agent"] = "Mozilla/5.0 (monthly data script)"
+            SV.write_text(json.dumps({"saved_on": date.today().isoformat(), "unit": "US$ million",
+                                      "source": "Banco Central de Reserva de El Salvador",
+                                      "url": "https://estadisticas.bcr.gob.sv/serie/ingresos-mensuales-de-remesas-familiares",
+                                      "series": {name(m): v for m, v in sorted(salvador(s, date.today()).items())}},
+                                     ensure_ascii=False, indent=1))
+            sys.exit(0)
         main()
     except (Exception, SystemExit) as e:  # noqa: BLE001 - shown on the run's public page; messages never hold the key
+        if isinstance(e, SystemExit) and not e.code:
+            raise
         line = e.__traceback__
         while line.tb_next:
             line = line.tb_next
