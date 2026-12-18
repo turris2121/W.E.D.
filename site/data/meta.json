@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T06:03:09+00:00",
+  "generated_at": "2026-12-18T06:23:36+00:00",
   "count": 197,
   "sources": {
     "countries": {
@@ -14,7 +14,7 @@
     },
     "fx": {
       "url": "https://www.exchangerate-api.com (open.er-api.com)",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-18T06:03:09+00:00"
     },
     "politics": {
@@ -39,7 +39,7 @@
     },
     "macro": {
       "url": "https://data-explorer.oecd.org + https://db.nomics.world (IMF WEO, EIA STEO) + https://data.worldbank.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-18T06:03:09+00:00"
     },
     "trade": {
@@ -69,7 +69,7 @@
     },
     "border": {
       "url": "https://data.bts.gov/Research-and-Statistics/Border-Crossing-Entry-Data/keg4-3bc2",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-18T06:03:09+00:00"
     },
     "ussea": {
@@ -124,7 +124,7 @@
     },
     "earnings": {
       "url": "https://finnhub.io",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-18T06:03:09+00:00"
     },
     "taxes": {
@@ -134,7 +134,7 @@
     },
     "crypto": {
       "url": "https://www.coingecko.com + https://alternative.me/crypto/fear-and-greed-index/",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-18T06:03:09+00:00"
     },
     "housing": {
@@ -149,17 +149,17 @@
     },
     "stocks": {
       "url": "https://fred.stlouisfed.org + https://data-explorer.oecd.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-18T06:03:09+00:00"
     },
     "commodities": {
       "url": "https://www.worldbank.org/en/research/commodity-markets + https://fred.stlouisfed.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-18T06:03:09+00:00"
     },
     "currencies": {
       "url": "https://www.ecb.europa.eu/stats/eurofxref + https://data.bis.org + https://fred.stlouisfed.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-18T06:03:09+00:00"
     },
     "purchasing": {
@@ -174,37 +174,37 @@
     },
     "mexico": {
       "url": "https://www.banxico.org.mx/SieAPIRest + https://www.inegi.org.mx/app/api/indicadores",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-18T06:03:09+00:00"
     },
     "pesooptions": {
       "url": "https://pddata.dtcc.com/ppd/cftcdashboard",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-18T06:03:09+00:00"
     },
     "pesobanks": {
       "url": "https://www.banxico.org.mx/SieAPIRest",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-18T06:03:09+00:00"
     },
     "pesooutlook": {
       "url": "https://www.banxico.org.mx/SieAPIRest + https://fred.stlouisfed.org + https://publicreporting.cftc.gov",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-18T06:03:09+00:00"
     },
     "inflation": {
       "url": "https://data.bis.org + https://data-explorer.oecd.org + https://data.worldbank.org + https://www.imf.org/external/datamapper",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-18T06:03:09+00:00"
     },
     "bonds": {
       "url": "https://data-explorer.oecd.org + https://fred.stlouisfed.org + https://data.ecb.europa.eu + https://www.mof.go.jp + https://www.bankofengland.co.uk + https://www.bankofcanada.ca",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-18T06:03:09+00:00"
     },
     "elecfx": {
       "url": "https://query.wikidata.org + https://www.parlgov.org + https://data.bis.org + https://www.ecb.europa.eu",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-18T06:03:09+00:00"
     },
     "internet": {
