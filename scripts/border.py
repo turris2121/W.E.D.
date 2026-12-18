@@ -16,10 +16,13 @@ same 4-digit code BTS uses. Months come out about 5-8 weeks after they end and a
 from __future__ import annotations
 
 import datetime as dt
+import os
 
 import trade  # scripts/trade.py: CENSUS_KEY and number parsing
 
 BTS = "https://data.bts.gov/resource/keg4-3bc2.json"
+BTS_KEY = os.environ.get("BTS_KEY", "").strip()  # optional Socrata app token: higher request limits
+TOKEN_NOTE: list[str] = []
 CENSUS_PORTS = "https://api.census.gov/data/timeseries/intltrade/imports/porths"
 TRANSBORDER_PAGE = "https://www.bts.gov/topics/transborder-raw-data"
 MEXICO = "2010"   # Census country code
@@ -44,8 +47,14 @@ def _bts(session) -> dict:
               "$where": f"border='US-Mexico Border' AND measure in('Trucks','Trains') AND port_code in({codes})"
                         f" AND date>='{FIRST_YEAR}-01-01'",
               "$limit": 50000, "$order": "date"}
-    r = session.get(BTS, params=params, timeout=120)
-    r.raise_for_status()
+    try:
+        r = session.get(BTS, params=params, timeout=120, headers={"X-App-Token": BTS_KEY} if BTS_KEY else None)
+        if BTS_KEY and r.status_code in (401, 403):  # token rejected: the data are public, so read them without it
+            TOKEN_NOTE.append(f"BTS_KEY rejected (HTTP {r.status_code}); read without it")
+            r = session.get(BTS, params=params, timeout=120)
+        r.raise_for_status()
+    except Exception as e:  # noqa: BLE001 - the token never appears in errors (they end up in meta.json)
+        raise RuntimeError(("BTS: " + str(e)).replace(BTS_KEY, "***") if BTS_KEY else "BTS: " + str(e)) from None
     out: dict = {}
     for x in r.json():
         cell = out.setdefault(x["port_code"], {}).setdefault(x["date"][:7], [0, 0])
@@ -102,6 +111,8 @@ def _transborder_status(session) -> str:
 
 def fetch_border(session) -> dict:
     raw = {"bts": _bts(session), "transborder": _transborder_status(session)}
+    if TOKEN_NOTE:
+        raw["bts_note"] = TOKEN_NOTE[-1]
     try:
         raw["census"] = _census(session)
     except Exception as e:  # noqa: BLE001  - counts still publish without values
@@ -127,4 +138,5 @@ def build_border(raw: dict, fetched_at: str) -> dict:
         "last": {"counts": last("trucks"), "value": last("value")},
         "value_kind": "land",  # truck + rail (+ pipeline): Census does not split land modes
         "transborder": raw.get("transborder"), "census_error": raw.get("census_error"),
+        "bts_note": raw.get("bts_note"),
     }
