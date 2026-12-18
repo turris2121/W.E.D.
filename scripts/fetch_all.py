@@ -19,6 +19,7 @@ from pathlib import Path
 
 import alerts  # scripts/alerts.py (daily Telegram alerts: debt, interest, premium, reserves, currency)
 import banking  # scripts/banking.py (private banks: structure, deposit insurance, run-risk lights)
+import border  # scripts/border.py (Indicators > Border crossings: trucks, trains and value by US-Mexico port)
 import bonds  # scripts/bonds.py (government bond yields, yield curves, real yields, recession signal)
 import commodities  # scripts/commodities.py (World Bank Pink Sheet + FRED daily oil and gas)
 import connect  # scripts/connect.py (one indicator table + cross-links from every tab's output; runs last)
@@ -81,6 +82,7 @@ MAX_AGE_HOURS = {
     "us_customs": 24,
     "services": 24 * 7,
     "census": 24,
+    "border": 24,          # BTS crossings (no key) + Census port values (CENSUS_KEY): monthly
     "ussea": 24,           # US Census (key CENSUS_KEY): monthly; two requests a day
     "labour": 24 * 7,      # ILOSTAT updates monthly at most; weekly is plenty
     "food": 24 * 7,        # FAOSTAT bulk files; re-downloaded only when FAO publishes a new version
@@ -128,6 +130,7 @@ SOURCE_URLS = {
     "us_customs": "https://fiscaldata.treasury.gov + https://comtradeplus.un.org",
     "services": "https://data-explorer.oecd.org (OECD-WTO BaTIS)",
     "census": "https://www.census.gov/foreign-trade",
+    "border": "https://data.bts.gov/Research-and-Statistics/Border-Crossing-Entry-Data/keg4-3bc2",
     "ussea": "https://www.census.gov/foreign-trade",
     "labour": "https://ilostat.ilo.org (SDMX API)",
     "food": "https://www.fao.org/faostat/ (bulk downloads)",
@@ -450,6 +453,7 @@ FETCHERS = {
     "us_customs": lambda: trade.fetch_us_customs(SESSION, (load_cache("us_customs") or {}).get("data")),
     "services": lambda: trade.fetch_services(SESSION),
     "census": lambda: trade.fetch_census(SESSION),
+    "border": lambda: border.fetch_border(SESSION),
     "ussea": lambda: seaimports.fetch_ussea(SESSION),
     "labour": lambda: labour.fetch_labour(SESSION),
     "food": lambda: food.fetch_food(SESSION, (load_cache("food") or {}).get("data")),
@@ -1030,6 +1034,9 @@ def main() -> int:
         (OUT / "trade.json").write_text(json.dumps(t, ensure_ascii=False, separators=(",", ":")))
         log(f"Wrote trade for {len(t['economies'])} economies, {len(t['pairs'])} pairs, {len(t['insights'])} insights")
 
+    if src.get("border"):  # Indicators > Border crossings (site/border.js)
+        bx = border.build_border(src["border"], status["border"]["fetched_at"])
+        (OUT / "border.json").write_text(json.dumps(bx, ensure_ascii=False, separators=(",", ":")))
     if src.get("ussea"):  # read by the boats page of the IE.T. repository, not by a tab here
         sea = seaimports.build_ussea(src["ussea"], status["ussea"]["fetched_at"])
         (OUT / "ussea.json").write_text(json.dumps(sea, ensure_ascii=False, separators=(",", ":")))
