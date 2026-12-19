@@ -1,5 +1,5 @@
 "use strict";
-/* Tab bar, grouped in bundles (Government / Industry / Society / Econometric model / Indicators).
+/* Tab bar, grouped in bundles (Government / Industry / Society / Econometric model / Mexico / Indicators).
    The active tab lives in the URL hash so links work: #trade, #trade/CHN, #trade/USA-CHN, #banks/JP.
    Country detail links (#FRA, upper case) are handled by app.js and keep working on any tab.
    Load order: banks.js, then this file. banks.js has its own 3-tab versions of initTabs/tabHash;
@@ -18,9 +18,10 @@ const BUNDLES = [
              { label: "Markets", tabs: ["earnings", "stocks", "commodities", "crypto"] }] },
   { id: "society", label: "Society", hint: "How people live", tabs: ["food", "health", "labour", "costs", "purchasing", "housing", "education", "mood", "happiness", "unhappiness"] },
   { id: "model", label: "Econometric model", hint: "Projections, recession risk and scenarios", tabs: ["forecast", "recession", "scenario", "modeldata", "connections", "elecfx"] },
-  { id: "indicators", label: "Indicators", hint: "What moves each currency; US-Mexico border crossings", tabs: ["mexico", "pesooptions", "ix-usa", "ix-eur", "ix-chn", "ix-jpn", "ix-gbr", "ix-ind", "ix-rus", "ix-can", "ix-bra", "ix-kor", "ix-aus", "ix-tur", "ix-idn", "ix-che", "ix-pol", "ix-arg", "ix-swe", "bx-all", "bx-2304", "bx-2506", "bx-2305", "bx-2401", "bx-2507", "bx-2604", "bx-2301", "bx-2303", "bx-2408", "bx-2402", "bx-2302", "bx-2505", "bx-2309", "bx-2608", "bx-2310", "bx-2307", "bx-2601", "bx-2406", "bx-2404", "bx-2403", "bx-2603", "bx-2602"],
-    groups: [{ label: "Currencies", tabs: ["mexico", "pesooptions", "ix-usa", "ix-eur", "ix-chn", "ix-jpn", "ix-gbr", "ix-ind", "ix-rus", "ix-can", "ix-bra", "ix-kor", "ix-aus", "ix-tur", "ix-idn", "ix-che", "ix-pol", "ix-arg", "ix-swe"] },
+  { id: "mexico", label: "Mexico", hint: "The peso and the US-Mexico border crossings", tabs: ["mexico", "pesooptions", "bx-all", "bx-2304", "bx-2506", "bx-2305", "bx-2401", "bx-2507", "bx-2604", "bx-2301", "bx-2303", "bx-2408", "bx-2402", "bx-2302", "bx-2505", "bx-2309", "bx-2608", "bx-2310", "bx-2307", "bx-2601", "bx-2406", "bx-2404", "bx-2403", "bx-2603", "bx-2602"],
+    groups: [{ label: "Peso", tabs: ["mexico", "pesooptions"] },
              { label: "Border crossings", tabs: ["bx-all", "bx-2304", "bx-2506", "bx-2305", "bx-2401", "bx-2507", "bx-2604", "bx-2301", "bx-2303", "bx-2408", "bx-2402", "bx-2302", "bx-2505", "bx-2309", "bx-2608", "bx-2310", "bx-2307", "bx-2601", "bx-2406", "bx-2404", "bx-2403", "bx-2603", "bx-2602"] }] },
+  { id: "indicators", label: "Indicators", hint: "What moves each currency", tabs: ["ix-usa", "ix-eur", "ix-chn", "ix-jpn", "ix-gbr", "ix-ind", "ix-rus", "ix-can", "ix-bra", "ix-kor", "ix-aus", "ix-tur", "ix-idn", "ix-che", "ix-pol", "ix-arg", "ix-swe"] },
 ];
 const DEFAULT_TAB = "elections"; // landing page; Countries stays first in the Government row
 const bundleState = { active: "government", last: {} };
