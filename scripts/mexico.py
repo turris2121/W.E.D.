@@ -58,7 +58,7 @@ VARS = {
     "foreign_bonds": ("Foreign holdings of government bonds", "External", "banxico", "SF65218", "last", "pct", False, "MXN million"),
     "m2": ("Money supply (M2)", "Money & public debt", "banxico", "SF311418", "avg", "pct", True, "MXN thousand"),
     "base": ("Monetary base", "Money & public debt", "banxico", "SF29652", "avg", "pct", True, "MXN million"),
-    "debt": ("Public-sector net debt", "Money & public debt", "banxico", "SG193", "avg", "pct", True, "MXN million"),
+    "debt": ("Public-sector net debt", "Money & public debt", "banxico", "SG193", "avg", "pct", True, "MXN billion"),  # thousand million: 18,708 in Sep 2026 = MXN 18.7 trillion, about half of GDP
     "stocks": ("Stock market (S&P/BMV IPC)", "Markets", "ts", "stocks", "avg", "pct", False, "index"),
 }
 FIRST_YEAR = 2000          # yearly changes from 2001
