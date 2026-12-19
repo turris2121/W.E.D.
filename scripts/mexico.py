@@ -77,6 +77,7 @@ CURVE = {
     "m30": ("30 years", 30 * 365, "SF60696", 45),
 }
 FUNDING = "SF43773"  # bank funding rate, volume-weighted median: the overnight point before the 2008 target
+FIX_DAILY = "SF43718"  # daily FIX peso rate, for the event study of the Calendar tab
 IN_PESOS = ["debt", "base", "m2", "foreign_bonds"]  # mirror the peso partly by construction
 
 
@@ -106,7 +107,7 @@ def fetch_mexico(session) -> dict:
         raise RuntimeError("BANXICO_KEY / INEGI_KEY not set")
     out, errors = {}, {}
     ids = [v[3] for v in VARS.values() if v[2] == "banxico"]
-    ids += [c[2] for c in CURVE.values() if c[2] not in ids] + [FUNDING]
+    ids += [c[2] for c in CURVE.values() if c[2] not in ids] + [FUNDING, FIX_DAILY]
     end =dt.date.today().isoformat()
     for i in range(0, len(ids), 10):
         chunk = ",".join(ids[i:i + 10])
@@ -448,6 +449,75 @@ def _mprev(m: str) -> str:
     return f"{y - 1}-12" if mo == 1 else f"{y}-{mo - 1:02d}"
 
 
+EVENTS = ROOT / "scripts" / "mx_events.json"   # past dates by type (official sources, see the file)
+MXDATES = ROOT / "site" / "mxdates.js"        # the calendar's dates: added to the study once they have passed
+MXD_TYPE = [("banxico", "Banxico interest-rate decision"), ("fed", "US Fed interest-rate decision"), ("usjobs", "US jobs report"),
+            ("uscpi", "US inflation (CPI)"), ("mxinfl", "Mexico inflation, "), ("mxelec", "Mexico: federal midterm election"),
+            ("uselec", "US presidential election"), ("budget", "Paquete Económico")]
+EV_DAYS = 5  # days shown before and after each date
+
+
+def _event_dates() -> dict:
+    doc = json.loads(EVENTS.read_text())
+    types = {k: {**v, "dates": set(v["dates"])} for k, v in doc["types"].items()}
+    today = dt.date.today().isoformat()
+    if MXDATES.exists():
+        for line in MXDATES.read_text().splitlines():
+            line = line.strip().rstrip(",")
+            if not line.startswith('["'):
+                continue
+            row = json.loads(line)
+            if row[0] >= today or len(row) > 5:  # future, or only estimated by rule
+                continue
+            for k, pat in MXD_TYPE:
+                if pat in row[2] and (k != "mxinfl" or "(monthly)" in row[2]):
+                    types[k]["dates"].add(row[0])
+    return types
+
+
+def event_study(s: dict) -> dict | None:
+    """How the peso moves around each type of date. Move = % change of the daily FIX rate from the trading day before
+    the date to the trading day after it (+ = stronger peso), so news that lands after the noon FIX is counted too.
+    Each type is compared with every 2-day move over the same years ("a normal day")."""
+    fx = s.get(FIX_DAILY) or {}
+    days = sorted(d for d, v in fx.items() if v)
+    if len(days) < 1000:
+        return None
+    lv = np.array([fx[d] for d in days])
+    r2 = np.full(len(days), np.nan)
+    r2[1:-1] = 100 * np.log(lv[:-2] / lv[2:])          # 2-day move centred on day i, + = stronger peso
+    r1 = np.full(len(days), np.nan)
+    r1[1:] = 100 * np.log(lv[:-1] / lv[1:])             # 1-day move into day i
+    rng = np.random.default_rng(7)
+    out = {}
+    for k, v in _event_dates().items():
+        idx = sorted({int(np.searchsorted(days, d)) for d in v["dates"]})
+        idx = [i for i in idx if EV_DAYS < i < len(days) - EV_DAYS and days[i] >= days[0]]
+        if len(idx) < 8:
+            continue
+        lo, hi = idx[0], idx[-1]
+        base = r2[lo:hi + 1]
+        base = base[~np.isnan(base)]
+        ev = r2[idx]
+        a_ev, a_base = float(np.mean(np.abs(ev))), float(np.mean(np.abs(base)))
+        sims = np.abs(rng.choice(base, size=(2000, len(idx)))).mean(axis=1)  # same number of random days
+        path = []
+        b1 = np.abs(r1[lo:hi + 1]); b1 = float(np.nanmean(b1))
+        for j in range(-EV_DAYS, EV_DAYS + 1):
+            path.append(round(float(np.nanmean(np.abs(r1[[i + j for i in idx]]))) / b1, 3))
+        big = sorted(idx, key=lambda i: -abs(r2[i]))[:5]
+        out[k] = {"label": v["label"], "source": v["source"], "approx": bool(v.get("approx")), "n": len(idx),
+                  "from": days[lo], "to": days[hi],
+                  "abs": round(a_ev, 3), "abs_normal": round(a_base, 3), "ratio": round(a_ev / a_base, 3),
+                  "p": round(float((sims >= a_ev).mean()), 4),
+                  "stronger": round(100 * float((ev > 0).mean())), "mean": round(float(ev.mean()), 3),
+                  "path": path, "big": [[days[i], round(float(r2[i]), 2)] for i in sorted(big)]}
+    if not out:
+        return None
+    order = sorted(out, key=lambda k: -out[k]["ratio"])
+    return {"types": out, "order": order, "days": EV_DAYS, "series": ("Banxico", FIX_DAILY), "first": days[0], "last": days[-1]}
+
+
 def build_mexico(raw: dict | None, out: Path) -> dict:
     if not raw:
         raise RuntimeError("no Mexico data")
@@ -512,6 +582,7 @@ def build_mexico(raw: dict | None, out: Path) -> dict:
         "seasonal": seasonal,
         "rategap": rate_gap(levels),
         "debt": debt_pattern(s),
+        "events": event_study(s),
         "curves": yield_curves(s),
         "errors": raw.get("errors") or {},
     }
