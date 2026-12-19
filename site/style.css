@@ -1190,3 +1190,9 @@ td.mxf-wrap { white-space: normal; min-width: 220px; font-size: 13px; }
 .mxd-months { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px 24px; }
 .mxd-months h3 { margin: 0 0 4px; font-size: 14px; }
 @media (max-width: 900px) { .mxd-cols { grid-template-columns: 1fr; } .mxd-chip { -webkit-line-clamp: 1; } }
+
+/* Deep-dive tabs (#5 Consumer confidence): long text in table cells wraps; wide tables scroll */
+.dd .dd-tbl { overflow-x: auto; margin: 8px 0 12px; }
+.dd .dd-tbl td { white-space: normal; vertical-align: top; }
+.dd .dd-tbl th { cursor: default; }
+.dd .panel p, .dd .panel li { max-width: 980px; line-height: 1.5; }

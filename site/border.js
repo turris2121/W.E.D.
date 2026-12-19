@@ -28,7 +28,7 @@ const bxTipHide = () => { const t = document.getElementById("tip"); if (t) t.hid
 // The "all ports" series: month-by-month sums over every port.
 function bxAll(d) {
   const n = d.months.length, sum = (k) => Array.from({ length: n }, (_, i) => bxSum(d.ports.map((p) => p[k][i])));
-  return { code: "all", name: "All US-Mexico ports", state: "", rail: true, trucks: sum("trucks"), trains: sum("trains"), value: sum("value") };
+  return { code: "all", name: "All US-Mexico crossings", state: "", rail: true, trucks: sum("trucks"), trains: sum("trains"), value: sum("value") };
 }
 
 // Rows for the chart: the 12 months of a year, or one row per year.
@@ -141,8 +141,9 @@ function bxRender(code) {
   if (!p) { pane.innerHTML = '<section class="panel empty">No data for this port.</section>'; return; }
   const years = [...new Set(d.months.map((m) => m.slice(0, 4)))];
   const view = BX.view[code] || "months", year = BX.year[code] || years[years.length - 1];
-  const head = code === "all" ? "All 22 US-Mexico ports with truck traffic" : `${p.name}, ${p.state} (port ${p.code})`;
+  const head = code === "all" ? "All 22 US-Mexico crossings with truck traffic" : `${p.name}, ${p.state} (port ${p.code})`;
   pane.innerHTML = `<section class="panel"><div class="panel-head"><h2>${esc(head)}: trucks and trains entering the US, and the value Mexico sends</h2></div>
+    ${code === "all" ? '<p class="muted intro">Each crossing is a US port of entry, which can include more than one bridge.</p>' : ""}
     <div class="filters bx-ctl"><label>Year <select data-bx="year">${years.map((y) => `<option${y === year ? " selected" : ""}>${y}</option>`).join("")}</select></label>
     <div class="seg" role="group" aria-label="View"><button type="button" data-bx="months" aria-pressed="${view === "months"}"${view === "months" ? ' class="on"' : ""}>Month by month</button>
     <button type="button" data-bx="years" aria-pressed="${view === "years"}"${view === "years" ? ' class="on"' : ""}>Year by year</button></div></div>

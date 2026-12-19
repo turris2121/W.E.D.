@@ -1196,6 +1196,15 @@ def main() -> int:
             log(f"Wrote Mexico ({mx['vars']} variables, {mx['years']} years)")
         except Exception as e:  # noqa: BLE001
             log(f"Mexico failed: {type(e).__name__}: {e}")
+    try:  # Remittances tab: copy of the remittances estimate (scripts/remittances.py, own workflow) without the long inputs
+        rf = RAW / "remittances.json"
+        if rf.exists():
+            rm = json.loads(rf.read_text())
+            rm.pop("inputs", None)
+            (OUT / "remittances.json").write_text(json.dumps(rm, ensure_ascii=False, separators=(",", ":")))
+            log(f"Wrote remittances ({len(rm.get('estimates') or [])} estimates, {len(rm.get('scores') or [])} scored)")
+    except Exception as e:  # noqa: BLE001
+        log(f"Remittances failed: {type(e).__name__}: {e}")
     if src.get("pesooptions"):  # summaries only; single trades are never written to the site here
         po = dict(src["pesooptions"])
         try:
