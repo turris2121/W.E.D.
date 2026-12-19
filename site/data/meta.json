@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T03:48:01+00:00",
+  "generated_at": "2026-12-19T04:19:55+00:00",
   "count": 197,
   "sources": {
     "countries": {
@@ -64,9 +64,8 @@
     },
     "census": {
       "url": "https://www.census.gov/foreign-trade",
-      "status": "stale",
-      "error": "Census: Census returned non-JSON (HTTP 524, text/html; charset=UTF-8)",
-      "fetched_at": "2026-12-17T06:37:03+00:00"
+      "status": "ok",
+      "fetched_at": "2026-12-19T04:19:55+00:00"
     },
     "border": {
       "url": "https://data.bts.gov/Research-and-Statistics/Border-Crossing-Entry-Data/keg4-3bc2",
@@ -75,7 +74,7 @@
     },
     "ussea": {
       "url": "https://www.census.gov/foreign-trade",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-19T03:48:01+00:00"
     },
     "labour": {
