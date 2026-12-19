@@ -33,7 +33,8 @@
     <button role="tab" id="tab-mxcal" aria-controls="pane-mxcal" data-tab="mxcal" aria-selected="false">Calendar</button>
     <button role="tab" id="tab-mexico" aria-controls="pane-mexico" data-tab="mexico" aria-selected="false">What moves the peso</button>
     <button role="tab" id="tab-pesooptions" aria-controls="pane-pesooptions" data-tab="pesooptions" aria-selected="false">Peso options</button>
-    <button role="tab" id="tab-pubdebt" aria-controls="pane-pubdebt" data-tab="pubdebt" aria-selected="false">Public debt</button>
+    <button role="tab" id="tab-pubdebt" aria-controls="pane-pubdebt" data-tab="pubdebt" aria-selected="false">#2 Public debt</button>
+    <button role="tab" id="tab-imports" aria-controls="pane-imports" data-tab="imports" aria-selected="false">#3 Imports</button>
     <button role="tab" id="tab-ix-usa" aria-controls="pane-ix-usa" data-tab="ix-usa" aria-selected="false">United States</button>
     <button role="tab" id="tab-ix-eur" aria-controls="pane-ix-eur" data-tab="ix-eur" aria-selected="false">Euro area</button>
     <button role="tab" id="tab-ix-chn" aria-controls="pane-ix-chn" data-tab="ix-chn" aria-selected="false">China</button>
@@ -51,7 +52,7 @@
     <button role="tab" id="tab-ix-pol" aria-controls="pane-ix-pol" data-tab="ix-pol" aria-selected="false">Poland</button>
     <button role="tab" id="tab-ix-arg" aria-controls="pane-ix-arg" data-tab="ix-arg" aria-selected="false">Argentina</button>
     <button role="tab" id="tab-ix-swe" aria-controls="pane-ix-swe" data-tab="ix-swe" aria-selected="false">Sweden</button>
-    <button role="tab" id="tab-bx-all" aria-controls="pane-bx-all" data-tab="bx-all" aria-selected="false">All ports</button>
+    <button role="tab" id="tab-bx-all" aria-controls="pane-bx-all" data-tab="bx-all" aria-selected="false">#1 Exports</button>
     <button role="tab" id="tab-bx-2304" aria-controls="pane-bx-2304" data-tab="bx-2304" aria-selected="false">Laredo</button>
     <button role="tab" id="tab-bx-2506" aria-controls="pane-bx-2506" data-tab="bx-2506" aria-selected="false">Otay Mesa</button>
     <button role="tab" id="tab-bx-2305" aria-controls="pane-bx-2305" data-tab="bx-2305" aria-selected="false">Hidalgo/Pharr</button>
@@ -1135,6 +1136,23 @@
   <div class="pane" id="pane-ix-pol" role="tabpanel" aria-labelledby="tab-ix-pol" hidden></div>
   <div class="pane" id="pane-ix-arg" role="tabpanel" aria-labelledby="tab-ix-arg" hidden></div>
   <div class="pane" id="pane-ix-swe" role="tabpanel" aria-labelledby="tab-ix-swe" hidden></div>
+  <!-- ===================== Mexico > #3 Imports: imports against the peso (site/imports.js fills it) ===================== -->
+  <div class="pane" id="pane-imports" role="tabpanel" aria-labelledby="tab-imports" hidden>
+    <section class="kpis" id="im-kpis" aria-label="Imports summary"></section>
+    <section class="panel">
+      <div class="panel-head"><h2>#3 Imports: what Mexico buys abroad, against the peso</h2><span class="muted" id="im-asof"></span></div>
+      <p class="muted intro">Third of the variables that move the peso, ranked by how much of the peso's yearly moves each one explains on its own (see "What moves the peso").
+        Imports and exports rise and fall almost together, because much of what Mexico exports is assembled from imported parts, so imports are mostly the same signal as #1 Exports.
+        A correlation is not proof that one causes the other.</p>
+      <div id="im-chart"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>How it is measured, and who measures it</h2></div>
+      <p class="muted">Imports of goods in US dollars, INEGI (series 33226), yearly change of each year's monthly average. Peso: Banco de México FIX, yearly average, + = stronger peso.
+        Ranking and correlations come from the same data as the "What moves the peso" tab (scripts/mexico.py). Code: site/imports.js.</p>
+    </section>
+  </div>
+
   <!-- ===================== Indicators > Border crossings: one tab per US-Mexico port (site/border.js fills each pane) ===================== -->
   <div class="pane" id="pane-bx-all" role="tabpanel" aria-labelledby="tab-bx-all" hidden></div>
   <div class="pane" id="pane-bx-2304" role="tabpanel" aria-labelledby="tab-bx-2304" hidden></div>
@@ -1704,6 +1722,7 @@
 <script src="mexico.js"></script>
 <script src="mxdates.js"></script>
 <script src="mxcal.js"></script>
+<script src="imports.js"></script>
 <script src="pesooptions.js"></script>
 <script src="indicators.js"></script>
 <script src="border.js"></script>

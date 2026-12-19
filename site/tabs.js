@@ -5,7 +5,7 @@
    Load order: banks.js, then this file. banks.js has its own 3-tab versions of initTabs/tabHash;
    these later declarations replace them, and activateTab() below keeps banks.js's calls working. */
 
-const TAB_NAMES = ["elections", "countries", "trade", "labour", "food", "energy", "health", "banks", "banking", "debt", "costs", "mood", "education", "happiness", "unhappiness", "fiscal", "production", "supply", "materials", "earnings", "taxes", "crypto", "housing", "grid", "internet", "forecast", "recession", "scenario", "modeldata", "stocks", "commodities", "currencies", "connections", "purchasing", "elecfx", "bonds", "inflation", "mxcal", "mexico", "pesooptions", "pubdebt", "ix-usa", "ix-eur", "ix-chn", "ix-jpn", "ix-gbr", "ix-ind", "ix-rus", "ix-can", "ix-bra", "ix-kor", "ix-aus", "ix-tur", "ix-idn", "ix-che", "ix-pol", "ix-arg", "ix-swe", "bx-all", "bx-2304", "bx-2506", "bx-2305", "bx-2401", "bx-2507", "bx-2604", "bx-2301", "bx-2303", "bx-2408", "bx-2402", "bx-2302", "bx-2505", "bx-2309", "bx-2608", "bx-2310", "bx-2307", "bx-2601", "bx-2406", "bx-2404", "bx-2403", "bx-2603", "bx-2602"];
+const TAB_NAMES = ["elections", "countries", "trade", "labour", "food", "energy", "health", "banks", "banking", "debt", "costs", "mood", "education", "happiness", "unhappiness", "fiscal", "production", "supply", "materials", "earnings", "taxes", "crypto", "housing", "grid", "internet", "forecast", "recession", "scenario", "modeldata", "stocks", "commodities", "currencies", "connections", "purchasing", "elecfx", "bonds", "inflation", "mxcal", "mexico", "pesooptions", "pubdebt", "imports", "ix-usa", "ix-eur", "ix-chn", "ix-jpn", "ix-gbr", "ix-ind", "ix-rus", "ix-can", "ix-bra", "ix-kor", "ix-aus", "ix-tur", "ix-idn", "ix-che", "ix-pol", "ix-arg", "ix-swe", "bx-all", "bx-2304", "bx-2506", "bx-2305", "bx-2401", "bx-2507", "bx-2604", "bx-2301", "bx-2303", "bx-2408", "bx-2402", "bx-2302", "bx-2505", "bx-2309", "bx-2608", "bx-2310", "bx-2307", "bx-2601", "bx-2406", "bx-2404", "bx-2403", "bx-2603", "bx-2602"];
 const tabState = { active: "elections", sub: "" };
 
 // Two-level navigation: bundles (top row) group the tabs (second row). Tab ids and #hash links are unchanged;
@@ -18,10 +18,11 @@ const BUNDLES = [
              { label: "Markets", tabs: ["earnings", "stocks", "commodities", "crypto"] }] },
   { id: "society", label: "Society", hint: "How people live", tabs: ["food", "health", "labour", "costs", "purchasing", "housing", "education", "mood", "happiness", "unhappiness"] },
   { id: "model", label: "Econometric model", hint: "Projections, recession risk and scenarios", tabs: ["forecast", "recession", "scenario", "modeldata", "connections", "elecfx"] },
-  { id: "mexico", label: "Mexico", hint: "The peso and the US-Mexico border crossings", tabs: ["mxcal", "mexico", "pesooptions", "pubdebt", "bx-all", "bx-2304", "bx-2506", "bx-2305", "bx-2401", "bx-2507", "bx-2604", "bx-2301", "bx-2303", "bx-2408", "bx-2402", "bx-2302", "bx-2505", "bx-2309", "bx-2608", "bx-2310", "bx-2307", "bx-2601", "bx-2406", "bx-2404", "bx-2403", "bx-2603", "bx-2602"],
-    groups: [{ label: "Calendar", tabs: ["mxcal"] },
-             { label: "Peso", tabs: ["mexico", "pesooptions", "pubdebt"] },
-             { label: "Border crossings", tabs: ["bx-all", "bx-2304", "bx-2506", "bx-2305", "bx-2401", "bx-2507", "bx-2604", "bx-2301", "bx-2303", "bx-2408", "bx-2402", "bx-2302", "bx-2505", "bx-2309", "bx-2608", "bx-2310", "bx-2307", "bx-2601", "bx-2406", "bx-2404", "bx-2403", "bx-2603", "bx-2602"] }] },
+  { id: "mexico", label: "Mexico", hint: "The peso, what moves it, and the border crossings", tabs: ["mxcal", "mexico", "pesooptions", "bx-all", "pubdebt", "imports", "remittances", "bx-2304", "bx-2506", "bx-2305", "bx-2401", "bx-2507", "bx-2604", "bx-2301", "bx-2303", "bx-2408", "bx-2402", "bx-2302", "bx-2505", "bx-2309", "bx-2608", "bx-2310", "bx-2307", "bx-2601", "bx-2406", "bx-2404", "bx-2403", "bx-2603", "bx-2602"],
+    groups: [{ label: "Start", tabs: ["mxcal", "mexico", "pesooptions"] },
+             { label: "By importance", tabs: ["bx-all", "pubdebt", "imports", "remittances"] },
+             // Shown only while #1 Exports (bx-all) or one of the crossings is open.
+             { label: "Exports by crossing", only: ["bx-all", "bx-2304", "bx-2506", "bx-2305", "bx-2401", "bx-2507", "bx-2604", "bx-2301", "bx-2303", "bx-2408", "bx-2402", "bx-2302", "bx-2505", "bx-2309", "bx-2608", "bx-2310", "bx-2307", "bx-2601", "bx-2406", "bx-2404", "bx-2403", "bx-2603", "bx-2602"], tabs: ["bx-2304", "bx-2506", "bx-2305", "bx-2401", "bx-2507", "bx-2604", "bx-2301", "bx-2303", "bx-2408", "bx-2402", "bx-2302", "bx-2505", "bx-2309", "bx-2608", "bx-2310", "bx-2307", "bx-2601", "bx-2406", "bx-2404", "bx-2403", "bx-2603", "bx-2602"] }] },
   { id: "indicators", label: "Indicators", hint: "What moves each currency", tabs: ["ix-usa", "ix-eur", "ix-chn", "ix-jpn", "ix-gbr", "ix-ind", "ix-rus", "ix-can", "ix-bra", "ix-kor", "ix-aus", "ix-tur", "ix-idn", "ix-che", "ix-pol", "ix-arg", "ix-swe"] },
 ];
 const DEFAULT_TAB = "elections"; // landing page; Countries stays first in the Government row
@@ -53,6 +54,12 @@ function showTab(name, sub = "") {
   const btn = document.getElementById("tab-" + name);
   if (!btn || btn.hidden) name = DEFAULT_TAB;
   showBundle(bundleOf(name));
+  // Groups with "only" (the crossings under #1 Exports) show just while one of their listed tabs is open.
+  document.querySelectorAll(".tabs [data-only]").forEach((e) => {
+    if (e.dataset.only.split(" ").includes(name)) return;
+    e.classList.add("off");
+    if (e.matches('[role="tab"]')) e.setAttribute("aria-hidden", "true");
+  });
   bundleState.last[bundleOf(name)] = name;
   tabState.active = name;
   tabState.sub = sub;
@@ -103,15 +110,17 @@ function buildBundles() {
     lab.dataset.bundle = B.id;
     lab.setAttribute("aria-hidden", "true");
     lab.textContent = g.label;
+    if (g.only) lab.dataset.only = g.only.join(" ");
     if (i) { // each later group starts on its own row
       const br = document.createElement("span");
       br.className = "tab-break";
       br.dataset.bundle = B.id;
       br.setAttribute("aria-hidden", "true");
+      if (g.only) br.dataset.only = g.only.join(" ");
       nav.insertBefore(br, first);
     }
     nav.insertBefore(lab, first);
-    g.tabs.forEach((t) => { const b = document.getElementById("tab-" + t); if (b) b.title = g.label; });
+    g.tabs.forEach((t) => { const b = document.getElementById("tab-" + t); if (b) b.title = g.label; if (b && g.only) b.dataset.only = g.only.join(" "); });
   }
   const bar = document.createElement("nav");
   bar.className = "bundles";
