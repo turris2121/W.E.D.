@@ -35,6 +35,7 @@
     <button role="tab" id="tab-pesooptions" aria-controls="pane-pesooptions" data-tab="pesooptions" aria-selected="false">Peso options</button>
     <button role="tab" id="tab-pubdebt" aria-controls="pane-pubdebt" data-tab="pubdebt" aria-selected="false">#2 Public debt</button>
     <button role="tab" id="tab-imports" aria-controls="pane-imports" data-tab="imports" aria-selected="false">#3 Imports</button>
+    <button role="tab" id="tab-base" aria-controls="pane-base" data-tab="base" aria-selected="false">#4 Monetary base</button>
     <button role="tab" id="tab-ix-usa" aria-controls="pane-ix-usa" data-tab="ix-usa" aria-selected="false">United States</button>
     <button role="tab" id="tab-ix-eur" aria-controls="pane-ix-eur" data-tab="ix-eur" aria-selected="false">Euro area</button>
     <button role="tab" id="tab-ix-chn" aria-controls="pane-ix-chn" data-tab="ix-chn" aria-selected="false">China</button>
@@ -1153,6 +1154,55 @@
     </section>
   </div>
 
+  <!-- ===================== Mexico > #4 Monetary base: the supply of pesos against the peso (site/base.js fills it) ===================== -->
+  <div class="pane" id="pane-base" role="tabpanel" aria-labelledby="tab-base" hidden>
+    <section class="kpis" id="mb-kpis" aria-label="Monetary base summary"></section>
+    <section class="panel">
+      <div class="panel-head"><h2>#4 Monetary base: the pesos Banxico has created, against the peso</h2><span class="muted" id="mb-asof"></span></div>
+      <p class="muted intro">The monetary base is the bills and coins in circulation (almost all of it in Mexico) plus the banks' deposits at Banxico.
+        Fourth of the variables that move the peso, ranked by how much of the peso's yearly moves each explains on its own (see "What moves the peso").
+        A correlation is not proof that one causes the other.</p>
+      <div id="mb-chart"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>The base in dollars</h2></div>
+      <p class="muted intro">Converting to dollars removes the part of the growth that only reflects a cheaper peso. Its growth is not compared with the peso here,
+        because it contains the peso's own move.</p>
+      <div id="mb-usd"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>How the base is decided, and what changes Banxico's mind</h2></div>
+      <div class="muted" style="line-height:1.55">
+        <p><strong>Nobody sets the base directly.</strong> Banxico's Governing Board (the Governor and four Deputy Governors) votes on a <strong>target interest rate</strong>
+          at about eight scheduled meetings a year. Its legal mandate is stable prices: inflation of 3%, plus or minus 1 point. Banxico then supplies or drains
+          whatever cash keeps the overnight bank rate on target, so the base is the amount of pesos people and banks ask for at that rate.</p>
+        <p><strong>What makes the base grow:</strong> inflation and growth (more pesos for the same purchases); lower interest rates (holding cash costs less);
+          the informal economy and remittances paid in cash; the season (a peak every December with bonuses and shopping, a fall in January);
+          and fear (people hoarded cash in 2020–21).</p>
+        <p><strong>What changes the Board's view</strong> before each rate decision:</p>
+        <ol>
+          <li><strong>Inflation</strong>, above all core inflation (without food and energy), published by INEGI twice a month.</li>
+          <li><strong>Expectations</strong>: Banxico's own survey of private economists and the Citi survey. If expected inflation drifts away from 3%, the Board tightens.</li>
+          <li><strong>The US Federal Reserve</strong>: the rate gap with the US keeps money in pesos, so a Fed move often forces Banxico's hand.</li>
+          <li><strong>The peso</strong>: a sharp fall raises import prices and inflation, so the Board may hold or raise rates.</li>
+          <li><strong>Growth and jobs</strong> (IGAE, employment): a weak economy pushes toward cuts.</li>
+          <li><strong>Public finances and risk events</strong>: debt, credit ratings, tariffs, elections.</li>
+        </ol>
+        <p>The vote, the statement and the <strong>minutes, published about two weeks after each decision</strong>, show which of these moved the Board.
+          When the vote is split, the dissenting argument in the minutes often points to the next decision. The meeting dates are in the Calendar tab.</p>
+        <p><strong>What this means for the peso model.</strong> The model treats the base as the supply of pesos (S = M). Because the base mostly follows
+          inflation and interest rates, part of its link with the peso is really inflation weakening the peso, not "more pesos printed".
+          The base is also counted in pesos, so it grows with prices even when nothing else changes.</p>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>How it is measured, and who measures it</h2></div>
+      <p class="muted">Monetary base, Banco de México series SF29652 (MXN million, monthly). Peso: FIX monthly average (SF17908). Target rate: Banxico (SF61745).
+        12-month growth = 100 × ln(this month ÷ same month a year earlier). Ranking and yearly correlation: the same data as "What moves the peso"
+        (scripts/mexico.py). Code: site/base.js.</p>
+    </section>
+  </div>
+
   <!-- ===================== Indicators > Border crossings: one tab per US-Mexico port (site/border.js fills each pane) ===================== -->
   <div class="pane" id="pane-bx-all" role="tabpanel" aria-labelledby="tab-bx-all" hidden></div>
   <div class="pane" id="pane-bx-2304" role="tabpanel" aria-labelledby="tab-bx-2304" hidden></div>
@@ -1723,6 +1773,7 @@
 <script src="mxdates.js"></script>
 <script src="mxcal.js"></script>
 <script src="imports.js"></script>
+<script src="base.js"></script>
 <script src="pesooptions.js"></script>
 <script src="indicators.js"></script>
 <script src="border.js"></script>

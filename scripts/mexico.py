@@ -599,6 +599,26 @@ def fiscal(raw: dict, out: Path) -> dict | None:
             "dates": laws["dates"], "built": laws["built"], "fx_days": len(rows)}
 
 
+def base_monthly(levels: dict) -> dict | None:
+    """#4 Monetary base tab: monthly base (SF29652, MXN million) in pesos and in US$ at the month's FIX average,
+    12-month growth of each (100 * ln), the peso's 12-month change (+ = stronger) and Banxico's target rate."""
+    base, peso = levels.get("base") or {}, levels.get("peso") or {}
+    tgt = levels.get("target") or {}
+    ms = sorted(m for m in base if peso.get(m))
+    if len(ms) < 13:
+        return None
+    ago = lambda m: f"{int(m[:4]) - 1}{m[4:]}"  # noqa: E731
+    g = lambda a, b: round(100 * math.log(a / b), 2) if a and b else None  # noqa: E731
+    rows = []
+    for m in ms:
+        p = ago(m)
+        usd, usd_p = base[m] / peso[m], (base[p] / peso[p] if base.get(p) and peso.get(p) else None)
+        rows.append([m, round(base[m] / 1000, 1), round(usd / 1000, 2), g(base[m], base.get(p)), g(usd, usd_p),
+                     round(peso[m], 4), g(peso.get(p), peso[m]), round(tgt[m], 2) if tgt.get(m) is not None else None])
+    return {"cols": ["month", "base_mxn_bn", "base_usd_bn", "g12_mxn", "g12_usd", "per_usd", "peso_12m", "target"],
+            "rows": rows, "series": ("Banxico", "SF29652"), "peso_series": ("Banxico", "SF17908")}
+
+
 def build_mexico(raw: dict | None, out: Path) -> dict:
     if not raw:
         raise RuntimeError("no Mexico data")
@@ -663,6 +683,7 @@ def build_mexico(raw: dict | None, out: Path) -> dict:
         "seasonal": seasonal,
         "rategap": rate_gap(levels),
         "debt": debt_pattern(s),
+        "base_monthly": base_monthly(levels),
         "events": event_study(s),
         "fiscal": fiscal(raw, out),
         "curves": yield_curves(s),
