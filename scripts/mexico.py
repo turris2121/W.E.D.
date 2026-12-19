@@ -601,9 +601,11 @@ def fiscal(raw: dict, out: Path) -> dict | None:
 
 def base_monthly(levels: dict) -> dict | None:
     """#4 Monetary base tab: monthly base (SF29652, MXN million) in pesos and in US$ at the month's FIX average,
-    12-month growth of each (100 * ln), the peso's 12-month change (+ = stronger) and Banxico's target rate."""
+    12-month growth of each (100 * ln), the peso's 12-month change (+ = stronger), Banxico's target rate,
+    and the real interest rate (TIIE 28 days minus headline inflation y/y) with its two parts."""
     base, peso = levels.get("base") or {}, levels.get("peso") or {}
-    tgt = levels.get("target") or {}
+    tgt, real, tiie, infl = (levels.get(k) or {} for k in ("target", "real_rate", "tiie", "infl"))
+    r2 = lambda d, m: round(d[m], 2) if d.get(m) is not None else None  # noqa: E731
     ms = sorted(m for m in base if peso.get(m))
     if len(ms) < 13:
         return None
@@ -614,8 +616,8 @@ def base_monthly(levels: dict) -> dict | None:
         p = ago(m)
         usd, usd_p = base[m] / peso[m], (base[p] / peso[p] if base.get(p) and peso.get(p) else None)
         rows.append([m, round(base[m] / 1000, 1), round(usd / 1000, 2), g(base[m], base.get(p)), g(usd, usd_p),
-                     round(peso[m], 4), g(peso.get(p), peso[m]), round(tgt[m], 2) if tgt.get(m) is not None else None])
-    return {"cols": ["month", "base_mxn_bn", "base_usd_bn", "g12_mxn", "g12_usd", "per_usd", "peso_12m", "target"],
+                     round(peso[m], 4), g(peso.get(p), peso[m]), r2(tgt, m), r2(real, m), r2(tiie, m), r2(infl, m)])
+    return {"cols": ["month", "base_mxn_bn", "base_usd_bn", "g12_mxn", "g12_usd", "per_usd", "peso_12m", "target", "real_rate", "tiie", "infl"],
             "rows": rows, "series": ("Banxico", "SF29652"), "peso_series": ("Banxico", "SF17908")}
 
 

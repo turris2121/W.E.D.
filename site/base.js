@@ -83,6 +83,60 @@ function mbRender() {
     { vals: rows.map((r) => r.base_usd_bn), col: "var(--k-ref)", lab: "Monetary base in US$ billion (pesos ÷ FIX monthly average)" },
   ], { zero: true, aria: "Monetary base in US dollars, monthly" });
   document.getElementById("mb-asof").textContent = `Banxico ${B.series[1]} · monthly ${rows[0].month} to ${last.month}`;
+  mbReal(rows);
+}
+
+/* The base against the real interest rate (TIIE 28 days minus headline inflation): over time, scatter, and lags. */
+function mbReal(rows) {
+  const a = document.getElementById("mb-real"), b = document.getElementById("mb-scatter"), c = document.getElementById("mb-lag");
+  if (!a || !b || !c) return;
+  const ok = rows.filter((r) => r.g12_mxn != null && r.real_rate != null);
+  if (!ok.length) { a.innerHTML = b.innerHTML = c.innerHTML = '<div class="empty">The real-rate figures appear after the next daily data update.</div>'; return; }
+  const lastR = ok[ok.length - 1];
+  a.innerHTML = mbLines(ok.map((r) => r.month), [
+    { vals: ok.map((r) => r.g12_mxn), col: "var(--k-leg)", lab: "Monetary base, growth in 12 months (%)" },
+    { vals: ok.map((r) => r.real_rate), col: "var(--k-pres)", lab: "Real interest rate: TIIE 28 days − inflation (%)" },
+  ], { aria: "12-month growth of the monetary base and the real interest rate, monthly" })
+    + `<p class="muted">Latest, ${esc(lastR.month)}: real rate <strong>${lastR.real_rate.toFixed(2)}%</strong> (TIIE ${lastR.tiie.toFixed(2)}% − inflation ${lastR.infl.toFixed(2)}%),
+       base growth <strong>${lastR.g12_mxn.toFixed(1)}%</strong>.</p>`;
+
+  // Scatter: real rate (x) against base growth (y), coloured by period.
+  const P = [{ lab: "2001–2008", to: "2008-12", col: "var(--k-other)" }, { lab: "2009–2019", to: "2019-12", col: "var(--k-pres)" }, { lab: "2020 on", to: "9999", col: "var(--k-leg)" }];
+  const per = (m) => P.find((p) => m <= p.to);
+  const W = 900, H = 340, L = 48, R = 12, T = 12, B = 36;
+  const xs = ok.map((r) => r.real_rate), ys = ok.map((r) => r.g12_mxn);
+  const xlo = Math.floor(Math.min(...xs)) - 0.5, xhi = Math.ceil(Math.max(...xs)) + 0.5, ylo = Math.floor(Math.min(0, ...ys)) - 1, yhi = Math.ceil(Math.max(...ys)) + 1;
+  const X = (v) => L + (W - L - R) * (v - xlo) / (xhi - xlo), Y = (v) => T + (H - T - B) * (yhi - v) / (yhi - ylo);
+  let g = "";
+  for (let v = Math.ceil(xlo); v <= xhi; v += xhi - xlo > 12 ? 2 : 1) g += `<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H - B}" stroke="var(--border)"${v === 0 ? ' stroke-width="1.5"' : ' stroke-dasharray="3 3"'}/><text x="${X(v)}" y="${H - B + 16}" text-anchor="middle" font-size="11" fill="var(--muted)">${v}%</text>`;
+  for (let v = Math.ceil(ylo / 5) * 5; v <= yhi; v += 5) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--border)"${v === 0 ? ' stroke-width="1.5"' : ' stroke-dasharray="3 3"'}/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${v}%</text>`;
+  g += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="12" fill="var(--text-2)">Real interest rate (TIIE − inflation)</text>
+        <text x="14" y="${(T + H - B) / 2}" text-anchor="middle" font-size="12" fill="var(--text-2)" transform="rotate(-90 14 ${(T + H - B) / 2})">Base growth in 12 months</text>`;
+  const dots = ok.map((r) => `<circle cx="${X(r.real_rate).toFixed(1)}" cy="${Y(r.g12_mxn).toFixed(1)}" r="3.2" fill="${per(r.month).col}" fill-opacity="0.7"><title>${r.month}: real rate ${r.real_rate.toFixed(2)}%, base ${r.g12_mxn > 0 ? "+" : ""}${r.g12_mxn.toFixed(1)}%</title></circle>`).join("");
+  const corrs = P.map((p, i) => { const s = ok.filter((r) => per(r.month) === p); return { ...p, n: s.length, r: mbCorr(s.map((r) => r.real_rate), s.map((r) => r.g12_mxn)) }; });
+  const all = mbCorr(xs, ys);
+  b.innerHTML = `<div class="muted" style="display:flex;flex-wrap:wrap;gap:18px;font-size:13px;margin-bottom:6px">${corrs.map((p) =>
+      `<span><svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="${p.col}"/></svg> ${p.lab}: correlation ${mxSgn(p.r)} (${p.n} months)</span>`).join("")}
+      <span>All months: <strong>${mxSgn(all)}</strong> (${ok.length})</span></div>
+    <svg class="mx-s-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Scatter of the real interest rate against monetary base growth, one dot per month">${g}${dots}</svg>`;
+
+  // Lags: correlation of base growth this month with the real rate k months earlier.
+  const byM = Object.fromEntries(rows.map((r) => [r.month, r]));
+  const back = (m, k) => { let y = +m.slice(0, 4), mo = +m.slice(5, 7) - k; while (mo < 1) { mo += 12; y--; } return `${y}-${String(mo).padStart(2, "0")}`; };
+  const lags = Array.from({ length: 13 }, (_, k) => {
+    const pr = rows.filter((r) => r.g12_mxn != null && byM[back(r.month, k)]?.real_rate != null);
+    return { k, n: pr.length, r: mbCorr(pr.map((r) => byM[back(r.month, k)].real_rate), pr.map((r) => r.g12_mxn)) };
+  });
+  const best = lags.reduce((a2, x) => (x.r != null && (a2 == null || Math.abs(x.r) > Math.abs(a2.r)) ? x : a2), null);
+  const cw = 900, ch = 220, cl = 48, cb = 30, ct = 12, bw = (cw - cl - 12) / 13;
+  const cy = (v) => ct + (ch - ct - cb) * (1 - v) / 2;
+  let lg = "";
+  for (const v of [-1, -0.5, 0, 0.5, 1]) lg += `<line x1="${cl}" x2="${cw - 12}" y1="${cy(v)}" y2="${cy(v)}" stroke="var(--border)"${v === 0 ? ' stroke-width="1.5"' : ' stroke-dasharray="3 3"'}/><text x="${cl - 6}" y="${cy(v) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${mxSgn(v, 1)}</text>`;
+  lg += lags.map((x) => x.r == null ? "" : `<rect x="${cl + x.k * bw + bw * 0.15}" y="${Math.min(cy(0), cy(x.r))}" width="${bw * 0.7}" height="${Math.abs(cy(x.r) - cy(0))}" fill="${x.r >= 0 ? "var(--dv-p2)" : "var(--dv-m2)"}"${best && x.k === best.k ? ' stroke="var(--text)" stroke-width="1.5"' : ""}><title>Real rate ${x.k} months earlier: ${mxSgn(x.r)} (${x.n} months)</title></rect>
+      <text x="${cl + x.k * bw + bw / 2}" y="${ch - 10}" text-anchor="middle" font-size="11" fill="var(--muted)">${x.k}</text>`).join("");
+  c.innerHTML = `<svg class="mx-s-svg" viewBox="0 0 ${cw} ${ch}" role="img" aria-label="Correlation of base growth with the real rate 0 to 12 months earlier">${lg}</svg>
+    <p class="muted">Months the real rate comes before the base (0 = same month). ${best ? `The strongest link is with the rate <strong>${best.k ? best.k + " month" + (best.k === 1 ? "" : "s") + " earlier" : "in the same month"}</strong> (${mxSgn(best.r)}).` : ""}
+    Neighbouring months overlap, so these correlations look surer than they are.</p>`;
 }
 
 (() => {
