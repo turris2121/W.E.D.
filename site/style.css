@@ -1160,8 +1160,13 @@ table.mx-crisis td.mx-cause { white-space: normal; min-width: 280px; max-width: 
 .bx-table td.num, .bx-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .bx-notes { line-height: 1.6; }
 .mx-debt-cal { width: 100%; border-collapse: collapse; font-size: 13px; color: var(--text-2); }
-.mx-debt-cal td { padding: 3px 8px 3px 0; vertical-align: top; border-bottom: 1px solid var(--border); }
+.mx-debt-cal td { padding: 3px 8px 3px 0; vertical-align: top; border-bottom: 1px solid var(--border); white-space: normal; }
 .mx-debt-cal td:first-child { white-space: nowrap; color: var(--text); }
+.how-grid > * { min-width: 0; }                     /* a box never grows past its column */
+.how-grid + h3 { margin-top: 20px; }
+.mx-s-svg + h3 { margin-top: 18px; }
+.how-grid > .how-wide { grid-column: 1 / -1; margin-bottom: 8px; }   /* a box that needs the whole row */
+td.mxf-wrap { white-space: normal; min-width: 220px; font-size: 13px; }
 /* Mexico calendar (mxcal.js): strip above the Mexico tabs, Calendar tab, Public debt calendar */
 .mx-strip { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; margin: 0 0 14px; }
 .mxd-strip-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; margin-bottom: 6px; font-size: 13px; }

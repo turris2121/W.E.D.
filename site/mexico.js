@@ -834,7 +834,7 @@ function mxDebt() {
     <p class="muted intro">Latest: ${esc(ym(D.last.month))}${D.last.yoy != null ? `, ${sg(D.last.yoy)}% from a year earlier` : ""}. Debt is created by <strong>Hacienda (the government)</strong>, not the central bank:
       Banxico only runs the auctions as the government's financial agent and publishes the figures; the law does not let it lend to the government.</p>
     <div class="how-grid">
-      <div><h3>1. The yearly budget calendar</h3><table class="mx-debt-cal"><tbody>${MX_DEBT_CAL.map(([d, w, s]) => `<tr><td><strong>${esc(d)}</strong></td><td>${esc(w)} <span class="muted">(${esc(s)})</span></td></tr>`).join("")}</tbody></table></div>
+      <div class="how-wide"><h3>1. The yearly budget calendar</h3><table class="mx-debt-cal"><tbody>${MX_DEBT_CAL.map(([d, w, s]) => `<tr><td><strong>${esc(d)}</strong></td><td>${esc(w)} <span class="muted">(${esc(s)})</span></td></tr>`).join("")}</tbody></table></div>
       <div><h3>2. How the debt is created</h3><p><strong>Every week</strong>: auctions of CETES, Bonos M, Udibonos and Bondes, usually on Tuesdays, on the quarterly calendar Hacienda publishes before each quarter.
         <strong>A few times a year</strong>: bonds sold abroad in dollars or euros, often in January. <strong>One-offs</strong>: support for Pemex, or changes in what is counted
         (in 2009 Pemex's Pidiregas project liabilities became public debt; that jump is left out here).</p></div>
@@ -1080,7 +1080,7 @@ borrowed in Mexico MXN ${mxfB(o.k)} bn vs cap ${mxfB(o.c)} bn = ${o.used != null
   const overYears = done.filter((o) => o.over > 0).length, capOver = rows.filter((o) => o.used > 101).map((o) => o.y),
     capAt = rows.filter((o) => o.used >= 99 && o.used <= 101).map((o) => o.y);
   const tbl = [...rows].reverse().map((o) => `<tr><td>${o.y}${o.full ? "" : "*"}</td><td class="num">${mxfT(o.b, 2)}</td><td class="num">${mxfT(o.s, 2)}</td><td class="num"><strong>${mxfPct(o.over)}</strong></td>
-    <td class="num">${mxfB(o.c)}</td><td class="num">${mxfB(o.k)}</td><td class="num"><strong>${o.used != null ? o.used.toFixed(0) + "%" : "–"}</strong></td><td class="muted">${esc(o.r.note || "")}</td></tr>`).join("");
+    <td class="num">${mxfB(o.c)}</td><td class="num">${mxfB(o.k)}</td><td class="num"><strong>${o.used != null ? o.used.toFixed(0) + "%" : "–"}</strong></td><td class="muted mxf-wrap">${esc(o.r.note || "")}</td></tr>`).join("");
   box.innerHTML = `<div class="panel-head"><h2>At year end: over budget, and how much of the cap they used</h2><span class="muted">federal government and public sector budget · ${rows[0].y}–${rows[rows.length - 1].y}</span></div>
     <p class="muted intro"><span style="color:var(--yr-1)">■</span> % actual spending was above (+) or below (−) the approved budget.
       <span style="color:var(--yr-2)">■</span>/<span style="color:var(--yr-3)">■</span> domestic borrowing compared with the cap: 0 = exactly the cap, +50% = 1.5 times the cap, −50% = half of it.
@@ -1128,8 +1128,8 @@ function mxfCmp() {
   const fmt = (c, v) => c.key.endsWith("_pct") ? `${v.toFixed(1)}%` : c.key === "cap_ext" ? `${(v / 1e3).toFixed(1)} bn USD` : `MXN ${mxfB(v)} bn`;
   const svg = M.map(([lab, , ref, others], i) => `<text x="${L - 8}" y="${T + i * rowH + rowH / 2 + 4}" text-anchor="end" font-size="12" fill="var(--text)">${esc(lab)}</text>
       <line x1="${L}" x2="${W - R}" y1="${T + i * rowH + rowH / 2}" y2="${T + i * rowH + rowH / 2}" stroke="var(--border)"/>`).join("")
-    + cells.map((c) => { const n = M[c.i][3].length, off = n > 1 ? (M[c.i][3].indexOf(c.s) - (n - 1) / 2) * 7 : 0;
-      return `<circle cx="${x(c.y) + off}" cy="${T + c.i * rowH + rowH / 2}" r="4.5" fill="${col(c)}"><title>${c.y} · ${esc(M[c.i][0])}
+    + cells.map((c) => { const n = M[c.i][3].length, off = n > 1 ? (M[c.i][3].indexOf(c.s) - (n - 1) / 2) * 9 : 0;
+      return `<circle cx="${x(c.y) + off}" cy="${T + c.i * rowH + rowH / 2}" r="4" fill="${col(c)}"><title>${c.y} · ${esc(M[c.i][0])}
 ${esc(MXF_SRCNAME[c.s])}: ${fmt(c, c.v)}
 ${esc(MXF_SRCNAME[M[c.i][2]] || "reference")}: ${fmt(c, c.base)}
 gap ${c.key.endsWith("_pct") ? (c.pct > 0 ? "+" : "") + c.pct.toFixed(1) + " points" : mxfPct(c.pct, 2)}</title></circle>`; }).join("")
@@ -1145,7 +1145,7 @@ gap ${c.key.endsWith("_pct") ? (c.pct > 0 ? "+" : "") + c.pct.toFixed(1) + " poi
   const tbl = rowsOut.sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct)).filter((r) => (perLab[r.lab] = (perLab[r.lab] || 0) + 1) <= 3).map((r) => `<tr><td>${esc(r.lab)}</td><td>${r.y}</td><td>${esc(MXF_SRCNAME[r.s])}</td>
     <td class="num">${r.key.endsWith("_pct") ? r.v.toFixed(1) + "%" : r.key === "cap_ext" ? (r.v / 1e3).toFixed(1) + " bn USD" : mxfB(r.v)}</td>
     <td class="num">${r.key.endsWith("_pct") ? r.base.toFixed(1) + "%" : r.key === "cap_ext" ? (r.base / 1e3).toFixed(1) + " bn USD" : mxfB(r.base)}</td>
-    <td class="num"><strong>${r.key.endsWith("_pct") ? (r.pct > 0 ? "+" : "") + r.pct.toFixed(1) + " pts" : mxfPct(r.pct, 1)}</strong></td><td class="muted">${esc(why(r))}</td></tr>`).join("");
+    <td class="num"><strong>${r.key.endsWith("_pct") ? (r.pct > 0 ? "+" : "") + r.pct.toFixed(1) + " pts" : mxfPct(r.pct, 1)}</strong></td><td class="muted mxf-wrap">${esc(why(r))}</td></tr>`).join("");
   const src = Object.values(F.sources).filter(([, u]) => u).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(" · ");
   box.innerHTML = `<div class="panel-head"><h2>Do the sources agree?</h2><span class="muted">${cells.length} comparisons · ${agree} match exactly</span></div>
     <p class="muted intro">Every number above was collected from more than one place. <span style="color:var(--yr-3)">●</span> same number,
