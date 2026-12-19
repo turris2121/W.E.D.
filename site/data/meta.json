@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T06:35:43+00:00",
+  "generated_at": "2026-12-19T07:19:09+00:00",
   "count": 197,
   "sources": {
     "countries": {
@@ -49,7 +49,8 @@
     },
     "tariffs": {
       "url": "https://data.worldbank.org + https://data-explorer.oecd.org",
-      "status": "cached",
+      "status": "stale",
+      "error": "https://api.worldbank.org/v2/country/USA;CHN;DEU;JPN;IND;GBR;FRA;ITA;CAN;BRA;RUS;KOR;MEX;AUS;ESP;NLD;SAU;VNM/indicator/TM.TAX.MRCH.WM.AR.ZS: HTTP 502",
       "fetched_at": "2026-12-12T07:09:02+00:00"
     },
     "us_customs": {
