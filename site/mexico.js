@@ -46,6 +46,8 @@ function mxLoad() {
     mxRender();
   }).catch(() => {
     document.getElementById("mx-kpis").innerHTML = '<div class="panel empty">Mexico data not available yet.</div>';
+    const pk = document.getElementById("pd-kpis");
+    if (pk) pk.innerHTML = '<div class="panel empty">Public debt data not available yet.</div>';
   });
   return mxs.loading;
 }
@@ -242,8 +244,8 @@ function mxBest() {
 }
 
 (function mxInit() {
-  const go = () => { if (typeof tabState !== "undefined" && tabState.active === "mexico") mxLoad(); };
-  document.addEventListener("tabshow", (ev) => { if (ev.detail.name === "mexico") mxLoad(); });
+  const go = () => { if (typeof tabState !== "undefined" && ["mexico", "pubdebt"].includes(tabState.active)) mxLoad(); };
+  document.addEventListener("tabshow", (ev) => { if (["mexico", "pubdebt"].includes(ev.detail.name)) mxLoad(); });
   if (document.readyState === "complete") go(); else addEventListener("load", go);
 })();
 
@@ -819,6 +821,12 @@ function mxDebt() {
   }).join("");
   const top = [...by].sort((a, b) => b.median - a.median)[0], flat = by.filter((b) => b.median <= 0.4).map((b) => MX_MON[b.m - 1]);
   const P = D.peso, url = "https://www.banxico.org.mx/SieInternet/";
+  const kp = document.getElementById("pd-kpis");
+  if (kp) kp.innerHTML = `
+    <div class="kpi"><div class="v">MXN ${(D.last.level / 1000).toFixed(1)} trn</div><div class="l">public-sector net debt, ${esc(ym(D.last.month))}</div></div>
+    <div class="kpi"><div class="v">${D.last.yoy != null ? sg(D.last.yoy) + "%" : "–"}</div><div class="l">change from a year earlier</div></div>
+    <div class="kpi"><div class="v">+${P.slope.toFixed(2)}%</div><div class="l">debt change when the peso weakens 1% in a month</div></div>
+    <div class="kpi"><div class="v">${MX_MON[top.m - 1]} ${sg(top.median)}%</div><div class="l">month it usually rises most (median)</div></div>`;
   const big = D.big.map(([m, d, f, r]) => `<tr><td>${esc(ym(m))}</td><td class="num">${sg(d, 2)}%</td><td class="num">${sg(f, 2)}%</td>
     <td class="num">${sg(d - r, 2)}%</td><td class="num"><strong>${sg(r, 2)}%</strong></td></tr>`).join("");
   box.innerHTML = `<section class="panel">
@@ -843,5 +851,22 @@ function mxDebt() {
     <p class="muted intro">The 8 largest surprises: the debt's change minus the part expected from the peso's move that month. Look for one-off borrowing, Pemex support or accounting changes in Hacienda's report for these months.</p>
     <div class="table-scroll"><table><thead><tr><th>Month</th><th>Debt change</th><th>Peso (+ = weaker)</th><th>Expected from peso and usual pace</th><th>Unexplained</th></tr></thead><tbody>${big}</tbody></table></div>
     <p class="muted">Sources: <a href="${url}" target="_blank" rel="noopener">Banxico SIE</a> ${esc(D.series[1])}, ${esc(D.peso_series[1])}. Calendar: Constitution art. 74-IV; Federal Budget and Fiscal Responsibility Law (LFPRH) art. 42. Not investment advice.</p>
+  </section>${mxDebtCal()}`;
+}
+
+/* the debt dates of the Mexico calendar (mxdates.js), in full: deadlines and reports listed, weekly auctions summed up */
+function mxDebtCal() {
+  if (typeof mxdRows !== "function") return "";
+  const today = mxdToday(), all = mxdRows().filter((e) => e.tabs.includes("pubdebt") && e.d >= today);
+  const auc = all.filter((e) => e.cat === "auction"), rest = all.filter((e) => e.cat !== "auction");
+  const byMonth = {};
+  for (const e of rest) (byMonth[e.d.slice(0, 7)] ||= []).push(e);
+  return `<section class="panel">
+    <div class="panel-head"><h2>Debt calendar</h2><span class="muted">${rest.length} dates to ${esc(MXD_UNTIL)} · also in the Mexico calendar tab</span></div>
+    <p class="muted intro">Budget deadlines, Hacienda's debt reports, Banxico and the data that shape the debt.
+      Plus <strong>${auc.length} weekly bond auctions</strong>${auc.length ? `, the next on <strong>${esc(mxdFmt(auc[0].d))}</strong>` : ""} (results published by Banxico, usually on Tuesdays).</p>
+    <div class="mxd-months">${Object.entries(byMonth).map(([m, evs]) => `<div><h3>${esc(MON3[+m.slice(5, 7) - 1])} ${esc(m.slice(0, 4))}</h3>
+      <ul class="mxd-list">${evs.map((e) => mxdItem(e)).join("")}</ul></div>`).join("")}</div>
+    <p><button class="mxd-link" type="button" data-mxd-go="pubdebt">Open the Mexico calendar →</button></p>
   </section>`;
 }

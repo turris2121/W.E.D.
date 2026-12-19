@@ -30,8 +30,10 @@
     <button role="tab" id="tab-energy" aria-controls="pane-energy" data-tab="energy" aria-selected="false">Energy</button>
     <button role="tab" id="tab-health" aria-controls="pane-health" data-tab="health" aria-selected="false">Health</button>
     <button role="tab" id="tab-currencies" aria-controls="pane-currencies" data-tab="currencies" aria-selected="false">Exchange rates</button>
+    <button role="tab" id="tab-mxcal" aria-controls="pane-mxcal" data-tab="mxcal" aria-selected="false">Calendar</button>
     <button role="tab" id="tab-mexico" aria-controls="pane-mexico" data-tab="mexico" aria-selected="false">What moves the peso</button>
     <button role="tab" id="tab-pesooptions" aria-controls="pane-pesooptions" data-tab="pesooptions" aria-selected="false">Peso options</button>
+    <button role="tab" id="tab-pubdebt" aria-controls="pane-pubdebt" data-tab="pubdebt" aria-selected="false">Public debt</button>
     <button role="tab" id="tab-ix-usa" aria-controls="pane-ix-usa" data-tab="ix-usa" aria-selected="false">United States</button>
     <button role="tab" id="tab-ix-eur" aria-controls="pane-ix-eur" data-tab="ix-eur" aria-selected="false">Euro area</button>
     <button role="tab" id="tab-ix-chn" aria-controls="pane-ix-chn" data-tab="ix-chn" aria-selected="false">China</button>
@@ -102,6 +104,7 @@
     <button role="tab" id="tab-connections" aria-controls="pane-connections" data-tab="connections" aria-selected="false">Connections</button>
     <button role="tab" id="tab-elecfx" aria-controls="pane-elecfx" data-tab="elecfx" aria-selected="false">Elections &amp; currencies</button>
   </nav>
+  <div class="mx-strip" id="mx-strip" aria-live="polite" hidden></div>
 
   <!-- ===================== Elections ===================== -->
   <div class="pane" id="pane-elections" role="tabpanel" aria-labelledby="tab-elections">
@@ -988,6 +991,14 @@
   </div>
 
   <!-- ===================== Peso options ===================== -->
+  <!-- ===================== Mexico > Calendar (site/mxcal.js fills it; dates in site/mxdates.js) ===================== -->
+  <div class="pane" id="pane-mxcal" role="tabpanel" aria-labelledby="tab-mxcal" hidden></div>
+  <!-- ===================== Mexico > Public debt (site/mexico.js mxDebt, data/mexico.json "debt") ===================== -->
+  <div class="pane" id="pane-pubdebt" role="tabpanel" aria-labelledby="tab-pubdebt" hidden>
+    <section class="kpis" id="pd-kpis" aria-label="Public debt summary"></section>
+    <div id="mx-debt"></div>
+  </div>
+
   <div class="pane" id="pane-pesooptions" role="tabpanel" aria-labelledby="tab-pesooptions" hidden>
     <section class="kpis" id="po-kpis" aria-label="Peso options summary"></section>
     <section class="panel">
@@ -1092,7 +1103,6 @@
       <p class="muted intro">Every combination of 1, 2 and 3 variables was tested. "Adjusted" deducts for using more variables, so adding one only helps if it adds information.</p>
       <div class="table-scroll" id="mx-best"></div>
     </section>
-    <div id="mx-debt"></div>
     <section class="panel about">
       <h2>How it is measured, and who measures it</h2>
       <div class="how-grid">
@@ -1692,6 +1702,8 @@
 <script src="currencies.js"></script>
 <script src="fxdrivers.js"></script>
 <script src="mexico.js"></script>
+<script src="mxdates.js"></script>
+<script src="mxcal.js"></script>
 <script src="pesooptions.js"></script>
 <script src="indicators.js"></script>
 <script src="border.js"></script>
