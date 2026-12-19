@@ -407,6 +407,47 @@ def rate_gap(levels: dict) -> dict | None:
             "mx": ("Banxico", "SF61745"), "us": ("FRED", "FEDFUNDS"), "peso": ("Banxico", "SF17908")}
 
 
+DEBT_FROM = "2010-01"  # skip 2008-09: Pemex's Pidiregas liabilities were first counted as public debt then (an accounting jump)
+
+
+def debt_pattern(s: dict) -> dict | None:
+    """Public-sector net debt (Banxico SG193) month by month, for the debt panel of the Mexico tab:
+    usual % change by calendar month, how much of each month's change is the peso re-valuing the dollar part,
+    and the months the peso does not explain. Monthly % changes from DEBT_FROM on."""
+    debt, fix = s.get("SG193") or {}, _monthly(s.get("SF17908") or {}, "avg")
+    lv = {k[:7]: v for k, v in debt.items() if v}
+    ms = sorted(m for m in lv if m >= DEBT_FROM)
+    rows = []  # [month, debt % change, peso % change (+ = weaker peso, more pesos per US$)]
+    for m in ms:
+        p = _mprev(m)
+        if p in lv and p in fix and m in fix:
+            rows.append([m, 100 * (lv[m] / lv[p] - 1), 100 * (fix[m] / fix[p] - 1)])
+    if len(rows) < 60:
+        return None
+    x, y = np.array([r[2] for r in rows]), np.array([r[1] for r in rows])
+    slope, icpt = np.polyfit(x, y, 1)
+    r = float(np.corrcoef(x, y)[0, 1])
+    by = []
+    for i in range(12):
+        v = [rw[1] for rw in rows if int(rw[0][5:7]) == i + 1]
+        by.append({"m": i + 1, "median": round(float(np.median(v)), 2), "mean": round(float(np.mean(v)), 2),
+                   "up": round(100 * sum(a > 0 for a in v) / len(v)), "n": len(v)})
+    res = [[m, round(d, 2), round(f, 2), round(d - (icpt + slope * f), 2)] for m, d, f in rows]
+    big = sorted(res, key=lambda q: -abs(q[3]))[:8]
+    last = max(lv)
+    yago = f"{int(last[:4]) - 1}{last[4:]}"
+    return {"from": rows[0][0], "to": rows[-1][0], "n": len(rows), "by_month": by,
+            "peso": {"slope": round(float(slope), 3), "r": round(r, 3), "r2": round(r * r, 3)},
+            "big": sorted(big, key=lambda q: q[0]),
+            "last": {"month": last, "level": lv[last], "yoy": round(100 * (lv[last] / lv[yago] - 1), 2) if yago in lv else None},
+            "series": ("Banxico", "SG193"), "peso_series": ("Banxico", "SF17908")}
+
+
+def _mprev(m: str) -> str:
+    y, mo = int(m[:4]), int(m[5:7])
+    return f"{y - 1}-12" if mo == 1 else f"{y}-{mo - 1:02d}"
+
+
 def build_mexico(raw: dict | None, out: Path) -> dict:
     if not raw:
         raise RuntimeError("no Mexico data")
@@ -470,6 +511,7 @@ def build_mexico(raw: dict | None, out: Path) -> dict:
         "monthly": mf,
         "seasonal": seasonal,
         "rategap": rate_gap(levels),
+        "debt": debt_pattern(s),
         "curves": yield_curves(s),
         "errors": raw.get("errors") or {},
     }

@@ -1159,3 +1159,6 @@ table.mx-crisis td.mx-cause { white-space: normal; min-width: 280px; max-width: 
 .bx-ctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .bx-table td.num, .bx-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .bx-notes { line-height: 1.6; }
+.mx-debt-cal { width: 100%; border-collapse: collapse; font-size: 13px; color: var(--text-2); }
+.mx-debt-cal td { padding: 3px 8px 3px 0; vertical-align: top; border-bottom: 1px solid var(--border); }
+.mx-debt-cal td:first-child { white-space: nowrap; color: var(--text); }

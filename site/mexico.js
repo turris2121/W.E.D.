@@ -69,6 +69,7 @@ function mxRender() {
   }
   if (d.seasonal) { mxSeason(); mxSeasonYears(); mxPesoYears(); }
   if (d.rategap) mxRateGap();
+  if (d.debt) mxDebt();
   if (d.curves) mxCurve();
 }
 
@@ -787,4 +788,60 @@ function mxCurveShow(i) {
     <div><span class="muted">${esc(lname)} − overnight</span><strong class="${c.spread >= 0 ? "pos" : "neg"}">${sg(c.spread)} pts</strong><span class="muted">${prev ? `date before: ${sg(prev.spread)}` : ""}</span></div>
     <div><span class="muted">1 year − overnight</span><strong class="${(c.short_spread ?? 0) >= 0 ? "pos" : "neg"}">${c.short_spread == null ? "–" : sg(c.short_spread) + " pts"}</strong><span class="muted">short end of the curve</span></div>
     <div><span class="muted">Change since the date before</span><strong>overnight ${chg("on")} · 1y ${chg("c364")} · 10y ${chg("m10")}</strong><span class="muted">points</span></div>`;
+}
+
+/* public-sector net debt: when it is decided, created and published (fixed text, checked against the law in Dec 2026),
+   and its monthly pattern from Banxico SG193 (scripts/mexico.py debt_pattern) */
+const MX_DEBT_CAL = [
+  ["By Apr 1", "Pre-Criterios: Hacienda's first numbers for next year's budget", "LFPRH art. 42-I"],
+  ["By Sep 8", "Paquete Económico: income law, spending budget and the deficit target (RFSP), which sets most of next year's debt growth", "Constitution art. 74-IV"],
+  ["By Oct 20", "Chamber of Deputies approves the income law, including the net borrowing ceiling", "LFPRH art. 42-IV"],
+  ["By Oct 31", "Senate approves the income law", "LFPRH art. 42-IV"],
+  ["By Nov 15", "Chamber of Deputies approves the spending budget. In a year a new president takes office, Nov 15 is instead the deadline to send the whole package", "Constitution art. 74-IV"],
+];
+function mxDebt() {
+  const D = mxs.d.debt, box = document.getElementById("mx-debt");
+  if (!D || !box) return;
+  const sg = (v, d = 1) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d);
+  const ym = (m) => `${MX_MON[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
+  const by = D.by_month, vals = by.map((b) => b.median);
+  const W = 860, L = 48, R = 12, T = 18, B = 190, H = 214;
+  const hi = Math.max(0.5, ...vals) * 1.12, lo = Math.min(0, ...vals) * 1.12 - 0.1;
+  const y = (v) => T + (B - T) * (hi - v) / (hi - lo), bw = (W - L - R) / 12;
+  const grid = [-0.5, 0, 0.5, 1, 1.5, 2, 2.5].filter((v) => v >= lo && v <= hi).map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${v ? "var(--border)" : "var(--text-2)"}" ${v ? 'stroke-dasharray="2 3"' : 'stroke-width="1.5"'}/>
+    <text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--text-2)">${sg(v)}%</text>`).join("");
+  const bars = by.map((b, i) => {
+    const x = L + i * bw + bw * 0.18, top = Math.min(y(b.median), y(0)), h = Math.abs(y(b.median) - y(0));
+    return `<g><title>${MX_MON[i]}: usual change ${sg(b.median, 2)}% (median), average ${sg(b.mean, 2)}%; rose in ${b.up}% of ${b.n} years</title>
+      <rect x="${x}" y="${top}" width="${bw * 0.64}" height="${Math.max(h, 1)}" rx="2" fill="${b.median >= 1.5 ? "var(--yr-1)" : b.median <= 0.4 ? "var(--yr-2)" : "var(--text-2)"}"/>
+      <text x="${x + bw * 0.32}" y="${b.median >= 0 ? top - 4 : top + h + 12}" text-anchor="middle" font-size="11" fill="var(--text)">${sg(b.median)}</text>
+      <text x="${x + bw * 0.32}" y="${H - 4}" text-anchor="middle" font-size="11" fill="var(--text-2)">${MX_MON[i]}</text></g>`;
+  }).join("");
+  const top = [...by].sort((a, b) => b.median - a.median)[0], flat = by.filter((b) => b.median <= 0.4).map((b) => MX_MON[b.m - 1]);
+  const P = D.peso, url = "https://www.banxico.org.mx/SieInternet/";
+  const big = D.big.map(([m, d, f, r]) => `<tr><td>${esc(ym(m))}</td><td class="num">${sg(d, 2)}%</td><td class="num">${sg(f, 2)}%</td>
+    <td class="num">${sg(d - r, 2)}%</td><td class="num"><strong>${sg(r, 2)}%</strong></td></tr>`).join("");
+  box.innerHTML = `<section class="panel">
+    <div class="panel-head"><h2>Public debt: when it is decided, created and published</h2><span class="muted">Banxico SIE ${esc(D.series[1])} (public-sector net debt) · peso: ${esc(D.peso_series[1])} (FIX) · monthly, ${esc(ym(D.from))}–${esc(ym(D.to))}</span></div>
+    <p class="muted intro">Latest: ${esc(ym(D.last.month))}${D.last.yoy != null ? `, ${sg(D.last.yoy)}% from a year earlier` : ""}. Debt is created by <strong>Hacienda (the government)</strong>, not the central bank:
+      Banxico only runs the auctions as the government's financial agent and publishes the figures; the law does not let it lend to the government.</p>
+    <div class="how-grid">
+      <div><h3>1. The yearly budget calendar</h3><table class="mx-debt-cal"><tbody>${MX_DEBT_CAL.map(([d, w, s]) => `<tr><td><strong>${esc(d)}</strong></td><td>${esc(w)} <span class="muted">(${esc(s)})</span></td></tr>`).join("")}</tbody></table></div>
+      <div><h3>2. How the debt is created</h3><p><strong>Every week</strong>: auctions of CETES, Bonos M, Udibonos and Bondes, usually on Tuesdays, on the quarterly calendar Hacienda publishes before each quarter.
+        <strong>A few times a year</strong>: bonds sold abroad in dollars or euros, often in January. <strong>One-offs</strong>: support for Pemex, or changes in what is counted
+        (in 2009 Pemex's Pidiregas project liabilities became public debt; that jump is left out here).</p></div>
+      <div><h3>3. When it is published</h3><p>Hacienda's <strong>monthly</strong> public finance and debt report about 30 days after each month ends, and a fuller <strong>quarterly</strong> report
+        (end of Jan, Apr, Jul and Oct). Banxico's series updates after it. <a href="https://www.finanzaspublicas.hacienda.gob.mx/" target="_blank" rel="noopener">Hacienda: public finance</a></p></div>
+      <div><h3>4. The peso moves it every month</h3><p>Part of the debt is in dollars, so a weaker peso raises it with no new borrowing. When the peso weakened 1% in a month, the debt rose about
+        <strong>${P.slope.toFixed(2)}%</strong> that month. The peso explains about <strong>${Math.round(100 * P.r2)}%</strong> of monthly changes (correlation ${sg(P.r, 2)}, ${D.n} months).</p></div>
+    </div>
+    <h3>Usual change by month</h3>
+    <p class="muted intro">Median % change in each calendar month. It rises most in <strong>${MX_MON[top.m - 1]}</strong>${top.m === 12 ? " (year-end spending)" : ""}${flat.length ? ` and is about flat in <strong>${esc(flat.join(", "))}</strong>` : ""}.
+      March and April are annual tax-return season (companies by March 31, individuals in April), which brings in cash. Hover a bar for the average and how often it rose.</p>
+    <svg class="mx-s-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Usual monthly change of Mexico's public-sector net debt by calendar month">${grid}${bars}</svg>
+    <h3>Months the peso does not explain</h3>
+    <p class="muted intro">The 8 largest surprises: the debt's change minus the part expected from the peso's move that month. Look for one-off borrowing, Pemex support or accounting changes in Hacienda's report for these months.</p>
+    <div class="table-scroll"><table><thead><tr><th>Month</th><th>Debt change</th><th>Peso (+ = weaker)</th><th>Expected from peso and usual pace</th><th>Unexplained</th></tr></thead><tbody>${big}</tbody></table></div>
+    <p class="muted">Sources: <a href="${url}" target="_blank" rel="noopener">Banxico SIE</a> ${esc(D.series[1])}, ${esc(D.peso_series[1])}. Calendar: Constitution art. 74-IV; Federal Budget and Fiscal Responsibility Law (LFPRH) art. 42. Not investment advice.</p>
+  </section>`;
 }
