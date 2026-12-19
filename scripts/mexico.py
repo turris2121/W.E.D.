@@ -78,6 +78,12 @@ CURVE = {
 }
 FUNDING = "SF43773"  # bank funding rate, volume-weighted median: the overnight point before the 2008 target
 FIX_DAILY = "SF43718"  # daily FIX peso rate, for the event study of the Calendar tab
+FISCAL = ["SG1", "SG8", "SG14"]  # public sector budget spending, income and balance (MXN million, year to date), for the Public debt tab
+FRED = "https://api.stlouisfed.org/fred/series/observations?series_id={id}&api_key={key}&file_type=json&observation_start=2000-01-01"
+FRED_IDS = {"DEXMXUS": "Federal Reserve H.10: pesos per dollar, noon in New York",
+            "GGNLBAMXA188N": "IMF via FRED: general government net lending/borrowing, % of GDP",
+            "GGGDTAMXA188N": "IMF via FRED: general government gross debt, % of GDP"}
+FISCAL_LAWS = ROOT / "scripts" / "mx_fiscal.json"   # laws and year-end figures, checked by hand (refresh each Nov and Feb)
 IN_PESOS = ["debt", "base", "m2", "foreign_bonds"]  # mirror the peso partly by construction
 
 
@@ -107,7 +113,7 @@ def fetch_mexico(session) -> dict:
         raise RuntimeError("BANXICO_KEY / INEGI_KEY not set")
     out, errors = {}, {}
     ids = [v[3] for v in VARS.values() if v[2] == "banxico"]
-    ids += [c[2] for c in CURVE.values() if c[2] not in ids] + [FUNDING, FIX_DAILY]
+    ids += [c[2] for c in CURVE.values() if c[2] not in ids] + [FUNDING, FIX_DAILY] + FISCAL
     end =dt.date.today().isoformat()
     for i in range(0, len(ids), 10):
         chunk = ",".join(ids[i:i + 10])
@@ -140,7 +146,24 @@ def fetch_mexico(session) -> dict:
         errors[k] = msg
     if "SF17908" not in out:
         raise RuntimeError(f"peso series missing: {errors}")
-    return {"series": out, "errors": errors, **fetch_flows(session)}
+    return {"series": out, "errors": errors, "fred": fetch_fred(session, errors), **fetch_flows(session)}
+
+
+def fetch_fred(session, errors: dict) -> dict:
+    """US-side copies (St. Louis Fed): the New York noon peso rate and the IMF's fiscal figures for Mexico."""
+    key = os.environ.get("FRED_KEY", "").strip()
+    out = {}
+    if not key:
+        errors["fred"] = "FRED_KEY not set"
+        return out
+    for sid in FRED_IDS:
+        try:
+            r = session.get(FRED.format(id=sid, key=key), timeout=120)
+            r.raise_for_status()
+            out[sid] = {o["date"]: float(o["value"]) for o in r.json()["observations"] if o["value"] not in (".", "")}
+        except Exception as e:  # noqa: BLE001
+            errors[f"fred:{sid}"] = str(e)[:200].replace(key, "***")
+    return out
 
 
 # quarterly capital flows from the IMF data API (no key), analysed the same way as the other Indicators tabs
@@ -518,6 +541,64 @@ def event_study(s: dict) -> dict | None:
     return {"types": out, "order": order, "days": EV_DAYS, "series": ("Banxico", FIX_DAILY), "first": days[0], "last": days[-1]}
 
 
+def _ytd_year(series: dict) -> dict:
+    """Banxico fiscal series are year to date: the December value is the year (or the last month for the current one)."""
+    out = {}
+    for d in sorted(series or {}):
+        out[d[:4]] = (series[d], int(d[5:7]))
+    return out
+
+
+def fiscal(raw: dict, out: Path) -> dict | None:
+    """Budget, borrowing cap and year-end outcome by source, plus the daily peso file for the Public debt tab."""
+    if not FISCAL_LAWS.exists():
+        return None
+    laws = json.loads(FISCAL_LAWS.read_text())
+    s, fred = raw.get("series") or {}, raw.get("fred") or {}
+    fx = s.get(FIX_DAILY) or {}
+    fx_year = {}
+    for d, v in fx.items():
+        fx_year.setdefault(d[:4], []).append(v)
+    gdp_usd = ((raw.get("imf") or {}).get("gdp_usd") or {}).get("MEX") or {}
+    spent, income, bal = _ytd_year(s.get("SG1")), _ytd_year(s.get("SG8")), _ytd_year(s.get("SG14"))
+    debt = _ytd_year({d: v for d, v in (s.get("SG193") or {}).items()})
+    imf_bal = {d[:4]: v for d, v in (fred.get("GGNLBAMXA188N") or {}).items()}
+    imf_debt = {d[:4]: v for d, v in (fred.get("GGGDTAMXA188N") or {}).items()}
+    years = {}
+    for y, r in laws["years"].items():
+        r = json.loads(json.dumps(r))
+        for key, src in (("spent", spent), ("income", income), ("balance", bal)):
+            if y in src:
+                r.setdefault(key, {})["banxico"] = round(src[y][0], 1)
+                r["months_bx"] = src[y][1]
+        gdp = None
+        if y in gdp_usd and len(fx_year.get(y, [])) > 200:
+            gdp = gdp_usd[y] * 1e3 * (sum(fx_year[y]) / len(fx_year[y]))   # USD bn x pesos per USD -> MXN million
+            r["gdp_mxn"] = round(gdp)
+        full = r.get("months_bx") == 12
+        r["deficit_pct"] = {"banxico": round(-bal[y][0] / gdp * 100, 2) if gdp and y in bal and full else None,
+                            "imf_fred": round(-imf_bal[y], 2) if y in imf_bal else None}
+        r["debt_pct"] = {"banxico": round(debt[y][0] * 1e3 / gdp * 100, 1) if gdp and y in debt and debt[y][1] == 12 and y >= "2009" else None,
+                         "imf_fred": round(imf_debt[y], 1) if y in imf_debt else None}
+        years[y] = r
+    # daily peso: Banxico FIX and the New York noon rate (Federal Reserve H.10, via FRED)
+    ny = fred.get("DEXMXUS") or {}
+    days = sorted(set(fx) | set(ny))
+    rows = [[d, round(fx[d], 4) if d in fx else None, round(ny[d], 4) if d in ny else None] for d in days if d >= "2000-01-01"]
+    marks = {k: sorted(v["dates"]) for k, v in _event_dates().items() if k in ("banxico", "fed", "mxelec", "uselec", "budget")}
+    marks["lif"] = sorted(laws["dates"]["lif"].values())
+    marks["pef"] = sorted(laws["dates"]["pef"].values())
+    (out / "mx_fx.json").write_text(json.dumps({"rows": rows, "marks": marks, "sources": {
+        "fix": ["Banxico FIX (SF43718)", "https://www.banxico.org.mx/SieInternet/"],
+        "ny": ["Federal Reserve H.10 via FRED (DEXMXUS)", "https://fred.stlouisfed.org/series/DEXMXUS"]}}, separators=(",", ":")))
+    return {"years": years, "sources": {**laws["sources"],
+            "banxico_live": ["Banxico SIE SG1 / SG8 / SG14 (public sector budget, year to date)", "https://www.banxico.org.mx/SieInternet/"],
+            "imf_fred": ["IMF World Economic Outlook via FRED (St. Louis Fed): general government, % of GDP", "https://fred.stlouisfed.org/series/GGNLBAMXA188N"],
+            "gdp": ["GDP in pesos = IMF GDP in dollars x average Banxico FIX of the year", ""],
+            "banxico_debt": ["Banxico SIE SG193: net debt of the broad public sector, end of year; from 2009 only (Pidiregas and ISSSTE bonds added that year)", "https://www.banxico.org.mx/SieInternet/"]},
+            "dates": laws["dates"], "built": laws["built"], "fx_days": len(rows)}
+
+
 def build_mexico(raw: dict | None, out: Path) -> dict:
     if not raw:
         raise RuntimeError("no Mexico data")
@@ -583,6 +664,7 @@ def build_mexico(raw: dict | None, out: Path) -> dict:
         "rategap": rate_gap(levels),
         "debt": debt_pattern(s),
         "events": event_study(s),
+        "fiscal": fiscal(raw, out),
         "curves": yield_curves(s),
         "errors": raw.get("errors") or {},
     }

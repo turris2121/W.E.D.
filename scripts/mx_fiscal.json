@@ -1,0 +1,1345 @@
+{
+ "_comment": "Mexico federal budget, borrowing cap and year-end outcome, 2000-2027. Built by hand from the laws and Hacienda open data on 2026-12-19 (see 'files' for SHA-256 of every document read). Units: cap_int, budget, income_plan in MXN million; cap_ext and borrow_ext in USD million (negative = foreign debt had to fall); spent, income, balance, borrow_int in MXN million. Refresh each November (new Income Law) and February (year-end data).",
+ "built": "2026-12-19",
+ "sources": {
+  "hacienda_law": [
+   "Hacienda, Cuenta Pública copies of the laws as published in the DOF",
+   "https://www.cuentapublica.hacienda.gob.mx/work/models/PTP/Presupuesto/LIF/Lif_2013.pdf"
+  ],
+  "dip_orig": [
+   "Chamber of Deputies, original text as published",
+   "https://www.diputados.gob.mx/LeyesBiblio/abroga.htm"
+  ],
+  "dip_final": [
+   "Chamber of Deputies, final text with amendments",
+   "https://www.diputados.gob.mx/LeyesBiblio/abroga.htm"
+  ],
+  "banxico_prog": [
+   "Banxico SIE SG244 / SG221 (programmed budget, 1995–2012)",
+   "https://www.banxico.org.mx/SieInternet/"
+  ],
+  "cuenta_publica": [
+   "Hacienda, Cuenta Pública (audited year-end account), public debt chapter, 2018-2025",
+   "https://www.cuentapublica.hacienda.gob.mx/work/models/CP/2024/tomo/I/I50.06.DPF.pdf"
+  ],
+  "hacienda_open": [
+   "Hacienda open data, Estadísticas Oportunas (monthly flows, summed per year)",
+   "https://www.finanzaspublicas.hacienda.gob.mx/es/Finanzas_Publicas/Estadisticas_Oportunas_de_Finanzas_Publicas"
+  ]
+ },
+ "years": {
+  "2000": {
+   "cap_int": {
+    "hacienda": 90000.0,
+    "dip_orig": null,
+    "dip_final": null
+   },
+   "cap_ext": {
+    "hacienda": 3500.0,
+    "dip_orig": null,
+    "dip_final": null
+   },
+   "budget": {
+    "hacienda": 1195313.4,
+    "dip": null,
+    "banxico": 1176937.7
+   },
+   "income_plan": {
+    "dip": null,
+    "banxico": 1124321.4
+   },
+   "spent": {
+    "hacienda": 1239266.3
+   },
+   "income": {
+    "hacienda": 1178813.1
+   },
+   "balance": {
+    "hacienda": -60453.2
+   },
+   "borrow_int": {
+    "hacienda": 156068.0,
+    "cuenta_publica": null
+   },
+   "borrow_ext": {
+    "hacienda": -5817.9,
+    "cuenta_publica": null
+   },
+   "months": 12,
+   "note": "External cap 3.5 bn USD; any unused external room could be used domestically."
+  },
+  "2001": {
+   "cap_int": {
+    "hacienda": 99195.1,
+    "dip_orig": null,
+    "dip_final": null
+   },
+   "cap_ext": {
+    "hacienda": 0.0,
+    "dip_orig": null,
+    "dip_final": null
+   },
+   "budget": {
+    "hacienda": 1361866.5,
+    "dip": null,
+    "banxico": 1343467.2
+   },
+   "income_plan": {
+    "dip": null,
+    "banxico": 1302496.8
+   },
+   "spent": {
+    "hacienda": 1311669.8
+   },
+   "income": {
+    "hacienda": 1271376.6
+   },
+   "balance": {
+    "hacienda": -40293.2
+   },
+   "borrow_int": {
+    "hacienda": 80209.4,
+    "cuenta_publica": null
+   },
+   "borrow_ext": {
+    "hacienda": -2621.1,
+    "cuenta_publica": null
+   },
+   "months": 12,
+   "note": "No new foreign borrowing authorised, only refinancing."
+  },
+  "2002": {
+   "cap_int": {
+    "hacienda": 110000.0,
+    "dip_orig": null,
+    "dip_final": null
+   },
+   "cap_ext": {
+    "hacienda": 0.0,
+    "dip_orig": null,
+    "dip_final": null
+   },
+   "budget": {
+    "hacienda": 1463334.3,
+    "dip": null,
+    "banxico": 1445057.9
+   },
+   "income_plan": {
+    "dip": null,
+    "banxico": 1404863.8
+   },
+   "spent": {
+    "hacienda": 1459951.1
+   },
+   "income": {
+    "hacienda": 1387235.5
+   },
+   "balance": {
+    "hacienda": -72715.6
+   },
+   "borrow_int": {
+    "hacienda": 135478.2,
+    "cuenta_publica": null
+   },
+   "borrow_ext": {
+    "hacienda": -2280.1,
+    "cuenta_publica": null
+   },
+   "months": 12,
+   "note": "Cap includes a margin: 89.0 bn for the federal government's own need plus 21.0 bn for issue discounts and margin. No new foreign borrowing, only refinancing."
+  },
+  "2003": {
+   "cap_int": {
+    "hacienda": 99000.0,
+    "dip_orig": null,
+    "dip_final": null
+   },
+   "cap_ext": {
+    "hacienda": 0.0,
+    "dip_orig": null,
+    "dip_final": null
+   },
+   "budget": {
+    "hacienda": 1524845.7,
+    "dip": null,
+    "banxico": 1506424.4
+   },
+   "income_plan": {
+    "dip": null,
+    "banxico": 1473556.9
+   },
+   "spent": {
+    "hacienda": 1648243.1
+   },
+   "income": {
+    "hacienda": 1600286.3
+   },
+   "balance": {
+    "hacienda": -47956.7
+   },
+   "borrow_int": {
+    "hacienda": 99351.1,
+    "cuenta_publica": null
+   },
+   "borrow_ext": {
+    "hacienda": -1095.6,
+    "cuenta_publica": null
+   },
+   "months": 12,
+   "note": "Cap includes a margin: 82.2 bn for the federal government plus 16.8 bn margin. No new foreign borrowing, only refinancing."
+  },
+  "2004": {
+   "cap_int": {
+    "hacienda": 84300.0,
+    "dip_orig": null,
+    "dip_final": null
+   },
+   "cap_ext": {
+    "hacienda": -500.0,
+    "dip_orig": null,
+    "dip_final": null
+   },
+   "budget": {
+    "hacienda": 1650505.1,
+    "dip": null,
+    "banxico": 1632105.1
+   },
+   "income_plan": {
+    "dip": null,
+    "banxico": 1608012.1
+   },
+   "spent": {
+    "hacienda": 1792296.7
+   },
+   "income": {
+    "hacienda": 1771314.2
+   },
+   "balance": {
+    "hacienda": -20982.6
+   },
+   "borrow_int": {
+    "hacienda": 80235.0,
+    "cuenta_publica": null
+   },
+   "borrow_ext": {
+    "hacienda": 667.2,
+    "cuenta_publica": null
+   },
+   "months": 12,
+   "note": "Foreign debt had to fall by up to 0.5 bn USD; extra domestic borrowing allowed if it pays off foreign debt."
+  },
+  "2005": {
+   "cap_int": {
+    "hacienda": 97000.0,
+    "dip_orig": null,
+    "dip_final": 97000.0
+   },
+   "cap_ext": {
+    "hacienda": -500.0,
+    "dip_orig": null,
+    "dip_final": -500.0
+   },
+   "budget": {
+    "hacienda": 1818441.7,
+    "dip": 1818441.7,
+    "banxico": 1798441.7
+   },
+   "income_plan": {
+    "dip": 1818441.7,
+    "banxico": 1780986.0
+   },
+   "spent": {
+    "hacienda": 1958012.1
+   },
+   "income": {
+    "hacienda": 1947816.2
+   },
+   "balance": {
+    "hacienda": -10195.9
+   },
+   "borrow_int": {
+    "hacienda": 138725.0,
+    "cuenta_publica": null
+   },
+   "borrow_ext": {
+    "hacienda": -1692.9,
+    "cuenta_publica": null
+   },
+   "months": 12,
+   "note": "Foreign debt had to fall by up to 0.5 bn USD; extra domestic borrowing allowed if it pays off foreign debt."
+  },
+  "2006": {
+   "cap_int": {
+    "hacienda": null,
+    "dip_orig": null,
+    "dip_final": 222000.0
+   },
+   "cap_ext": {
+    "hacienda": null,
+    "dip_orig": null,
+    "dip_final": -500.0
+   },
+   "budget": {
+    "hacienda": 2000072.4,
+    "dip": 2000072.4,
+    "banxico": 1953500.0
+   },
+   "income_plan": {
+    "dip": 1973500.0,
+    "banxico": 1953500.0
+   },
+   "spent": {
+    "hacienda": 2255221.3
+   },
+   "income": {
+    "hacienda": 2263602.6
+   },
+   "balance": {
+    "hacienda": 8381.3
+   },
+   "borrow_int": {
+    "hacienda": 421789.3,
+    "cuenta_publica": null
+   },
+   "borrow_ext": {
+    "hacienda": -18148.4,
+    "cuenta_publica": null
+   },
+   "months": 12,
+   "note": "Foreign debt had to fall by at least 0.5 bn USD; extra domestic borrowing allowed to the same amount as foreign debt paid off (it fell 18 bn USD), which is why actual domestic borrowing is far above the cap."
+  },
+  "2007": {
+   "cap_int": {
+    "hacienda": null,
+    "dip_orig": 240000.0,
+    "dip_final": 240000.0
+   },
+   "cap_ext": {
+    "hacienda": null,
+    "dip_orig": -500.0,
+    "dip_final": -500.0
+   },
+   "budget": {
+    "hacienda": 2260412.5,
+    "dip": 2260412.5,
+    "banxico": 2238412.5
+   },
+   "income_plan": {
+    "dip": 2260412.5,
+    "banxico": 2238412.5
+   },
+   "spent": {
+    "hacienda": 2482503.5
+   },
+   "income": {
+    "hacienda": 2485785.0
+   },
+   "balance": {
+    "hacienda": 3281.5
+   },
+   "borrow_int": {
+    "hacienda": 212220.2,
+    "cuenta_publica": null
+   },
+   "borrow_ext": {
+    "hacienda": -1965.7,
+    "cuenta_publica": null
+   },
+   "months": 12,
+   "note": "Foreign debt had to fall by at least 0.5 bn USD; same swap rule as 2006."
+  },
+  "2008": {
+   "cap_int": {
+    "hacienda": 220000.0,
+    "dip_orig": 220000.0,
+    "dip_final": 220000.0
+   },
+   "cap_ext": {
+    "hacienda": -500.0,
+    "dip_orig": -500.0,
+    "dip_final": -500.0
+   },
+   "budget": {
+    "hacienda": 2569450.2,
+    "dip": 2569450.2,
+    "banxico": 2545450.2
+   },
+   "income_plan": {
+    "dip": 2569450.2,
+    "banxico": 2545450.2
+   },
+   "spent": {
+    "hacienda": 2872608.4
+   },
+   "income": {
+    "hacienda": 2860926.4
+   },
+   "balance": {
+    "hacienda": -11682.0
+   },
+   "borrow_int": {
+    "hacienda": 478080.7,
+    "cuenta_publica": null
+   },
+   "borrow_ext": {
+    "hacienda": -537.5,
+    "cuenta_publica": null
+   },
+   "months": 12,
+   "note": "Cap of 220 bn plus the bonds for the ISSSTE pension reform (law of 31 Mar 2007), which is why actual borrowing is far above the headline cap."
+  },
+  "2009": {
+   "cap_int": {
+    "hacienda": 380000.0,
+    "dip_orig": 380000.0,
+    "dip_final": 380000.0
+   },
+   "cap_ext": {
+    "hacienda": 5000.0,
+    "dip_orig": 5000.0,
+    "dip_final": 5000.0
+   },
+   "budget": {
+    "hacienda": 3045478.6,
+    "dip": 3045478.6,
+    "banxico": 3019478.5
+   },
+   "income_plan": {
+    "dip": 3045478.6,
+    "banxico": 2791980.7
+   },
+   "spent": {
+    "hacienda": 3088876.8
+   },
+   "income": {
+    "hacienda": 2817185.5
+   },
+   "balance": {
+    "hacienda": -271691.3
+   },
+   "borrow_int": {
+    "hacienda": 276104.0,
+    "cuenta_publica": null
+   },
+   "borrow_ext": {
+    "hacienda": 6908.2,
+    "cuenta_publica": null
+   },
+   "months": 12
+  },
+  "2010": {
+   "cap_int": {
+    "hacienda": 380000.0,
+    "dip_orig": 380000.0,
+    "dip_final": 380000.0
+   },
+   "cap_ext": {
+    "hacienda": 8000.0,
+    "dip_orig": 8000.0,
+    "dip_final": 8000.0
+   },
+   "budget": {
+    "hacienda": 3176332.0,
+    "dip": 3176332.0,
+    "banxico": 3150331.9
+   },
+   "income_plan": {
+    "dip": 3176332.0,
+    "banxico": 2796962.1
+   },
+   "spent": {
+    "hacienda": 3333948.4
+   },
+   "income": {
+    "hacienda": 2960443.0
+   },
+   "balance": {
+    "hacienda": -373505.3
+   },
+   "borrow_int": {
+    "hacienda": 149583.0,
+    "cuenta_publica": null
+   },
+   "borrow_ext": {
+    "hacienda": 8465.5,
+    "cuenta_publica": null
+   },
+   "months": 12
+  },
+  "2011": {
+   "cap_int": {
+    "hacienda": 375000.0,
+    "dip_orig": 375000.0,
+    "dip_final": 375000.0
+   },
+   "cap_ext": {
+    "hacienda": 5000.0,
+    "dip_orig": 5000.0,
+    "dip_final": 5000.0
+   },
+   "budget": {
+    "hacienda": 3438895.5,
+    "dip": 3438895.5,
+    "banxico": 3411855.6
+   },
+   "income_plan": {
+    "dip": 3438895.5,
+    "banxico": 3055341.5
+   },
+   "spent": {
+    "hacienda": 3631315.9
+   },
+   "income": {
+    "hacienda": 3271080.1
+   },
+   "balance": {
+    "hacienda": -360235.8
+   },
+   "borrow_int": {
+    "hacienda": 274499.5,
+    "cuenta_publica": null
+   },
+   "borrow_ext": {
+    "hacienda": 4104.4,
+    "cuenta_publica": null
+   },
+   "months": 12
+  },
+  "2012": {
+   "cap_int": {
+    "hacienda": 435000.0,
+    "dip_orig": 435000.0,
+    "dip_final": 435000.0
+   },
+   "cap_ext": {
+    "hacienda": 7000.0,
+    "dip_orig": 7000.0,
+    "dip_final": 7000.0
+   },
+   "budget": {
+    "hacienda": 3706922.2,
+    "dip": 3706922.2,
+    "banxico": 3678935.7
+   },
+   "income_plan": {
+    "dip": 3706922.2,
+    "banxico": 3310049.3
+   },
+   "spent": {
+    "hacienda": 3920305.0
+   },
+   "income": {
+    "hacienda": 3514529.5
+   },
+   "balance": {
+    "hacienda": -405775.4
+   },
+   "borrow_int": {
+    "hacienda": 334469.8,
+    "cuenta_publica": null
+   },
+   "borrow_ext": {
+    "hacienda": 5814.9,
+    "cuenta_publica": null
+   },
+   "months": 12
+  },
+  "2013": {
+   "cap_int": {
+    "hacienda": 415000.0,
+    "dip_orig": 415000.0,
+    "dip_final": 485000.0
+   },
+   "cap_ext": {
+    "hacienda": 7000.0,
+    "dip_orig": 7000.0,
+    "dip_final": 7000.0
+   },
+   "budget": {
+    "hacienda": 3956361.6,
+    "dip": 3956361.6,
+    "banxico": null
+   },
+   "income_plan": {
+    "dip": 3956361.6,
+    "banxico": null
+   },
+   "spent": {
+    "hacienda": 4178321.9
+   },
+   "income": {
+    "hacienda": 3800415.6
+   },
+   "balance": {
+    "hacienda": -377906.3
+   },
+   "borrow_int": {
+    "hacienda": 441552.5,
+    "cuenta_publica": null
+   },
+   "borrow_ext": {
+    "hacienda": 4912.1,
+    "cuenta_publica": null
+   },
+   "months": 12,
+   "note": "Congress raised the cap from 415 bn to 485 bn on 20 Nov 2013 (DOF), in the same decree that issued the 2014 law."
+  },
+  "2014": {
+   "cap_int": {
+    "hacienda": 570000.0,
+    "dip_orig": 570000.0,
+    "dip_final": 570000.0
+   },
+   "cap_ext": {
+    "hacienda": 10000.0,
+    "dip_orig": 10000.0,
+    "dip_final": 10000.0
+   },
+   "budget": {
+    "hacienda": 4467225.8,
+    "dip": 4467225.8,
+    "banxico": null
+   },
+   "income_plan": {
+    "dip": 4467225.8,
+    "banxico": null
+   },
+   "spent": {
+    "hacienda": 4528045.2
+   },
+   "income": {
+    "hacienda": 3983056.1
+   },
+   "balance": {
+    "hacienda": -544989.1
+   },
+   "borrow_int": {
+    "hacienda": 427002.0,
+    "cuenta_publica": null
+   },
+   "borrow_ext": {
+    "hacienda": 7876.3,
+    "cuenta_publica": null
+   },
+   "months": 12
+  },
+  "2015": {
+   "cap_int": {
+    "hacienda": null,
+    "dip_orig": 595000.0,
+    "dip_final": 595000.0
+   },
+   "cap_ext": {
+    "hacienda": null,
+    "dip_orig": 6000.0,
+    "dip_final": 6000.0
+   },
+   "budget": {
+    "hacienda": 4694677.4,
+    "dip": 4694677.4,
+    "banxico": null
+   },
+   "income_plan": {
+    "dip": 4694677.4,
+    "banxico": null
+   },
+   "spent": {
+    "hacienda": 4892875.9
+   },
+   "income": {
+    "hacienda": 4266989.5
+   },
+   "balance": {
+    "hacienda": -625886.4
+   },
+   "borrow_int": {
+    "hacienda": 493133.8,
+    "cuenta_publica": null
+   },
+   "borrow_ext": {
+    "hacienda": 4503.6,
+    "cuenta_publica": null
+   },
+   "months": 12
+  },
+  "2016": {
+   "cap_int": {
+    "hacienda": null,
+    "dip_orig": 535000.0,
+    "dip_final": 535000.0
+   },
+   "cap_ext": {
+    "hacienda": null,
+    "dip_orig": 6000.0,
+    "dip_final": 6000.0
+   },
+   "budget": {
+    "hacienda": 4763874.0,
+    "dip": 4763874.0,
+    "banxico": null
+   },
+   "income_plan": {
+    "dip": 4763874.0,
+    "banxico": null
+   },
+   "spent": {
+    "hacienda": 5347754.6
+   },
+   "income": {
+    "hacienda": 4845530.3
+   },
+   "balance": {
+    "hacienda": -502224.2
+   },
+   "borrow_int": {
+    "hacienda": 492748.3,
+    "cuenta_publica": null
+   },
+   "borrow_ext": {
+    "hacienda": 6249.8,
+    "cuenta_publica": null
+   },
+   "months": 12
+  },
+  "2017": {
+   "cap_int": {
+    "hacienda": null,
+    "dip_orig": 495000.0,
+    "dip_final": 495000.0
+   },
+   "cap_ext": {
+    "hacienda": null,
+    "dip_orig": 5800.0,
+    "dip_final": 5800.0
+   },
+   "budget": {
+    "hacienda": 4888892.5,
+    "dip": 4888892.5,
+    "banxico": null
+   },
+   "income_plan": {
+    "dip": 4888892.5,
+    "banxico": null
+   },
+   "spent": {
+    "hacienda": 5182638.4
+   },
+   "income": {
+    "hacienda": 4947608.3
+   },
+   "balance": {
+    "hacienda": -235030.1
+   },
+   "borrow_int": {
+    "hacienda": 191571.2,
+    "cuenta_publica": null
+   },
+   "borrow_ext": {
+    "hacienda": 357.0,
+    "cuenta_publica": null
+   },
+   "months": 12,
+   "note": "The Bank of Mexico's operating surplus (321.7 bn) was used to pay down debt, so borrowing was far below the cap."
+  },
+  "2018": {
+   "cap_int": {
+    "hacienda": null,
+    "dip_orig": 470000.0,
+    "dip_final": 470000.0
+   },
+   "cap_ext": {
+    "hacienda": null,
+    "dip_orig": 5500.0,
+    "dip_final": 5500.0
+   },
+   "budget": {
+    "hacienda": 5279667.0,
+    "dip": 5279667.0,
+    "banxico": null
+   },
+   "income_plan": {
+    "dip": 5279667.0,
+    "banxico": null
+   },
+   "spent": {
+    "hacienda": 5589351.3
+   },
+   "income": {
+    "hacienda": 5115111.1
+   },
+   "balance": {
+    "hacienda": -474240.2
+   },
+   "borrow_int": {
+    "hacienda": 420636.3,
+    "cuenta_publica": 420636.3
+   },
+   "borrow_ext": {
+    "hacienda": 5680.3,
+    "cuenta_publica": 5680.3
+   },
+   "months": 12
+  },
+  "2019": {
+   "cap_int": {
+    "hacienda": null,
+    "dip_orig": 490000.0,
+    "dip_final": 490000.0
+   },
+   "cap_ext": {
+    "hacienda": null,
+    "dip_orig": 5400.0,
+    "dip_final": 5400.0
+   },
+   "budget": {
+    "hacienda": 5838059.7,
+    "dip": 5838059.7,
+    "banxico": null
+   },
+   "income_plan": {
+    "dip": 5838059.7,
+    "banxico": null
+   },
+   "spent": {
+    "hacienda": 5792623.9
+   },
+   "income": {
+    "hacienda": 5384984.3
+   },
+   "balance": {
+    "hacienda": -407639.7
+   },
+   "borrow_int": {
+    "hacienda": 472488.0,
+    "cuenta_publica": 472488.0
+   },
+   "borrow_ext": {
+    "hacienda": 3662.1,
+    "cuenta_publica": 3662.1
+   },
+   "months": 12
+  },
+  "2020": {
+   "cap_int": {
+    "hacienda": null,
+    "dip_orig": 532000.0,
+    "dip_final": 532000.0
+   },
+   "cap_ext": {
+    "hacienda": null,
+    "dip_orig": 5300.0,
+    "dip_final": 5300.0
+   },
+   "budget": {
+    "hacienda": 6107732.4,
+    "dip": 6107732.4,
+    "banxico": null
+   },
+   "income_plan": {
+    "dip": 6107732.4,
+    "banxico": null
+   },
+   "spent": {
+    "hacienda": 5995025.8
+   },
+   "income": {
+    "hacienda": 5339990.5
+   },
+   "balance": {
+    "hacienda": -655035.3
+   },
+   "borrow_int": {
+    "hacienda": 425532.7,
+    "cuenta_publica": 425532.7
+   },
+   "borrow_ext": {
+    "hacienda": 9420.8,
+    "cuenta_publica": 9420.8
+   },
+   "months": 12
+  },
+  "2021": {
+   "cap_int": {
+    "hacienda": null,
+    "dip_orig": 700000.0,
+    "dip_final": 700000.0
+   },
+   "cap_ext": {
+    "hacienda": null,
+    "dip_orig": 5200.0,
+    "dip_final": 5200.0
+   },
+   "budget": {
+    "hacienda": 6295736.2,
+    "dip": 6295736.2,
+    "banxico": null
+   },
+   "income_plan": {
+    "dip": 6295736.2,
+    "banxico": null
+   },
+   "spent": {
+    "hacienda": 6735819.6
+   },
+   "income": {
+    "hacienda": 5960944.6
+   },
+   "balance": {
+    "hacienda": -774875.0
+   },
+   "borrow_int": {
+    "hacienda": 701098.6,
+    "cuenta_publica": 701098.6
+   },
+   "borrow_ext": {
+    "hacienda": 4560.6,
+    "cuenta_publica": 4560.6
+   },
+   "months": 12
+  },
+  "2022": {
+   "cap_int": {
+    "hacienda": null,
+    "dip_orig": 850000.0,
+    "dip_final": 850000.0
+   },
+   "cap_ext": {
+    "hacienda": null,
+    "dip_orig": 3800.0,
+    "dip_final": 3800.0
+   },
+   "budget": {
+    "hacienda": 7088250.3,
+    "dip": 7088250.3,
+    "banxico": null
+   },
+   "income_plan": {
+    "dip": 7088250.3,
+    "banxico": null
+   },
+   "spent": {
+    "hacienda": 7554133.3
+   },
+   "income": {
+    "hacienda": 6602829.7
+   },
+   "balance": {
+    "hacienda": -951303.6
+   },
+   "borrow_int": {
+    "hacienda": 866244.4,
+    "cuenta_publica": 866244.4
+   },
+   "borrow_ext": {
+    "hacienda": 2707.6,
+    "cuenta_publica": 2707.6
+   },
+   "months": 12
+  },
+  "2023": {
+   "cap_int": {
+    "hacienda": null,
+    "dip_orig": 1170000.0,
+    "dip_final": 1170000.0
+   },
+   "cap_ext": {
+    "hacienda": null,
+    "dip_orig": 5500.0,
+    "dip_final": 5500.0
+   },
+   "budget": {
+    "hacienda": null,
+    "dip": 8299647.8,
+    "banxico": null
+   },
+   "income_plan": {
+    "dip": 8299647.8,
+    "banxico": null
+   },
+   "spent": {
+    "hacienda": 8121948.3
+   },
+   "income": {
+    "hacienda": 7039359.8
+   },
+   "balance": {
+    "hacienda": -1082588.5
+   },
+   "borrow_int": {
+    "hacienda": 1170435.7,
+    "cuenta_publica": 1170435.7
+   },
+   "borrow_ext": {
+    "hacienda": 3318.8,
+    "cuenta_publica": 3318.8
+   },
+   "months": 12
+  },
+  "2024": {
+   "cap_int": {
+    "hacienda": null,
+    "dip_orig": 1990000.0,
+    "dip_final": 1990000.0
+   },
+   "cap_ext": {
+    "hacienda": null,
+    "dip_orig": 18000.0,
+    "dip_final": 18000.0
+   },
+   "budget": {
+    "hacienda": null,
+    "dip": 9066045.8,
+    "banxico": null
+   },
+   "income_plan": {
+    "dip": 9066045.8,
+    "banxico": null
+   },
+   "spent": {
+    "hacienda": 9164185.6
+   },
+   "income": {
+    "hacienda": 7492928.9
+   },
+   "balance": {
+    "hacienda": -1671256.7
+   },
+   "borrow_int": {
+    "hacienda": 2048752.5,
+    "cuenta_publica": 2048752.5
+   },
+   "borrow_ext": {
+    "hacienda": 9047.7,
+    "cuenta_publica": 9047.7
+   },
+   "months": 12,
+   "note": "Domestic borrowing (2,048.8 bn) was above the 1,990 bn headline cap; the law allows extra domestic borrowing when foreign borrowing stays below its own cap."
+  },
+  "2025": {
+   "cap_int": {
+    "hacienda": null,
+    "dip_orig": 1580000.0,
+    "dip_final": 1580000.0
+   },
+   "cap_ext": {
+    "hacienda": null,
+    "dip_orig": 15500.0,
+    "dip_final": 15500.0
+   },
+   "budget": {
+    "hacienda": null,
+    "dip": 9302015.8,
+    "banxico": null
+   },
+   "income_plan": {
+    "dip": 9302015.8,
+    "banxico": null
+   },
+   "spent": {
+    "hacienda": 9596555.7
+   },
+   "income": {
+    "hacienda": 8228666.3
+   },
+   "balance": {
+    "hacienda": -1367889.4
+   },
+   "borrow_int": {
+    "hacienda": 1613103.4,
+    "cuenta_publica": 1613103.4
+   },
+   "borrow_ext": {
+    "hacienda": 22681.3,
+    "cuenta_publica": 22681.3
+   },
+   "months": 12,
+   "note": "Domestic borrowing (1,613.1 bn) was above the 1,580 bn headline cap; same swap rule as 2024."
+  },
+  "2026": {
+   "cap_int": {
+    "hacienda": null,
+    "dip_orig": 1780000.0,
+    "dip_final": 1780000.0
+   },
+   "cap_ext": {
+    "hacienda": null,
+    "dip_orig": 15500.0,
+    "dip_final": 15500.0
+   },
+   "budget": {
+    "hacienda": null,
+    "dip": 10193683.7,
+    "banxico": null
+   },
+   "income_plan": {
+    "dip": 10193683.7,
+    "banxico": null
+   },
+   "spent": {
+    "hacienda": 7936082.6
+   },
+   "income": {
+    "hacienda": 6992960.9
+   },
+   "balance": {
+    "hacienda": -943121.7
+   },
+   "borrow_int": {
+    "hacienda": 1419013.1,
+    "cuenta_publica": null
+   },
+   "borrow_ext": {
+    "hacienda": 15374.5,
+    "cuenta_publica": null
+   },
+   "months": 10,
+   "note": "Year not finished: actuals to October (spending) and September (borrowing)."
+  },
+  "2027": {
+   "cap_int": {
+    "hacienda": null,
+    "dip_orig": null,
+    "dip_final": 1700000.0
+   },
+   "cap_ext": {
+    "hacienda": null,
+    "dip_orig": null,
+    "dip_final": 13500.0
+   },
+   "budget": {
+    "hacienda": null,
+    "dip": 10636488.1,
+    "banxico": null
+   },
+   "income_plan": {
+    "dip": 10636488.1,
+    "banxico": null
+   },
+   "spent": {
+    "hacienda": null
+   },
+   "income": {
+    "hacienda": null
+   },
+   "balance": {
+    "hacienda": null
+   },
+   "borrow_int": {
+    "hacienda": null,
+    "cuenta_publica": null
+   },
+   "borrow_ext": {
+    "hacienda": null,
+    "cuenta_publica": null
+   },
+   "months": 0,
+   "note": "Approved in Nov 2026; nothing spent yet."
+  }
+ },
+ "files": {
+  "lif2005.doc": "9f0f53e963fac85a",
+  "lif2006.doc": "f60a195b0e76ac0f",
+  "lif2007.doc": "5a8196f662305a18",
+  "lif2008.doc": "b53a9eb5884d52b0",
+  "lif2009.doc": "833696d2b3d476fe",
+  "lif2010.doc": "eaa844efb90a2510",
+  "lif2011.doc": "b6241beb671f61d0",
+  "lif2012.doc": "9a1bcd541e6aee06",
+  "lif2013.doc": "225aabfac2608105",
+  "lif2014.doc": "176b7729d8157157",
+  "lif2015.doc": "f12d5583b42c7413",
+  "lif2016.doc": "ea54b52848003400",
+  "lif2017.doc": "fc53540a1ef48a07",
+  "lif2018.doc": "d8df7ada263d2401",
+  "lif2019.doc": "19af8415e9ccca09",
+  "lif2020.doc": "b6a8e7dff5776c45",
+  "lif2021.doc": "472ef8aeef0a39bb",
+  "lif2022.doc": "dbd599ebf6bb4b3d",
+  "lif2023.doc": "c82f3d6624532617",
+  "lif2024.doc": "1e11048a2048bd19",
+  "lif2025.doc": "afdc046da824e977",
+  "lif2026.doc": "4ba3b58598857443",
+  "lif2027.doc": "52dce4792ae371b0",
+  "pef2005.doc": "8c011f2b1531bb8c",
+  "pef2006.doc": "bd7661184db516cf",
+  "pef2007.doc": "543dbd30a9b17b07",
+  "pef2008.doc": "65f648122f8f42b2",
+  "pef2009.doc": "b3a27b749870f4b1",
+  "pef2010.doc": "8a692c2269b2d4dc",
+  "pef2011.doc": "afef0f013aa166b1",
+  "pef2012.doc": "119753d2aa42b730",
+  "pef2013.doc": "cd1505407f301819",
+  "pef2014.doc": "14844c23e7f2da2c",
+  "pef2015.doc": "b702f57e6c44058e",
+  "pef2016.doc": "81fdcc8d9a40aba9",
+  "pef2017.doc": "4078289ff639944e",
+  "pef2018.doc": "255c1459cc10e724",
+  "pef2019.doc": "c71226498c9daf30",
+  "pef2020.doc": "4cf188764becc456",
+  "pef2021.doc": "c8f6a0b2454213fa",
+  "pef2022.doc": "4e1566cdc7f83813",
+  "pef2023.doc": "13149d68927af802",
+  "pef2024.doc": "fe2a9320ca2f2a63",
+  "pef2025.doc": "bf3a758501537784",
+  "pef2026.doc": "f0c335d302f6a92d",
+  "pef2027.doc": "6483e3a7ef620c08",
+  "lif2000.pdf": "a43dc16226ec0d71",
+  "lif2001.pdf": "840fb9109156563b",
+  "lif2002.pdf": "277ea88fdd5bd192",
+  "lif2003.pdf": "c7a768489b579532",
+  "lif2004.pdf": "5fb1f3d19f461210",
+  "lif2005.pdf": "be935b7cf76dbe6a",
+  "lif2006.pdf": "f2cb299ccc2f530d",
+  "lif2007.pdf": "f2cb299ccc2f530d",
+  "lif2008.pdf": "23512daf2d176c4a",
+  "lif2009.pdf": "8dca37915bcbae08",
+  "lif2010.pdf": "b81a7c598f02fc47",
+  "lif2011.pdf": "f08fe3a5842a6a55",
+  "lif2012.pdf": "4789b98b7f553b07",
+  "lif2013.pdf": "66bad4ace371f9ca",
+  "lif2014.pdf": "1766e9011f8c23db",
+  "lif2015.pdf": "f2cb299ccc2f530d",
+  "lif2016.pdf": "f2cb299ccc2f530d",
+  "lif2017.pdf": "f2cb299ccc2f530d",
+  "lif2018.pdf": "f2cb299ccc2f530d",
+  "lif2019.pdf": "f2cb299ccc2f530d",
+  "lif2020.pdf": "f2cb299ccc2f530d",
+  "lif2021.pdf": "f2cb299ccc2f530d",
+  "lif2022.pdf": "f2cb299ccc2f530d",
+  "lif2023.pdf": "f2cb299ccc2f530d",
+  "lif2024.pdf": "f2cb299ccc2f530d",
+  "lif2025.pdf": "f2cb299ccc2f530d",
+  "lif2026.pdf": "f2cb299ccc2f530d",
+  "lif2027.pdf": "f2cb299ccc2f530d",
+  "pef2000.pdf": "166aa1b97bfe6e82",
+  "pef2001.pdf": "030bde389504172f",
+  "pef2002.pdf": "1ebcfa61d76e1497",
+  "pef2003.pdf": "74722e80aa4bd811",
+  "pef2004.pdf": "7bd08511a6643af2",
+  "pef2005.pdf": "6bc271b0e2c595c6",
+  "pef2006.pdf": "428df6c47f75a85a",
+  "pef2007.pdf": "2da2d7817499f31b",
+  "pef2008.pdf": "c9a31f14d3f67d80",
+  "pef2009.pdf": "33c4fd16f0aeda3f",
+  "pef2010.pdf": "730b3b6ec3c8ed39",
+  "pef2011.pdf": "a4fb41318693e3d5",
+  "pef2012.pdf": "54f57498c0c6e768",
+  "pef2013.pdf": "a6a6c2e714aba74c",
+  "pef2014.pdf": "06ac6ab8141a5396",
+  "pef2015.pdf": "52736031fb2d4a0d",
+  "pef2016.pdf": "b652699c5daa868d",
+  "pef2017.pdf": "89f76a039218e94a",
+  "pef2018.pdf": "34571641f4849215",
+  "pef2019.pdf": "568b3f2c07a7fb26",
+  "pef2020.pdf": "922990943f11ce3e",
+  "pef2021.pdf": "723c466d385d027f",
+  "pef2022.pdf": "8ccf3c3f733956cb",
+  "pef2023.pdf": "f2cb299ccc2f530d",
+  "pef2024.pdf": "f2cb299ccc2f530d",
+  "pef2025.pdf": "f2cb299ccc2f530d",
+  "pef2026.pdf": "f2cb299ccc2f530d",
+  "pef2027.pdf": "f2cb299ccc2f530d",
+  "lif2007_orig.doc": "4d213de91eb60b45",
+  "lif2008_orig.doc": "c91b50b7c4e517eb",
+  "lif2009_orig.doc": "8160134664e90d55",
+  "lif2010_orig.doc": "d92a5e5fb5cbaff9",
+  "lif2011_orig.doc": "539deda74aa3deb3",
+  "lif2012_orig.doc": "e274cd675c035fb7",
+  "lif2013_orig.doc": "e939f13faaebb194",
+  "lif2014_orig.doc": "6b7247e23b1ffa1e",
+  "lif2015_orig.doc": "25066942d69efa1d",
+  "lif2016_orig.doc": "dcefcd16b1dc9e63",
+  "lif2017_orig.doc": "888c3e83486af7cb",
+  "lif2018_orig.doc": "04e33c11de8c3d1b",
+  "lif2019_orig.doc": "9e068f1889fa8b8d",
+  "lif2020_orig.doc": "01a6a62d2f82a999",
+  "lif2021_orig.doc": "f940c82d9f8fd817",
+  "lif2022_orig.doc": "acb600c71c59f430",
+  "lif2023_orig.doc": "6b90eedc50acc5ad",
+  "lif2024_orig.doc": "fa63b4d637045923",
+  "lif2025_orig.doc": "2c0ea9a2f44e316f",
+  "lif2026_orig.doc": "65167cca7312a9de",
+  "cp2018.pdf": "f9f41ea02b69d313",
+  "cp2019.pdf": "4b8d48647a9ae9d9",
+  "cp2020.pdf": "ce90449e25c0484c",
+  "cp2021.pdf": "2b5636c3249cbb1f",
+  "cp2022.pdf": "bc01fec9436fa250",
+  "cp2023.pdf": "f084976a9e6d2473",
+  "cp2024.pdf": "3a642ad041f519f6",
+  "cp2025.pdf": "b152ff070da8b39b",
+  "deuda_publica.csv": "56231ebf923eb7c3",
+  "ingreso_gasto_finan.csv": "f011abee05b5baa5",
+  "ingreso_gasto_finan_hist.csv": "e1b4551d246d83c4",
+  "rfsp.csv": "c303daabdf1294be",
+  "deuda_publica_hist.csv": "92e3a27c18c162ab"
+ },
+ "dates": {
+  "lif": {
+   "2005": "2004-11-24",
+   "2006": "2005-12-14",
+   "2007": "2006-12-27",
+   "2008": "2007-12-07",
+   "2009": "2008-11-10",
+   "2010": "2009-11-25",
+   "2011": "2010-11-15",
+   "2012": "2011-11-16",
+   "2013": "2012-12-17",
+   "2014": "2013-11-20",
+   "2015": "2014-11-13",
+   "2016": "2015-11-18",
+   "2017": "2016-11-15",
+   "2018": "2017-11-15",
+   "2019": "2018-12-28",
+   "2020": "2019-11-25",
+   "2021": "2020-11-25",
+   "2022": "2021-11-12",
+   "2023": "2022-11-14",
+   "2024": "2023-11-13",
+   "2026": "2025-11-07",
+   "2027": "2026-11-13",
+   "2000": "1999-12-31",
+   "2001": "2000-12-31",
+   "2002": "2002-01-01",
+   "2003": "2002-12-13",
+   "2004": "2003-12-28",
+   "2025": "2024-12-19"
+  },
+  "pef": {
+   "2005": "2004-12-20",
+   "2006": "2005-12-22",
+   "2007": "2006-12-28",
+   "2008": "2007-12-13",
+   "2009": "2008-11-28",
+   "2010": "2009-12-07",
+   "2020": "2019-12-11",
+   "2021": "2020-11-30",
+   "2022": "2021-11-29",
+   "2023": "2022-11-28",
+   "2024": "2023-11-25",
+   "2000": "1999-12-31",
+   "2001": "2000-12-31",
+   "2004": "2003-12-31",
+   "2011": "2010-12-07",
+   "2012": "2011-12-12",
+   "2013": "2012-12-27",
+   "2014": "2013-12-03",
+   "2015": "2014-12-03",
+   "2016": "2015-11-27",
+   "2017": "2016-11-30",
+   "2018": "2017-11-29",
+   "2019": "2018-12-28",
+   "2002": "2002-01-01",
+   "2003": "2002-12-30",
+   "2025": "2024-12-24",
+   "2026": "2025-11-21",
+   "2027": "2026-11-27"
+  },
+  "approx": {
+   "lif": [
+    "2003",
+    "2004"
+   ]
+  },
+  "_note": "DOF publication dates read from the law texts (headers and gazette page lines); Income Laws 2003 and 2004 use the date Congress signed them (publication date not in the copy)."
+ }
+}

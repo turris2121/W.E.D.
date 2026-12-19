@@ -851,7 +851,8 @@ function mxDebt() {
     <p class="muted intro">The 8 largest surprises: the debt's change minus the part expected from the peso's move that month. Look for one-off borrowing, Pemex support or accounting changes in Hacienda's report for these months.</p>
     <div class="table-scroll"><table><thead><tr><th>Month</th><th>Debt change</th><th>Peso (+ = weaker)</th><th>Expected from peso and usual pace</th><th>Unexplained</th></tr></thead><tbody>${big}</tbody></table></div>
     <p class="muted">Sources: <a href="${url}" target="_blank" rel="noopener">Banxico SIE</a> ${esc(D.series[1])}, ${esc(D.peso_series[1])}. Calendar: Constitution art. 74-IV; Federal Budget and Fiscal Responsibility Law (LFPRH) art. 42. Not investment advice.</p>
-  </section>${mxDebtCal()}`;
+  </section><div id="mx-fisc"></div>${mxDebtCal()}`;
+  mxFiscal();
 }
 
 /* the debt dates of the Mexico calendar (mxdates.js), in full: deadlines and reports listed, weekly auctions summed up */
@@ -869,4 +870,289 @@ function mxDebtCal() {
       <ul class="mxd-list">${evs.map((e) => mxdItem(e)).join("")}</ul></div>`).join("")}</div>
     <p><button class="mxd-link" type="button" data-mxd-go="pubdebt">Open the Mexico calendar →</button></p>
   </section>`;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Fiscal policy: the peso around the budget calendar, budget vs borrowing cap, cap growth, year-end outcome, and
+   whether the sources agree. Data: mexico.json "fiscal" (scripts/mexico.py fiscal(), laws in scripts/mx_fiscal.json)
+   and data/mx_fx.json (daily FIX and the New York noon rate). */
+const MXF = { fx: null, loading: null, zoom: "all", src: "both", marks: new Set(["budget", "lif", "pef", "mxelec", "uselec"]),
+  capSrc: "final", budSrc: "law", actSrc: "hacienda" };
+const MXF_MARK = {
+  budget: ["Budget proposal sent (legal deadline)", "var(--p2)"], lif: ["Income Law + borrowing cap published", "var(--yr-2)"],
+  pef: ["Spending budget published", "var(--yr-3)"], mxelec: ["Mexico election", "var(--p1)"], uselec: ["US election", "var(--p5)"],
+  banxico: ["Banxico rate decision", "var(--p4)"], fed: ["US Fed decision", "var(--p7)"],
+};
+const mxfT = (v, d = 1) => (v == null ? "–" : (v / 1e6).toFixed(d));            // MXN million -> trillion
+const mxfB = (v) => (v == null ? "–" : Math.round(v / 1e3).toLocaleString("en-US")); // MXN million -> billion
+const mxfPct = (v, d = 1) => (v == null ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d) + "%");
+const mxfFirst = (o, keys) => { for (const k of keys) if (o && o[k] != null) return [o[k], k]; return [null, null]; };
+
+function mxfVal(r, what) {   // the value of one measure for one year, from the chosen source
+  if (what === "cap") return MXF.capSrc === "final" ? mxfFirst(r.cap_int, ["dip_final", "dip_orig", "hacienda"])
+    : mxfFirst(r.cap_int, ["hacienda", "dip_orig", "dip_final"]);
+  if (what === "budget") return MXF.budSrc === "banxico" ? mxfFirst(r.budget, ["banxico"]) : mxfFirst(r.budget, ["dip", "hacienda"]);
+  if (what === "spent") return MXF.actSrc === "banxico" ? mxfFirst(r.spent, ["banxico"]) : mxfFirst(r.spent, ["hacienda", "banxico"]);
+  if (what === "borrow") return MXF.actSrc === "cuenta_publica" ? mxfFirst(r.borrow_int, ["cuenta_publica"]) : mxfFirst(r.borrow_int, ["hacienda", "cuenta_publica"]);
+  return [null, null];
+}
+const MXF_SRCNAME = { dip_final: "Deputies, final text", dip_orig: "Deputies, original text", hacienda: "Hacienda", dip: "Deputies (budget law)",
+  banxico: "Banxico", cuenta_publica: "Cuenta Pública (audited)", imf_fred: "IMF via FRED (US)" };
+
+function mxfBtns(key, opts) {
+  return `<div class="mx-s-btns" role="group">${opts.map(([v, l]) => `<button class="mx-s-btn${MXF[key] === v ? " on" : ""}" data-mxf-k="${key}" data-mxf-v="${v}" aria-pressed="${MXF[key] === v}">${esc(l)}</button>`).join("")}</div>`;
+}
+
+function mxFiscal() {
+  const F = mxs.d && mxs.d.fiscal, box = document.getElementById("mx-fisc");
+  if (!F || !box) return;
+  box.innerHTML = `<section class="panel">
+    <div class="panel-head"><h2>Where fiscal policy is set</h2><span class="muted">laws 2000–2027, checked against the official texts</span></div>
+    <div class="how-grid">
+      <div><h3>1. Hacienda proposes</h3><p>The government (Hacienda) sends the <strong>Paquete Económico</strong> by Sep 8: expected income, the spending plan, the deficit target and how much it wants to borrow. In a year a new president takes office the deadline moves to Nov 15 (Dec 15 before 2014).</p></div>
+      <div><h3>2. Congress sets income and the borrowing cap</h3><p>The <strong>Income Law</strong> (Ley de Ingresos) needs <strong>both chambers</strong>: Deputies by Oct 20, then the <strong>Senate</strong> by Oct 31. Its article 2 is the cap: the most the federal government may borrow, net, inside Mexico (in pesos) and abroad (in dollars).</p></div>
+      <div><h3>3. Deputies alone set spending</h3><p>The <strong>spending budget</strong> (Presupuesto de Egresos) is approved <strong>only by the Chamber of Deputies</strong>, by Nov 15. By law its total equals the Income Law's total, borrowing included.</p></div>
+      <div><h3>4. Hacienda spends and borrows; the audit comes later</h3><p>Borrowing happens every week through bond auctions. Congress can raise the cap during the year (it did in 2013). The audited result, the <strong>Cuenta Pública</strong>, is published the next April.</p></div>
+    </div>
+  </section>
+  <section class="panel" id="mxf-fx"><div class="panel-head"><h2>The peso and the fiscal calendar</h2><span class="muted" id="mxf-fx-span">loading the daily rate…</span></div><div id="mxf-fx-body"></div></section>
+  <section class="panel" id="mxf-cap"></section>
+  <section class="panel" id="mxf-end"></section>
+  <section class="panel" id="mxf-cmp"></section>`;
+  if (!box.dataset.wired) {
+    box.dataset.wired = "1";
+    box.addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-mxf-k]"), m = ev.target.closest("[data-mxf-mark]");
+      if (b) { MXF[b.dataset.mxfK] = b.dataset.mxfV; mxfDraw(); }
+      if (m) { const k = m.dataset.mxfMark; MXF.marks.has(k) ? MXF.marks.delete(k) : MXF.marks.add(k); mxfFxChart(); }
+    });
+  }
+  mxfDraw();
+  if (!MXF.loading) MXF.loading = fetch("data/mx_fx.json", { cache: "no-cache" }).then((r) => r.json()).then((d) => { MXF.fx = d; mxfFxChart(); })
+    .catch(() => { const s = document.getElementById("mxf-fx-span"); if (s) s.textContent = "daily rate not available yet"; });
+  else if (MXF.fx) mxfFxChart();
+}
+
+function mxfDraw() { mxfFxChart(); mxfCap(); mxfEnd(); mxfCmp(); }
+
+/* 1. daily USD/MXN with the calendar dates as vertical lines */
+function mxfFxChart() {
+  const body = document.getElementById("mxf-fx-body"), D = MXF.fx;
+  if (!body || !D) return;
+  if (!D.rows || D.rows.length < 30) {
+    document.getElementById("mxf-fx-span").textContent = "the daily rate arrives with the next data update";
+    body.innerHTML = '<div class="empty">The daily peso series is added at the next daily update (06:00 UTC).</div>';
+    return;
+  }
+  const last = D.rows[D.rows.length - 1][0], yrs = { "1y": 1, "5y": 5, all: 99 }[MXF.zoom];
+  const from = `${+last.slice(0, 4) - yrs}${last.slice(4)}`;
+  const rows = D.rows.filter((r) => r[0] >= from);
+  const W = 900, L = 50, R = 14, T = 12, B = 250, H = 272, GT = 290, GB = 350, GH = 368;
+  const t0 = Date.parse(rows[0][0]), t1 = Date.parse(rows[rows.length - 1][0]);
+  const x = (d) => L + (W - L - R) * (Date.parse(d) - t0) / Math.max(1, t1 - t0);
+  const useFix = MXF.src !== "ny", useNy = MXF.src !== "fix";
+  const vals = rows.flatMap((r) => [useFix ? r[1] : null, useNy ? r[2] : null]).filter((v) => v != null);
+  const lo = Math.floor(Math.min(...vals) - 0.3), hi = Math.ceil(Math.max(...vals) + 0.3);
+  const y = (v) => T + (B - T) * (hi - v) / (hi - lo);
+  const path = (i) => { let p = "", pen = false; for (const r of rows) { if (r[i] == null) { pen = false; continue; } p += `${pen ? "L" : "M"}${x(r[0]).toFixed(1)},${y(r[i]).toFixed(1)}`; pen = true; } return p; };
+  const step = Math.max(1, Math.ceil((hi - lo) / 6));
+  let grid = "";
+  for (let v = Math.ceil(lo); v <= hi; v += step) grid += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border)" stroke-dasharray="2 3"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--text-2)">${v}</text>`;
+  const y0 = +rows[0][0].slice(0, 4), y1 = +last.slice(0, 4), ys = Math.max(1, Math.ceil((y1 - y0 + 1) / 14));
+  for (let yy = y0 + 1; yy <= y1; yy += ys) grid += `<text x="${x(yy + "-01-01")}" y="${H - 4}" text-anchor="middle" font-size="11" fill="var(--text-2)">${yy}</text>`;
+  if (MXF.zoom === "1y") grid = grid.replace(/<text x="[^"]*" y="268"[^<]*<\/text>/g, "");
+  const marks = Object.keys(MXF_MARK).filter((k) => MXF.marks.has(k) && D.marks[k]).flatMap((k) => D.marks[k].filter((d) => d >= rows[0][0] && d <= last)
+    .map((d) => `<line x1="${x(d)}" x2="${x(d)}" y1="${T}" y2="${B}" stroke="${MXF_MARK[k][1]}" stroke-width="${["banxico", "fed"].includes(k) ? 0.6 : 1.2}" opacity="${["banxico", "fed"].includes(k) ? 0.45 : 0.8}"><title>${esc(MXF_MARK[k][0])}: ${d}</title></line>`)).join("");
+  // gap chart: FIX minus New York, in centavos, on days with both
+  const both = rows.filter((r) => r[1] != null && r[2] != null), gaps = both.map((r) => 100 * (r[1] - r[2]));
+  const gm = Math.max(5, ...gaps.map(Math.abs)), gy = (v) => GT + (GB - GT) * (gm - v) / (2 * gm);
+  const gpath = both.map((r, i) => `${i ? "L" : "M"}${x(r[0]).toFixed(1)},${gy(gaps[i]).toFixed(1)}`).join("");
+  const absAvg = gaps.reduce((a, v) => a + Math.abs(v), 0) / Math.max(1, gaps.length);
+  const within = gaps.filter((v) => Math.abs(v) <= 5).length / Math.max(1, gaps.length) * 100;
+  document.getElementById("mxf-fx-span").textContent = `Banxico FIX and the New York noon rate (Federal Reserve) · daily, ${rows[0][0]} – ${last}`;
+  body.innerHTML = `<p class="muted intro">Pesos per dollar (up = weaker peso). The vertical lines are the dates from the calendar: hover one for its name. Turn types on and off below.
+      Two sources: Banxico's official FIX (set at noon Mexico City) and the Federal Reserve's noon New York rate, a US check on the Mexican number.</p>
+    ${mxfBtns("zoom", [["1y", "1 year"], ["5y", "5 years"], ["all", "Since 2000"]])}
+    ${mxfBtns("src", [["both", "Both sources"], ["fix", "Banxico FIX"], ["ny", "Federal Reserve (New York)"]])}
+    <div class="mxd-legend">${Object.entries(MXF_MARK).map(([k, [l, c]]) => `<button class="mxd-leg${MXF.marks.has(k) ? "" : " off"}" data-mxf-mark="${k}" aria-pressed="${MXF.marks.has(k)}"><span style="display:inline-block;width:10px;height:3px;background:${c}"></span>${esc(l)}</button>`).join("")}</div>
+    <svg class="mx-s-svg" id="mxf-fx-svg" viewBox="0 0 ${W} ${GH}" role="img" aria-label="Pesos per dollar with fiscal calendar dates">
+      ${grid}${marks}
+      ${useNy ? `<path d="${path(2)}" fill="none" stroke="var(--yr-2)" stroke-width="1.1" opacity="${useFix ? 0.75 : 1}"/>` : ""}
+      ${useFix ? `<path d="${path(1)}" fill="none" stroke="var(--yr-1)" stroke-width="1.3"/>` : ""}
+      <text x="${L}" y="${GT - 8}" font-size="12" fill="var(--text)">Gap between the sources: FIX minus New York, centavos</text>
+      <line x1="${L}" x2="${W - R}" y1="${gy(0)}" y2="${gy(0)}" stroke="var(--text-2)"/>
+      <text x="${L - 6}" y="${gy(gm) + 4}" text-anchor="end" font-size="10" fill="var(--text-2)">+${gm.toFixed(0)}</text><text x="${L - 6}" y="${gy(-gm) + 4}" text-anchor="end" font-size="10" fill="var(--text-2)">−${gm.toFixed(0)}</text>
+      <path d="${gpath}" fill="none" stroke="var(--text-2)" stroke-width="0.8"/>
+      <line id="mxf-fx-cur" x1="0" x2="0" y1="${T}" y2="${GB}" stroke="var(--text)" stroke-width="0.6" visibility="hidden"/>
+    </svg>
+    <p class="muted">The two sources agree: on ${within.toFixed(0)}% of ${both.length.toLocaleString("en-US")} common days they are within 5 centavos; average gap ${absAvg.toFixed(1)} centavos.
+      They are taken at different times of day (noon Mexico City vs noon New York), so big gaps mark days the peso moved fast. Sources: <a href="https://www.banxico.org.mx/SieInternet/" target="_blank" rel="noopener">Banxico SF43718</a>, <a href="https://fred.stlouisfed.org/series/DEXMXUS" target="_blank" rel="noopener">FRED DEXMXUS</a>.</p>`;
+  const svg = document.getElementById("mxf-fx-svg"), cur = document.getElementById("mxf-fx-cur");
+  svg.addEventListener("mousemove", (ev) => {
+    const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+    const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    if (p.x < L || p.x > W - R) { mxTipHide(); cur.setAttribute("visibility", "hidden"); return; }
+    const t = t0 + (p.x - L) / (W - L - R) * (t1 - t0);
+    let lo2 = 0, hi2 = rows.length - 1;
+    while (hi2 - lo2 > 1) { const m = (lo2 + hi2) >> 1; Date.parse(rows[m][0]) < t ? (lo2 = m) : (hi2 = m); }
+    const r = rows[Math.abs(Date.parse(rows[lo2][0]) - t) < Math.abs(Date.parse(rows[hi2][0]) - t) ? lo2 : hi2];
+    cur.setAttribute("x1", x(r[0])); cur.setAttribute("x2", x(r[0])); cur.setAttribute("visibility", "visible");
+    const near = Object.keys(MXF_MARK).filter((k) => MXF.marks.has(k)).flatMap((k) => (D.marks[k] || []).filter((d) => Math.abs(Date.parse(d) - Date.parse(r[0])) <= 3 * 864e5).map((d) => `${esc(MXF_MARK[k][0])} (${d})`));
+    mxTip(`<strong>${r[0]}</strong><br>FIX ${r[1] != null ? r[1].toFixed(4) : "–"} · New York ${r[2] != null ? r[2].toFixed(4) : "–"}${r[1] != null && r[2] != null ? `<br><span class="muted">gap ${(100 * (r[1] - r[2])).toFixed(1)} centavos</span>` : ""}${near.length ? `<br>${near.join("<br>")}` : ""}`, ev);
+  });
+  svg.addEventListener("mouseleave", () => { mxTipHide(); cur.setAttribute("visibility", "hidden"); });
+}
+
+/* 2. approved budget vs borrowing cap, and how fast the cap grows */
+function mxfCap() {
+  const box = document.getElementById("mxf-cap"), Y = mxs.d.fiscal.years;
+  if (!box) return;
+  const yrs = Object.keys(Y).sort();
+  const W = 900, L = 50, R = 14, T = 16, B = 230, H = 252;
+  const rows = yrs.map((y) => ({ y, b: mxfVal(Y[y], "budget"), c: mxfVal(Y[y], "cap"), r: Y[y] }));
+  const hi = Math.ceil(Math.max(...rows.map((o) => (o.b[0] || 0) / 1e6)) + 0.5);
+  const yy = (v) => T + (B - T) * (hi - v) / hi, bw = (W - L - R) / rows.length;
+  let grid = "";
+  for (let v = 0; v <= hi; v += 2) grid += `<line x1="${L}" x2="${W - R}" y1="${yy(v)}" y2="${yy(v)}" stroke="${v ? "var(--border)" : "var(--text-2)"}" ${v ? 'stroke-dasharray="2 3"' : ""}/><text x="${L - 6}" y="${yy(v) + 4}" text-anchor="end" font-size="11" fill="var(--text-2)">${v}</text>`;
+  const bars = rows.map((o, i) => {
+    const x0 = L + i * bw + bw * 0.1, w = bw * 0.38, b = o.b[0], c = o.c[0];
+    const share = b && c ? 100 * c / b : null;
+    return `<g><title>${o.y}: budget MXN ${mxfT(b, 2)} trn (${esc(MXF_SRCNAME[o.b[1]] || "–")}); domestic borrowing cap MXN ${mxfB(c)} bn (${esc(MXF_SRCNAME[o.c[1]] || "–")})${share ? ` = ${share.toFixed(1)}% of the budget` : ""}${o.r.note ? `\n${o.r.note}` : ""}</title>
+      ${b ? `<rect x="${x0}" y="${yy(b / 1e6)}" width="${w}" height="${yy(0) - yy(b / 1e6)}" fill="var(--yr-1)" rx="1.5"/>` : ""}
+      ${c ? `<rect x="${x0 + w}" y="${yy(c / 1e6)}" width="${w}" height="${Math.max(1, yy(0) - yy(c / 1e6))}" fill="var(--yr-2)" rx="1.5"/>` : ""}
+      ${share ? `<text x="${x0 + w * 1.5}" y="${yy(c / 1e6) - 3}" text-anchor="middle" font-size="9" fill="var(--text-2)">${share.toFixed(0)}</text>` : ""}
+      ${i % 2 === 0 ? `<text x="${x0 + w}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--text-2)">${o.y}</text>` : ""}</g>`;
+  }).join("");
+  // cap growth, year over year (domestic, pesos)
+  const g = rows.map((o, i) => ({ y: o.y, v: i && o.c[0] && rows[i - 1].c[0] ? 100 * (o.c[0] / rows[i - 1].c[0] - 1) : null, c: o.c[0], p: i ? rows[i - 1].c[0] : null, e: o.r.cap_ext }));
+  const gm = Math.ceil(Math.max(...g.map((o) => Math.abs(o.v || 0))) / 25) * 25, GT = 16, GB = 200, GH = 222;
+  const gy = (v) => GT + (GB - GT) * (gm - v) / (2 * gm);
+  const gbars = g.map((o, i) => {
+    const x0 = L + i * bw + bw * 0.2, w = bw * 0.6;
+    if (o.v == null) return i % 2 === 0 ? `<text x="${x0 + w / 2}" y="${GH - 4}" text-anchor="middle" font-size="10" fill="var(--text-2)">${o.y}</text>` : "";
+    const ext = mxfFirst(o.e, ["dip_final", "dip_orig", "hacienda"])[0];
+    return `<g><title>${o.y}: domestic cap ${mxfPct(o.v)} (MXN ${mxfB(o.p)} bn → ${mxfB(o.c)} bn)${ext != null ? `\nforeign cap: ${ext < 0 ? `foreign debt had to fall by ${(-ext / 1e3).toFixed(1)} bn USD` : `${(ext / 1e3).toFixed(1)} bn USD`}` : ""}</title>
+      <rect x="${x0}" y="${Math.min(gy(o.v), gy(0))}" width="${w}" height="${Math.max(1, Math.abs(gy(o.v) - gy(0)))}" fill="${o.v >= 0 ? "var(--yr-2)" : "var(--yr-3)"}" rx="1.5"/>
+      <text x="${x0 + w / 2}" y="${o.v >= 0 ? gy(o.v) - 3 : gy(o.v) + 11}" text-anchor="middle" font-size="9" fill="var(--text-2)">${Math.round(o.v)}</text>
+      ${i % 2 === 0 ? `<text x="${x0 + w / 2}" y="${GH - 4}" text-anchor="middle" font-size="10" fill="var(--text-2)">${o.y}</text>` : ""}</g>`;
+  }).join("");
+  const last = rows[rows.length - 1], first = rows[0];
+  const big = g.filter((o) => o.v != null).sort((a, b) => b.v - a.v)[0];
+  box.innerHTML = `<div class="panel-head"><h2>Budget vs the borrowing cap Congress approves</h2><span class="muted">federal government · ${first.y}–${last.y}</span></div>
+    <p class="muted intro"><span style="color:var(--yr-1)">■</span> approved spending budget and <span style="color:var(--yr-2)">■</span> the domestic borrowing cap in the Income Law, MXN trillion. The small number is the cap as % of the budget.
+      The cap went from MXN ${mxfB(first.c[0])} bn in ${first.y} to ${mxfB(last.c[0])} bn in ${last.y}. Hover a year for the sources and notes.</p>
+    ${mxfBtns("capSrc", [["final", "Cap: final text (with amendments)"], ["orig", "Cap: as first published"]])}
+    ${mxfBtns("budSrc", [["law", "Budget: the law (DOF)"], ["banxico", "Budget: Banxico's copy (2000–2012)"]])}
+    <svg class="mx-s-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Approved budget and borrowing cap by year">${grid}${bars}</svg>
+    <h3>How much the cap grows each year</h3>
+    <p class="muted intro">% change of the domestic borrowing cap from the year before. Biggest jump: <strong>${big.y}, ${mxfPct(big.v, 0)}</strong>. Hover for the foreign-borrowing cap (in dollars) of each year.</p>
+    <svg class="mx-s-svg" viewBox="0 0 ${W} ${GH}" role="img" aria-label="Yearly growth of the borrowing cap">
+      <line x1="${L}" x2="${W - R}" y1="${gy(0)}" y2="${gy(0)}" stroke="var(--text-2)"/>
+      <text x="${L - 6}" y="${gy(gm) + 4}" text-anchor="end" font-size="11" fill="var(--text-2)">+${gm}%</text><text x="${L - 6}" y="${gy(-gm) + 4}" text-anchor="end" font-size="11" fill="var(--text-2)">−${gm}%</text>
+      ${gbars}</svg>`;
+}
+
+/* 3. year end: spending vs budget, and how much of the cap was borrowed */
+function mxfEnd() {
+  const box = document.getElementById("mxf-end"), Y = mxs.d.fiscal.years;
+  if (!box) return;
+  const yrs = Object.keys(Y).sort().filter((y) => (Y[y].months_bx || Y[y].months) && y <= Object.keys(Y).sort().slice(-2)[0]);
+  const rows = yrs.map((y) => {
+    const r = Y[y], [b] = mxfVal(r, "budget"), [s, ss] = mxfVal(r, "spent"), [c] = mxfVal(r, "cap"), [k, ks] = mxfVal(r, "borrow");
+    const full = (r.months_bx || r.months) === 12;
+    return { y, r, full, over: b && s && full ? 100 * (s / b - 1) : null, used: c && k ? 100 * k / c : null, b, s, ss, c, k, ks };
+  });
+  const W = 900, L = 50, R = 14, H = 250, T = 16, B = 228, bw = (W - L - R) / rows.length;
+  const tops = rows.flatMap((o) => [o.over || 0, (o.used || 0) - 100]);
+  const hi = Math.max(20, Math.ceil(Math.max(...tops) / 20) * 20), lo = Math.min(-20, Math.floor(Math.min(...tops) / 20) * 20);
+  const yy = (v) => T + (B - T) * (hi - v) / (hi - lo);
+  let grid = "";
+  for (let v = lo; v <= hi; v += 20) grid += `<line x1="${L}" x2="${W - R}" y1="${yy(v)}" y2="${yy(v)}" stroke="${v ? "var(--border)" : "var(--text-2)"}" ${v ? 'stroke-dasharray="2 3"' : ""}/><text x="${L - 6}" y="${yy(v) + 4}" text-anchor="end" font-size="11" fill="var(--text-2)">${v > 0 ? "+" : ""}${v}%</text>`;
+  const bars = rows.map((o, i) => {
+    const x0 = L + i * bw + bw * 0.1, w = bw * 0.38, u = o.used != null ? o.used - 100 : null;
+    const b1 = o.over != null ? `<rect x="${x0}" y="${Math.min(yy(o.over), yy(0))}" width="${w}" height="${Math.max(1, Math.abs(yy(o.over) - yy(0)))}" fill="var(--yr-1)" rx="1.5"/>` : "";
+    const b2 = u != null ? `<rect x="${x0 + w}" y="${Math.min(yy(u), yy(0))}" width="${w}" height="${Math.max(1, Math.abs(yy(u) - yy(0)))}" fill="${u > 0 ? "var(--yr-2)" : "var(--yr-3)"}" rx="1.5"/>` : "";
+    return `<g><title>${o.y}${o.full ? "" : " (year not finished)"}: spent MXN ${mxfT(o.s, 2)} trn vs budget ${mxfT(o.b, 2)} trn = ${mxfPct(o.over)} (${esc(MXF_SRCNAME[o.ss] || "–")})
+borrowed in Mexico MXN ${mxfB(o.k)} bn vs cap ${mxfB(o.c)} bn = ${o.used != null ? o.used.toFixed(0) + "% of the cap" : "–"} (${esc(MXF_SRCNAME[o.ks] || "–")})${o.r.note ? `\n${o.r.note}` : ""}</title>${b1}${b2}
+      ${i % 2 === 0 ? `<text x="${x0 + w}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--text-2)">${o.y}</text>` : ""}</g>`;
+  }).join("");
+  const done = rows.filter((o) => o.over != null), avgOver = done.reduce((a, o) => a + o.over, 0) / Math.max(1, done.length);
+  const overYears = done.filter((o) => o.over > 0).length, capOver = rows.filter((o) => o.used > 101).map((o) => o.y),
+    capAt = rows.filter((o) => o.used >= 99 && o.used <= 101).map((o) => o.y);
+  const tbl = [...rows].reverse().map((o) => `<tr><td>${o.y}${o.full ? "" : "*"}</td><td class="num">${mxfT(o.b, 2)}</td><td class="num">${mxfT(o.s, 2)}</td><td class="num"><strong>${mxfPct(o.over)}</strong></td>
+    <td class="num">${mxfB(o.c)}</td><td class="num">${mxfB(o.k)}</td><td class="num"><strong>${o.used != null ? o.used.toFixed(0) + "%" : "–"}</strong></td><td class="muted">${esc(o.r.note || "")}</td></tr>`).join("");
+  box.innerHTML = `<div class="panel-head"><h2>At year end: over budget, and how much of the cap they used</h2><span class="muted">federal government and public sector budget · ${rows[0].y}–${rows[rows.length - 1].y}</span></div>
+    <p class="muted intro"><span style="color:var(--yr-1)">■</span> % actual spending was above (+) or below (−) the approved budget.
+      <span style="color:var(--yr-2)">■</span>/<span style="color:var(--yr-3)">■</span> domestic borrowing compared with the cap: 0 = exactly the cap, +50% = 1.5 times the cap, −50% = half of it.
+      Spending ended above budget in <strong>${overYears} of ${done.length}</strong> finished years (on average ${mxfPct(avgOver)}): extra income, mostly from oil, is allowed to be spent.
+      ${capOver.length ? `Borrowing was above the headline cap in <strong>${capOver.join(", ")}</strong>; the law allows extra domestic borrowing when foreign debt is paid down or foreign borrowing stays under its own cap, and some years add pension-reform bonds (hover for each year's note).` : ""}
+      ${capAt.length ? `They borrowed almost exactly the cap (within 1%) in <strong>${capAt.join(", ")}</strong>.` : ""}</p>
+    ${mxfBtns("actSrc", [["hacienda", "Actuals: Hacienda open data"], ["banxico", "Actuals: Banxico (spending)"], ["cuenta_publica", "Actuals: Cuenta Pública (borrowing, 2018–2025)"]])}
+    <svg class="mx-s-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Spending vs budget and borrowing vs cap by year">${grid}${bars}</svg>
+    <div class="table-scroll"><table><thead><tr><th>Year</th><th>Budget, trn</th><th>Spent, trn</th><th>vs budget</th><th>Cap, bn</th><th>Borrowed in Mexico, bn</th><th>of cap</th><th>Note</th></tr></thead><tbody>${tbl}</tbody></table></div>
+    <p class="muted">* year not finished (spending to ${esc(String(Y[rows[rows.length - 1].y].months_bx || Y[rows[rows.length - 1].y].months))} months). MXN. Budget = gasto neto total of the spending budget; spent = public sector budget spending paid; borrowed = net domestic borrowing of the federal government.
+      The foreign cap (in dollars) covers the federal government and, since about 2015, the development banks, so it is shown in the hover, not compared here.</p>`;
+}
+
+/* 4. do the sources agree? gap of each source from the reference, by measure and year */
+function mxfCmp() {
+  const box = document.getElementById("mxf-cmp"), F = mxs.d.fiscal, Y = F.years;
+  if (!box) return;
+  const yrs = Object.keys(Y).sort();
+  const M = [
+    ["Borrowing cap (pesos)", "cap_int", "dip_final", ["hacienda", "dip_orig"]],
+    ["Foreign borrowing cap (dollars)", "cap_ext", "dip_final", ["hacienda", "dip_orig"]],
+    ["Approved budget", "budget", "dip", ["hacienda", "banxico"]],
+    ["Actual spending", "spent", "hacienda", ["banxico"]],
+    ["Actual borrowing in Mexico", "borrow_int", "cuenta_publica", ["hacienda"]],
+    ["Deficit, % of GDP (Mexico vs US source)", "deficit_pct", "banxico", ["imf_fred"]],
+    ["Debt, % of GDP (Mexico vs US source)", "debt_pct", "banxico", ["imf_fred"]],
+  ];
+  const cells = [], rowsOut = [];
+  M.forEach(([lab, key, ref, others], i) => {
+    for (const y of yrs) {
+      const o = Y[y][key] || {}, bk = o[ref] != null ? ref : key.startsWith("cap") ? (o.dip_orig != null ? "dip_orig" : null) : null, base = bk ? o[bk] : null;
+      for (const s of others) {
+        const v = o[s];
+        if (v == null || base == null || s === bk) continue;
+        const pct = key.endsWith("_pct") ? v - base : base ? 100 * (v / base - 1) : (v === base ? 0 : null);
+        if (pct == null) continue;
+        cells.push({ i, y, s, v, base, pct, key });
+        if (Math.abs(pct) >= (key.endsWith("_pct") ? 1 : 0.5)) rowsOut.push({ lab, y, s, v, base, pct, key, ref });
+      }
+    }
+  });
+  const W = 900, L = 250, R = 10, rowH = 30, T = 24, H = T + M.length * rowH + 22;
+  const x = (y) => L + (W - L - R) * (+y - +yrs[0] + 0.5) / yrs.length;
+  const col = (c) => { const a = Math.abs(c.pct), pp = c.key.endsWith("_pct"); return a < (pp ? 0.25 : 0.05) ? "var(--yr-3)" : a < (pp ? 1 : 0.5) ? "var(--p2)" : "var(--yr-2)"; };
+  const fmt = (c, v) => c.key.endsWith("_pct") ? `${v.toFixed(1)}%` : c.key === "cap_ext" ? `${(v / 1e3).toFixed(1)} bn USD` : `MXN ${mxfB(v)} bn`;
+  const svg = M.map(([lab, , ref, others], i) => `<text x="${L - 8}" y="${T + i * rowH + rowH / 2 + 4}" text-anchor="end" font-size="12" fill="var(--text)">${esc(lab)}</text>
+      <line x1="${L}" x2="${W - R}" y1="${T + i * rowH + rowH / 2}" y2="${T + i * rowH + rowH / 2}" stroke="var(--border)"/>`).join("")
+    + cells.map((c) => { const n = M[c.i][3].length, off = n > 1 ? (M[c.i][3].indexOf(c.s) - (n - 1) / 2) * 7 : 0;
+      return `<circle cx="${x(c.y) + off}" cy="${T + c.i * rowH + rowH / 2}" r="4.5" fill="${col(c)}"><title>${c.y} · ${esc(M[c.i][0])}
+${esc(MXF_SRCNAME[c.s])}: ${fmt(c, c.v)}
+${esc(MXF_SRCNAME[M[c.i][2]] || "reference")}: ${fmt(c, c.base)}
+gap ${c.key.endsWith("_pct") ? (c.pct > 0 ? "+" : "") + c.pct.toFixed(1) + " points" : mxfPct(c.pct, 2)}</title></circle>`; }).join("")
+    + yrs.filter((y, i) => i % 3 === 0).map((y) => `<text x="${x(y)}" y="${H - 4}" text-anchor="middle" font-size="10" fill="var(--text-2)">${y}</text>`).join("")
+    + `<text x="${L}" y="14" font-size="11" fill="var(--text-2)">each dot = one source compared with the reference that year</text>`;
+  const agree = cells.filter((c) => col(c) === "var(--yr-3)").length;
+  const why = (r) => r.key === "cap_int" && r.y === "2013" ? "Congress raised the cap mid-year (20 Nov 2013); Hacienda keeps the first text."
+    : r.key === "budget" && r.s === "banxico" ? "Banxico's 'programmed spending' series is not the law's total; the documents do not say why (in 2006 the Deputies raised spending above the proposal)."
+    : r.key === "debt_pct" ? "Definition: the IMF counts gross debt of the whole general government (states included); Banxico's SG193 is net debt (the government's financial assets subtracted)."
+    : r.key === "deficit_pct" ? "Definition: the IMF counts the whole general government on an accrual basis; Banxico's is the federal public sector's cash budget balance."
+    : r.key === "spent" ? "Banxico republishes Hacienda's monthly figure; a gap means a revision." : "Different version or definition; check both documents.";
+  const perLab = {};
+  const tbl = rowsOut.sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct)).filter((r) => (perLab[r.lab] = (perLab[r.lab] || 0) + 1) <= 3).map((r) => `<tr><td>${esc(r.lab)}</td><td>${r.y}</td><td>${esc(MXF_SRCNAME[r.s])}</td>
+    <td class="num">${r.key.endsWith("_pct") ? r.v.toFixed(1) + "%" : r.key === "cap_ext" ? (r.v / 1e3).toFixed(1) + " bn USD" : mxfB(r.v)}</td>
+    <td class="num">${r.key.endsWith("_pct") ? r.base.toFixed(1) + "%" : r.key === "cap_ext" ? (r.base / 1e3).toFixed(1) + " bn USD" : mxfB(r.base)}</td>
+    <td class="num"><strong>${r.key.endsWith("_pct") ? (r.pct > 0 ? "+" : "") + r.pct.toFixed(1) + " pts" : mxfPct(r.pct, 1)}</strong></td><td class="muted">${esc(why(r))}</td></tr>`).join("");
+  const src = Object.values(F.sources).filter(([, u]) => u).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(" · ");
+  box.innerHTML = `<div class="panel-head"><h2>Do the sources agree?</h2><span class="muted">${cells.length} comparisons · ${agree} match exactly</span></div>
+    <p class="muted intro">Every number above was collected from more than one place. <span style="color:var(--yr-3)">●</span> same number,
+      <span style="color:var(--p2)">●</span> small difference, <span style="color:var(--yr-2)">●</span> real difference (0.5% or more; 1 point for % of GDP). Hover a dot for both values.
+      The laws agree across Hacienda's copy and the Chamber of Deputies' copy, except where Congress changed the cap during the year.
+      Banxico republishes Hacienda's spending figures, so they match by construction; the independent check is the US side: the Federal Reserve's peso rate (above) and the IMF's fiscal figures published by the St. Louis Fed, which use a wider definition of government.</p>
+    <svg class="mx-s-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Agreement between sources by measure and year">${svg}</svg>
+    ${tbl ? `<h3>Where they differ</h3><div class="table-scroll"><table><thead><tr><th>Measure</th><th>Year</th><th>Source</th><th>Its value</th><th>Reference</th><th>Gap</th><th>Why</th></tr></thead><tbody>${tbl}</tbody></table></div>` : ""}
+    <p class="muted">Sources: ${src}. Laws read from the official texts on ${esc(F.built)}; each document's SHA-256 is kept in scripts/mx_fiscal.json. Not investment advice.</p>`;
 }
