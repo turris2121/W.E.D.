@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T06:24:37+00:00",
+  "generated_at": "2026-12-19T06:27:48+00:00",
   "count": 197,
   "sources": {
     "countries": {
@@ -39,7 +39,7 @@
     },
     "macro": {
       "url": "https://data-explorer.oecd.org + https://db.nomics.world (IMF WEO, EIA STEO) + https://data.worldbank.org",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-19T06:24:37+00:00"
     },
     "trade": {
@@ -69,7 +69,7 @@
     },
     "border": {
       "url": "https://data.bts.gov/Research-and-Statistics/Border-Crossing-Entry-Data/keg4-3bc2",
-      "status": "ok",
+      "status": "cached",
       "fetched_at": "2026-12-19T06:24:37+00:00"
     },
     "ussea": {
